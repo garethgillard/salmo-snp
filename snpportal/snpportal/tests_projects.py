@@ -56,6 +56,19 @@ class ProjectsTest(SimpleTestCase):
         self.assertEqual(self.client.post(save, {"name": "Smolt chip 2027", "note": "first draft"}).status_code, 302)
         self.client.post(reverse("snpportal:panel_change"), {"drop": "25:28998410:C:G"})
         self.client.post(save, {"name": "Smolt chip 2027", "note": "without Asn323Lys"})
+        home = self.client.get(reverse("snpportal:upload")).content.decode()
+        mine = home[home.index('id="panels-h"'):home.index('id="try-h"')]  # Your panels on the Score page (G, 2026-11-28)
+        self.assertIn("Smolt chip 2027", mine)
+        self.assertIn("<span>Atlantic salmon</span> &middot; 2 SNPs &middot; version 2", mine)
+        self.assertIn('class="sp-mine-current"', mine)  # the panel open in the Design panel
+        shown = self.client.get(reverse("snpportal:design_panel")).content.decode()
+        self.assertIn('<h1 class="sp-res-title">Smolt chip 2027</h1>', shown)  # its name is the page's title
+        self.assertIn("Version 2, saved", shown)
+        self.client.post(reverse("snpportal:panel_change"), {"rename": "1", "label": "Smolt chip 2027b"})
+        self.assertIn("Changed since version 2", self.client.get(reverse("snpportal:design_panel")).content.decode())
+        self.client.post(save)  # the Save button: the next version of the same saved panel, under its new name
+        self.assertEqual(sorted(p.name for p in (tmp / "projects" / "Smolt-chip-2027").glob("v*")), ["v1", "v2", "v3"])
+        self.assertIn("Smolt chip 2027b", (tmp / "projects" / "Smolt-chip-2027" / "project.json").read_text())
         page = self.client.get(reverse("snpportal:projects"), {"project": "Smolt-chip-2027", "a": 1, "b": 2}).content.decode()
         self.assertIn("first draft", page)
         self.assertIn("without Asn323Lys", page)
@@ -63,7 +76,8 @@ class ProjectsTest(SimpleTestCase):
         self.assertIn("25:28,998,410", page)  # the SNP dropped by hand, listed as removed
         # I12: the design report of version 2, and of the working panel
         report = self.client.get(reverse("snpportal:project_report", args=["Smolt-chip-2027", 2])).content.decode()
-        self.assertIn("Smolt chip 2027, version 2", report)
+        self.assertIn("Smolt chip 2027b, version 2", report)  # the saved panel's name now (renamed before version 3)
+        self.assertIn("Before ordering", report)
         self.assertIn("<b>2</b><span>SNPs</span>", report)  # as meta.json and panel.parquet hold
         self.assertIn("Since version 1: 0 SNPs added,\n      1 removed.", report)
         self.assertIn("Broodstock 2025: mean call rate 0.75", report)
@@ -84,13 +98,19 @@ class ProjectsTest(SimpleTestCase):
         self.client.post(reverse("snpportal:project_import"), {"project": f})
         self.assertTrue((tmp / "projects" / "Smolt-chip-2027-2" / "v2" / "panel.parquet").exists())
         self.assertTrue((tmp / "projects" / "Smolt-chip-2027-2" / "v2" / "populations" / "broodstock_2025.parquet").exists())
+        self.client.post(reverse("snpportal:project_delete", args=["Smolt-chip-2027-2"]))  # Delete, on Your panels
+        self.assertFalse((tmp / "projects" / "Smolt-chip-2027-2").exists())
         bad = io.BytesIO(b"not a zip")
         bad.name = "x.zip"
         self.assertIn("not a panel", self.client.post(reverse("snpportal:project_import"), {"project": bad}, follow=True).content.decode())
         self.client.post(reverse("snpportal:project_open", args=["Smolt-chip-2027", 1]))
         panel = self.client.get(reverse("snpportal:design_panel")).content.decode()
-        self.assertIn("Smolt chip 2027, version 1", panel)  # the version is the working panel's one source
+        self.assertIn("Smolt chip 2027b, version 1", panel)  # the version is the working panel's one source (the saved panel's name now)
         self.assertIn("<strong>3</strong> SNPs in the panel", panel)  # version 1: all three, the dropped one too
         self.assertEqual(self.client.get(reverse("snpportal:projects"), {"project": "../etc"}).status_code, 200)  # ignored
+        self.client.post(reverse("snpportal:panel_change"), {"new": "1"})  # New: an empty panel, the saved ones kept
+        self.assertIn("Your panel is empty", self.client.get(reverse("snpportal:design_panel")).content.decode())
+        self.assertTrue((tmp / "projects" / "Smolt-chip-2027" / "v3").exists())
         with override_settings(SNPPORTAL_LOCAL=False):
             self.assertEqual(self.client.get(reverse("snpportal:projects")).status_code, 404)  # a server keeps no projects
+            self.assertIn("saving panels needs the portal on your own computer", self.client.get(reverse("snpportal:upload")).content.decode())

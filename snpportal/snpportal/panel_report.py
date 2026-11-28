@@ -46,19 +46,24 @@ def _chromosomes(con, types):
             for c, n, md, mx, mc, span in rows]
 
 
+def _n(k, one, many):
+    """'1 SNP fails', '3 SNPs fail': a count of SNPs with its verb."""
+    return f"{k:,} SNP {one}" if k == 1 else f"{k:,} SNPs {many}"
+
+
 def _checks(con, types, d, cfg, readiness, uniqueness, chip):
     """What to check before ordering: [(ok, text)], one line per kind of problem, from the panel's own numbers."""
     out = []
     counts = (readiness or {}).get("counts") or {}
     fail, warn = counts.get("fail", 0), counts.get("warn", 0)
     if readiness:
-        out.append((not fail, f"{fail:,} SNPs fail the assay check: vendor files leave them out" if fail else "No SNP fails the assay check"))
+        out.append((not fail, _n(fail, "fails", "fail") + " the assay check: vendor files leave them out" if fail else "No SNP fails the assay check"))
         why = ", ".join(f"{label} {k:,}" for label, k, _ in readiness["reasons"][:6])
-        out.append((not warn, f"{warn:,} SNPs warn on the assay check" + (f" ({why})" if why else "") if warn else "No SNP warns on the assay check"))
+        out.append((not warn, _n(warn, "warns", "warn") + " on the assay check" + (f" ({why})" if why else "") if warn else "No SNP warns on the assay check"))
     spacing = int(cfg["min_spacing"])
     close = con.execute(f"""SELECT count(*) FROM (SELECT least(pos - lag(pos) OVER w, lead(pos) OVER w - pos) AS gap FROM p
                             WINDOW w AS (PARTITION BY chrom ORDER BY pos)) WHERE gap <= {spacing}""").fetchone()[0]
-    out.append((not close, f"{close:,} SNPs are within {spacing:,} bp of another panel SNP (the designer's minimum spacing)" if close
+    out.append((not close, _n(close, "is", "are") + f" within {spacing:,} bp of another panel SNP (the designer's minimum spacing)" if close
                 else f"Every SNP is more than {spacing:,} bp from the next"))
     own = next((c for c in types if c.startswith("pop_") and c.endswith("_maf")), None)
     maf = own or ("public_af_maf" if "public_af_maf" in types else None)
@@ -66,16 +71,16 @@ def _checks(con, types, d, cfg, readiness, uniqueness, chip):
         low, unknown = con.execute(f"SELECT count(*) FILTER (WHERE {jobs.ident(maf)} < ?), count(*) FILTER (WHERE {jobs.ident(maf)} IS NULL) FROM p",
                                    [float(cfg["min_maf"])]).fetchone()
         where = "in your population" if own else "in the public panel"
-        out.append((not low, f"{low:,} SNPs have a MAF below {cfg['min_maf']} {where}" if low else f"Every SNP with a MAF {where} has at least {cfg['min_maf']}"))
+        out.append((not low, _n(low, "has", "have") + f" a MAF below {cfg['min_maf']} {where}" if low else f"Every SNP with a MAF {where} has at least {cfg['min_maf']}"))
         if unknown:
-            out.append((False, f"{unknown:,} SNPs have no MAF {where}"))
+            out.append((False, _n(unknown, "has", "have") + f" no MAF {where}"))
     if uniqueness:
-        out.append((not uniqueness["close"], f"{uniqueness['close']:,} SNPs have a close copy (≥ 89%) of both probe flanks in their Ss4R duplicate"
+        out.append((not uniqueness["close"], _n(uniqueness["close"], "has", "have") + " a close copy (≥ 89%) of both probe flanks in their Ss4R duplicate"
                     if uniqueness["close"] else "No SNP has a close copy of both probe flanks in its Ss4R duplicate"))
     elif "ss4r_ohnolog" in types:
         out.append((False, "Probe uniqueness was not checked (Design panel, Probe uniqueness)"))
     if chip:
-        out.append((True, f"{chip['on']:,} SNPs are already on {chip['label']}; {chip['new']:,} are not"))
+        out.append((True, _n(chip["on"], "is", "are") + f" already on {chip['label']}; {chip['new']:,} not"))
     return out
 
 

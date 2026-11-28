@@ -192,7 +192,9 @@ def page(request):
     stop = _need_local(request)
     if stop:
         return stop
+    me = panel.identity(panel._folder(request))
     ctx = {"nav": "panel", "title": "Your panels", "projects": everything(), "error": request.GET.get("error"),
+           "unsaved_panel": me["name"] if me["unsaved"] and me["n_sources"] else None,
            "formats": ("tsv", "kasp", "illumina", "axiom")}
     a, b, name = request.GET.get("a"), request.GET.get("b"), request.GET.get("project")
     if name and a and b and a.isdigit() and b.isdigit():
@@ -244,10 +246,13 @@ def listed(request):
     versions, current, unsaved}]."""
     d = panel._folder(request)
     me = panel.identity(d) if d is not None else None
+    if me and me["project"] and not (jobs.local() and (root() / me["project"] / "project.json").is_file()):
+        me["project"] = None  # its saved panel was deleted, or this is a server: it is only this browser's
     out = []
     if me and me["n_sources"] and not me["project"]:
+        s = jobs.read_json(d / "panel.json")
         out.append({"name": me["name"], "url": reverse("snpportal:design_panel"), "current": True, "unsaved": True,
-                    "species": _species(jobs.read_json(d / "panel.json").get("release")), "n": None, "when": None})
+                    "species": _species(s.get("release")), "n": panel.snps(s), "when": None})
     for p in everything() if jobs.local() else []:
         last = p["versions"][-1] if p["versions"] else None
         if last is None:
@@ -257,8 +262,23 @@ def listed(request):
                     "when": last.get("created_utc"), "current": current, "unsaved": current and me["unsaved"],
                     "url": reverse("snpportal:design_panel") if current else None,
                     "open": reverse("snpportal:project_open", args=[p["slug"], last["version"]]),
-                    "versions": f"{reverse('snpportal:projects')}#{p['slug']}"})
+                    "versions": f"{reverse('snpportal:projects')}#{p['slug']}",
+                    "delete": reverse("snpportal:project_delete", args=[p["slug"]]), "n_versions": len(p["versions"])})
     return out, (me["name"] if me and me["unsaved"] and me["n_sources"] else None)
+
+
+@private
+@require_POST
+def delete_view(request, name):
+    """POST from Your panels: delete a saved panel and every version of it (the Design panel open in this browser stays,
+    as a panel not saved yet)."""
+    d = project(name)
+    shutil.rmtree(d)
+    mine = panel._folder(request)
+    if mine is not None and jobs.read_json(mine / "panel.json").get("project") == d.name:
+        s = jobs.read_json(mine / "panel.json")
+        jobs._write_json(mine / "panel.json", {**s, "project": None, "version": None, "unsaved": True})
+    return redirect(reverse("snpportal:upload"))
 
 
 def _species(version):

@@ -88,11 +88,15 @@ def _cookie(response, d):
     return response
 
 
+def snps(s):
+    """A panel's SNP count from its panel.json: its sources' sizes less the dropped (sources overlap: an upper bound)."""
+    return sum(x["n"] for x in s.get("sources", [])) - len(s.get("dropped", []))
+
+
 def count(request):
     """The nav's 'Design panel' count, shown as a small pill: the panel's SNP count (empty without a panel)."""
     d = _folder(request)
-    s = jobs.read_json(d / "panel.json") if d else {}
-    n = sum(x["n"] for x in s.get("sources", [])) - len(s.get("dropped", []))  # sources overlap: an upper bound
+    n = snps(jobs.read_json(d / "panel.json") if d else {})
     return HttpResponse(f"{n:,}" if n else "", content_type="text/plain")
 
 

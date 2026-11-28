@@ -103,11 +103,13 @@
     {% if p.url %}<a class="sp-mine-name" href="{{ p.url }}">{{ p.name }}</a>
     {% else %}<form class="sp-mine-open" method="post" action="{{ p.open }}"{% if unsaved_panel %} data-confirm="Open {{ p.name }}? Your Design panel {{ unsaved_panel }} has changes that are not saved: they are lost." data-confirm-ok="Open {{ p.name }}"{% endif %}>{% csrf_token %}
       <button class="sp-mine-name" type="submit" title="Open it in the Design panel">{{ p.name }}</button></form>{% endif %}
-    {% if p.versions %}<span class="sp-mine-acts"><a class="sp-mine-act" href="{{ p.versions }}" title="Every saved version: compare, download, export">Versions</a></span>{% endif %}
+    {% if p.versions %}<span class="sp-mine-acts"><a class="sp-mine-act" href="{{ p.versions }}" title="Every saved version: compare, download, export">Versions</a>
+      <form method="post" action="{{ p.delete }}" data-confirm="Delete {{ p.name }} and its {{ p.n_versions }} saved version{{ p.n_versions|pluralize }}? This can't be undone." data-confirm-ok="Delete">{% csrf_token %}
+        <button class="btn btn-sm btn-link sp-mine-act sp-mine-del" type="submit" title="Delete this saved panel" aria-label="Delete {{ p.name }}">Delete</button></form></span>{% endif %}
     <span class="sp-mine-meta">{% if p.species %}<span>{{ p.species }}</span> &middot; {% endif %}{% if p.n is not None %}{{ p.n|thousands }} SNPs &middot; {% endif %}{% if p.version %}version {{ p.version }}{% if p.when %}, {{ p.when }}{% endif %}{% endif %}{% if p.unsaved %}{% if p.version %} &middot; {% endif %}changes not saved{% endif %}</span>
   </li>{% endfor %}</ul>
   {% else %}<p class="sp-mine-none">None yet: {% if local %}panels you save on the <a href="{% url 'snpportal:design_panel' %}">Design panel</a> are listed here.{% else %}your <a href="{% url 'snpportal:design_panel' %}">Design panel</a> is listed here.{% endif %}</p>{% endif %}
-  {% if not local %}<p class="sp-home-note">Saving panels needs the portal on your own computer: <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
+  {% if not local %}<p class="sp-home-note">A Design panel is kept in this browser for {{ keep_hours }} h; saving panels needs the portal on your own computer: <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
 
   {% if tries %}<h2 id="try-h">Try an example</h2>
   <div class="sp-try" id="try-it">

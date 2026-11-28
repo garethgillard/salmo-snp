@@ -166,7 +166,7 @@ def score_page(request, error=None, status=200, tab=None, targets=""):
     tab = tab if tab in INPUTS else request.GET.get("input") if request.GET.get("input") in INPUTS else "file"
     found, listed = examples(), mine(request)
     panels, unsaved = panels_listed(request)
-    return no_store(listed, render(request, "snpportal/score.html", {
+    return no_store(listed or panels, render(request, "snpportal/score.html", {  # panel names are the user's too
         "nav": "score", "title": "Score SNPs by functional evidence", "error": error, "tabs": INPUTS.items(), "tab": tab, "mine": listed,
         "tries": [dict(found[name], name=name, gwas=name.startswith("gwas_"))  # a release without them: its public sample
                   for name in (TRY if any(n in found for n in TRY) else ("public_50k",)) if name in found],
@@ -509,7 +509,7 @@ def keep_mine(response, keys):
 
 
 def no_store(listed, response):
-    """A page that lists this browser's results (their names can be file names) is never cached."""
+    """A page that lists this browser's results or panels (their names can be file names) is never cached."""
     if listed:
         response["Cache-Control"] = "no-store, private"
     return response
