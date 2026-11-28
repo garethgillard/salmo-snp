@@ -447,7 +447,7 @@ class PortalTest(SimpleTestCase):
         result pages don't repeat it), nothing expires and the cleanup deletes nothing, however old."""
         key = self.key(self.upload())
         with override_settings(SNPPORTAL_LOCAL=True):
-            self.assertContains(self.client.get(reverse("snpportal:upload")), "Running on this computer")
+            self.assertContains(self.client.get(reverse("snpportal:upload")), "Running locally: results stay in")
             page = self.client.get(reverse("snpportal:results", args=[key]))
             self.assertNotContains(page, "Kept on this computer")
             self.assertNotContains(page, "Deleted after")

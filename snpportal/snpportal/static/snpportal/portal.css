@@ -333,6 +333,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp textarea.sp-paste { resize: vertical; font-family: var(--sp-mono); font-size: var(--sp-fs-sm); }
 .sp-hint { margin: .4rem 0 0; color: var(--sp-ink-2); font-size: var(--sp-fs-sm); }
 .sp .sp-positions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin-top: .75rem; }
+.sp .sp-positions label { color: var(--sp-ink); font-size: var(--sp-fs-sm); font-weight: 600; }  /* as Name (G) */
 /* the end of each input: Name, its box, and the Score button at the right, in one row */
 .sp-go-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; margin-top: 1.25rem; }
 .sp-go-row label { color: var(--sp-ink); font-size: var(--sp-fs-sm); font-weight: 600; }
@@ -353,14 +354,15 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 @keyframes sp-ring { to { --sp-ring: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .sp-go::before { animation: none; } }
 /* under the title: 'Try' an example, and the tour at the row's end; short buttons, so the row stays one line */
-.sp-try { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: -.25rem 0 .5rem; }
+.sp-try { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .7rem; border-top: 1px solid var(--sp-line); }
 .sp-try form { margin: 0; }
-.sp-try-h { margin-right: .25rem; color: var(--sp-ink-2); font-size: var(--sp-fs-sm); font-weight: 600; }
 .sp .sp-try .btn { padding: .15rem .7rem; border-radius: 2rem; font-weight: 500; }
 .sp-try .btn span { margin-left: .2rem; color: var(--sp-ink-2); font-weight: 400; }
-.sp-home-tour { margin: 0 0 1.5rem; color: var(--sp-ink-2); font-size: var(--sp-fs-sm); }  /* under the examples, at the left */
+.sp-home-tour { margin: .6rem 0 0; color: var(--sp-ink-2); font-size: var(--sp-fs-sm); }  /* under the examples */
+.sp-home-head .sp-page-header { margin: 1.75rem 0 2.5rem; }  /* the title in the middle of the room above the inputs (G) */
 /* 'Your results': a plain list, the name and Delete on one line, the size and date under them; then where they are kept */
 .sp-mine-box h2 { margin: .35rem 0 .6rem; font-size: var(--sp-fs-lg); }
+.sp-mine-box h2 ~ h2 { margin-top: 2rem; }  /* Your panels, then the examples, under Your results */
 .sp-mine-none { margin: 0; padding: .6rem 0; border-top: 1px solid var(--sp-line); color: var(--sp-ink-2); font-size: var(--sp-fs-sm); }
 .sp-home-note { margin: .75rem 0 0; color: var(--sp-muted); font-size: var(--sp-fs-sm); overflow-wrap: anywhere; }
 .sp-mine { max-height: 26rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--sp-line); }

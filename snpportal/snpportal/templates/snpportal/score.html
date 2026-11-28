@@ -1,18 +1,12 @@
 {% extends 'snpportal/base_portal.html' %}
 {% load snpportal_tags %}
-{% comment %}The Score page, also the portal's home (/snp/): the title, then the release's examples (views.TRY) and under
-   them the tour link; the inputs, one tab each (SNPs as a file or pasted lines, structural variants, GWAS results,
-   genes or regions), each ending with the results' name and the Score button at its right, then the evidence weights;
-   beside them this browser's results (views.mine, each renamed or deleted here) and where results are kept (G's
-   design notes, 2026-11-27).{% endcomment %}
+{% comment %}The Score page, also the portal's home (/snp/): the title, with room above and below it; the inputs, one tab
+   each (SNPs as a file or pasted lines, structural variants, GWAS results, genes or regions), each ending with the
+   results' name and the Score button at its right, then the evidence weights; beside them this browser's results
+   (views.mine, each renamed or deleted here) and where results are kept, the saved Design panels, then the release's
+   examples (views.TRY) and the tour link (G's design notes, 2026-11-27 and 2026-11-28).{% endcomment %}
+{% block page_header %}<div class="sp-home-head">{{ block.super }}</div>{% endblock page_header %}
 {% block main %}
-<div class="sp-try" id="try-it">{% if tries %}<span class="sp-try-h">Try</span>
-  {% for ex in tries %}<form method="post" action="{% if ex.gwas %}{% url 'snpportal:gwas_score' %}{% else %}{% url 'snpportal:upload' %}{% endif %}">{% csrf_token %}
-    {% if ex.gwas %}<input type="hidden" name="trait" value="all">{% endif %}{% if ex.sv %}<input type="hidden" name="kind" value="sv">{% endif %}
-    <button class="btn btn-sm btn-outline-secondary" type="submit" name="example" value="{{ ex.name }}" title="{{ ex.title }}: {{ ex.what }}">{{ ex.chip }}{% if ex.detail %} <span>{{ ex.detail }}</span>{% endif %}</button>
-  </form>{% endfor %}{% endif %}
-</div>
-<p class="sp-home-tour">New here? <a href="{% url 'snpportal:tour' %}">Take the guided tour</a></p>
 <div class="row gy-4 align-items-start sp-home-row">
 <div class="col-lg-6">
 {% if error %}<div class="sp-status sp-status-fail" role="alert"><strong>{% icon 'fail' %} {% if tab == 'gwas' %}Can't analyse these summary statistics.{% else %}Can't score this list.{% endif %}</strong> {{ error }}</div>{% endif %}
@@ -100,10 +94,18 @@
     <span class="sp-mine-meta">{% if r.species %}<span>{{ r.species }}</span> &middot; {% endif %}{% if r.state == 'done' %}{{ r.n|thousands }} {{ r.unit }}{% elif r.state == 'failed' %}failed{% else %}scoring&hellip;{% endif %} &middot; {{ r.when }}</span>
   </li>{% endfor %}</ul>
   {% else %}<p class="sp-mine-none">None yet: the lists you score are listed here.</p>{% endif %}
-  {% if local %}<p class="sp-home-note" id="privacy">Running on this computer: your lists and results stay here, in
-    {{ results_dir }}, until you delete them.</p>
+  {% if local %}<p class="sp-home-note" id="privacy">Running locally: results stay in {{ results_dir }}, until deleted.</p>
   {% else %}<p class="sp-home-note" id="privacy">Results are kept for {{ keep_hours }} h; anyone with their link can open them.
     Confidential? <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
+
+  {% if tries %}<h2 id="try-h">Try an example</h2>
+  <div class="sp-try" id="try-it">
+  {% for ex in tries %}<form method="post" action="{% if ex.gwas %}{% url 'snpportal:gwas_score' %}{% else %}{% url 'snpportal:upload' %}{% endif %}">{% csrf_token %}
+    {% if ex.gwas %}<input type="hidden" name="trait" value="all">{% endif %}{% if ex.sv %}<input type="hidden" name="kind" value="sv">{% endif %}
+    <button class="btn btn-sm btn-outline-secondary" type="submit" name="example" value="{{ ex.name }}" title="{{ ex.title }}: {{ ex.what }}">{{ ex.chip }}{% if ex.detail %} <span>{{ ex.detail }}</span>{% endif %}</button>
+  </form>{% endfor %}
+  </div>{% endif %}
+  <p class="sp-home-tour">New here? <a href="{% url 'snpportal:tour' %}">Take the guided tour</a></p>
 </section>
 </div>
 {% endblock main %}

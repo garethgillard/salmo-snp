@@ -95,7 +95,7 @@ class GwasTest(SimpleTestCase):
 
     def test_score_page_gwas_tab_and_example(self):
         html = self.client.get(reverse("snpportal:upload")).content.decode()
-        box = html[html.index('id="try-it"'):html.index('id="privacy"')]  # the examples under the tabs
+        box = html[html.index('id="try-it"'):html.index('class="sp-home-tour"')]  # the examples, under Your results
         self.assertEqual(re.findall(r'name="example" value="(\w+)"', box), ["known_loci", "chip_demo_SYNTHETIC", STEM, "known_svs",
                                                                           "svs_demo_SYNTHETIC"])
         form = box[box.rindex("<form", 0, box.index(f'value="{STEM}"')):]  # the GWAS example's form
