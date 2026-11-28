@@ -104,15 +104,21 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   the footer (as the trout table had); the weights note sits in the Weights menu there. Export in four labelled
   parts: Print a report, Add to your Design panel, Pick markers automatically, then Download. The printed report fits
   one A4 page (the top 8 SNPs).
-- The Score page (G, 2026-11-27): the title, then one row of short example buttons (counts as 53k) and the tour link
-  under them; the inputs in a narrower column, room before 'Your results' (each result with its species, size and
-  time under its name); the tabs SNPs, Structural variants, GWAS
+- The Score page (G, 2026-11-27 and 28): the title, and in line with it at the right 'Try an example' (short example
+  buttons, counts as 53k) and the tour link; under them, level with each other, the tabs and 'Your results' (each
+  result with its species, size and time under its name), then 'Your panels' (saved Design panels: opened, versions,
+  deleted from there); the inputs in a narrower column; the tabs SNPs, Structural variants, GWAS
   results, Genes or regions; each tab ends with one row, a Name box (the date, or the chosen file's name; editable) and
   the Score button at the right (on hover a ring of the score bands' blues turns slowly round its edge, with a soft
   glow; nothing else moves: G found moving pixels sickening), then Evidence weights (a fold, its
-  chevron beside the title, 'custom' when they are not the defaults). The weights and bands a browser scored with
+  chevron beside the title, 'custom' when they are not the defaults; first in it, the conditions the chromatin states
+  count). The weights and bands a browser scored with
   last are remembered (`snp_weights` cookie, views.remembered). Pasted positions convert from another assembly like a
   file's (Positions on, above the weights). Results are renamed from the Score page's list or the results page.
+- The Design panel (G, 2026-11-28): its title is the panel's name ('Designed panel' and the date and time it was
+  started, until renamed), with the edit icon, Save and New beside it, then its saved state; Download first, At a
+  glance and the genome on the right; the printed design report has a 'Before ordering' checklist and the marker list.
+  Saved panels are 'projects' in the code and panels on the pages.
 - Words: one name per thing (Tier, SNP, position, Known locus, Design panel only for the panel page, condition, window
   for the region around a gene, Print report).
 - G's answers on the overhaul (2026-11-27): one Score tab for SNPs, a file or pasted lines; the 'why this tier' bar

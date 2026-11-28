@@ -106,10 +106,10 @@
 .sp .sp-res-title { display: inline; margin: 0; font-size: var(--sp-fs-xl); }
 .sp-res-n { margin-left: .35rem; color: var(--sp-muted); font-size: var(--sp-fs-sm); font-weight: 400; }
 .sp-res-rename { display: inline-flex; margin: 0 0 0 -1.2rem; }  /* the edit icon close to the name */
-/* the Design panel's header (G, 2026-11-28): its name and edit icon, its saved state, then Save and New at the right */
+/* the Design panel's header (G, 2026-11-28): its name and edit icon, Save and New beside them, then its saved state */
 .sp-panel-head { margin-bottom: 1rem; }
 .sp-panel-state { color: var(--sp-muted); font-size: var(--sp-fs-sm); }
-.sp-panel-acts { display: inline-flex; gap: .5rem; margin-left: auto; }
+.sp-panel-acts { display: inline-flex; gap: .5rem; margin-left: -.75rem; }  /* close to the edit icon */
 .sp-panel-acts form { margin: 0; }
 .sp-res-meta { margin-left: auto; }
 .sp-meta { margin: 0; color: var(--sp-muted); font-size: var(--sp-fs-sm); }
@@ -322,7 +322,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 /* == home: the Score page (score.html; G's notes, 2026-11-27). The title, then one row of examples and the tour link;
    the inputs, each ending with its name and the page's one primary button at the right; beside them 'Your results'
    as a plain list and where results are kept. == */
-@media (min-width: 992px) { .sp-home-row { --bs-gutter-x: 2.5rem; } }  /* half of it is the page's side padding: no overflow */
+@media (min-width: 992px) { .sp-home-row, .sp-home-head { --bs-gutter-x: 2.5rem; } }  /* half of it is the page's side padding: no overflow */
 /* the inputs: one underline row of tabs, scrolling sideways on a phone rather than wrapping */
 .sp-inputs .nav-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .sp-inputs .nav-tabs .nav-link { white-space: nowrap; }
@@ -359,12 +359,15 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 @keyframes sp-ring { to { --sp-ring: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .sp-go::before { animation: none; } }
 /* under the title: 'Try' an example, and the tour at the row's end; short buttons, so the row stays one line */
-.sp-try { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .7rem; border-top: 1px solid var(--sp-line); }
+.sp-try { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .sp-try form { margin: 0; }
 .sp .sp-try .btn { padding: .15rem .7rem; border-radius: 2rem; font-weight: 500; }
 .sp-try .btn span { margin-left: .2rem; color: var(--sp-ink-2); font-weight: 400; }
 .sp-home-tour { margin: .6rem 0 0; color: var(--sp-ink-2); font-size: var(--sp-fs-sm); }  /* under the examples */
-.sp-home-head .sp-page-header { margin: 1.75rem 0 2.5rem; }  /* the title in the middle of the room above the inputs (G) */
+/* the title and, in line with it at the right, the examples (G, 2026-11-28); the tabs and Your results level under them */
+.sp-home-head { align-items: baseline; margin-top: 1.5rem; margin-bottom: 1.75rem; }  /* the row keeps its gutters' side margins */
+.sp-home-head .sp-page-header { margin: 0; }
+.sp .sp-home-try h2 { margin: 0 0 .5rem; font-size: var(--sp-fs-lg); }
 /* 'Your results': a plain list, the name and Delete on one line, the size and date under them; then where they are kept */
 .sp-mine-box h2 { margin: .35rem 0 .6rem; font-size: var(--sp-fs-lg); }
 .sp-mine-box h2 ~ h2 { margin-top: 2rem; }  /* Your panels, then the examples, under Your results */
@@ -943,9 +946,9 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-gene-form .form-select { width: auto; }
 .sp-gene-bar .sp-actions { margin-left: auto; }
 
-/* == the Design panel page (G, 2026-11-28): two columns, squared off. On the left Download, Sources, the chip; on the
-   right At a glance and the panel along the genome, whose box reaches down to the next row; then Your population and
-   Probe uniqueness side by side, as tall as each other. Each column's last card takes up the slack. == */
+/* == the Design panel page (G, 2026-11-28): two columns, squared off. On the left Download, Sources, the chip, Your
+   population and Probe uniqueness; on the right At a glance and the panel along the genome, whose box reaches down to
+   the SNP table however long the left grows (white space under the figure). Each column's last card takes up the slack. == */
 .sp-panel-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 992px) { .sp-panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sp-panel-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }

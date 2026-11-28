@@ -65,11 +65,13 @@ def _new():
     d.mkdir(mode=0o700)
     (d / "created").touch(mode=0o600)  # never changes: cleanup counts the 24 hours from it
     jobs._write_json(d / "panel.json", {"sources": [], "next": 1, "created_utc": jobs.utc(),
-                                        "release": jobs.manifest().get("version")})  # its sources' release (I17)
+                                        "release": jobs.manifest().get("version"),  # its sources' release (I17)
+                                        "name": f"{UNTITLED} {time.strftime('%Y-%m-%d %H:%M')}"})  # this computer's time
     return d
 
 
-UNTITLED = "Untitled panel"
+UNTITLED = "Designed panel"  # a new panel's name, then the date and time it was started (G, 2026-11-28), which tells
+# saved panels apart until they are renamed
 
 
 def identity(d):
@@ -77,7 +79,7 @@ def identity(d):
     2026-11-28: the page's title, renamed there), the saved panel it is (projects.py; local installs), and whether it
     changed since it was saved. A panel from before names: unsaved when it has sources and was never saved."""
     s = jobs.read_json(d / "panel.json") if d is not None else {}
-    return {"name": s.get("name") or UNTITLED, "project": s.get("project"), "version": s.get("version"), "saved_utc": s.get("saved_utc"),
+    return {"name": s.get("name") or " ".join([UNTITLED, (s.get("created_utc") or "")[:16]]).strip(), "project": s.get("project"), "version": s.get("version"), "saved_utc": s.get("saved_utc"),
             "unsaved": s.get("unsaved", bool(s.get("sources")) and not s.get("project")), "n_sources": len(s.get("sources") or [])}
 
 

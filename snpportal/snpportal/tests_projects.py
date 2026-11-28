@@ -57,7 +57,7 @@ class ProjectsTest(SimpleTestCase):
         self.client.post(reverse("snpportal:panel_change"), {"drop": "25:28998410:C:G"})
         self.client.post(save, {"name": "Smolt chip 2027", "note": "without Asn323Lys"})
         home = self.client.get(reverse("snpportal:upload")).content.decode()
-        mine = home[home.index('id="panels-h"'):home.index('id="try-h"')]  # Your panels on the Score page (G, 2026-11-28)
+        mine = home[home.index('id="panels-h"'):]  # Your panels on the Score page (G, 2026-11-28), its last section
         self.assertIn("Smolt chip 2027", mine)
         self.assertIn("<span>Atlantic salmon</span> &middot; 2 SNPs &middot; version 2", mine)
         self.assertIn('class="sp-mine-current"', mine)  # the panel open in the Design panel
@@ -109,7 +109,9 @@ class ProjectsTest(SimpleTestCase):
         self.assertIn("<strong>3</strong> SNPs in the panel", panel)  # version 1: all three, the dropped one too
         self.assertEqual(self.client.get(reverse("snpportal:projects"), {"project": "../etc"}).status_code, 200)  # ignored
         self.client.post(reverse("snpportal:panel_change"), {"new": "1"})  # New: an empty panel, the saved ones kept
-        self.assertIn("Your panel is empty", self.client.get(reverse("snpportal:design_panel")).content.decode())
+        fresh = self.client.get(reverse("snpportal:design_panel")).content.decode()
+        self.assertIn("Your panel is empty", fresh)
+        self.assertRegex(fresh, r'<h1 class="sp-res-title">Designed panel \d{4}-\d\d-\d\d \d\d:\d\d</h1>')  # its default name (G)
         self.assertTrue((tmp / "projects" / "Smolt-chip-2027" / "v3").exists())
         with override_settings(SNPPORTAL_LOCAL=False):
             self.assertEqual(self.client.get(reverse("snpportal:projects")).status_code, 404)  # a server keeps no projects

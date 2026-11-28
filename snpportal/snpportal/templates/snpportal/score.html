@@ -1,11 +1,20 @@
 {% extends 'snpportal/base_portal.html' %}
 {% load snpportal_tags %}
-{% comment %}The Score page, also the portal's home (/snp/): the title, with room above and below it; the inputs, one tab
-   each (SNPs as a file or pasted lines, structural variants, GWAS results, genes or regions), each ending with the
-   results' name and the Score button at its right, then the evidence weights; beside them this browser's results
-   (views.mine, each renamed or deleted here) and where results are kept, the saved Design panels, then the release's
-   examples (views.TRY) and the tour link (G's design notes, 2026-11-27 and 2026-11-28).{% endcomment %}
-{% block page_header %}<div class="sp-home-head">{{ block.super }}</div>{% endblock page_header %}
+{% comment %}The Score page, also the portal's home (/snp/): the title, and in line with it at the right the release's
+   examples (views.TRY) and the tour link; then the inputs, one tab each (SNPs as a file or pasted lines, structural
+   variants, GWAS results, genes or regions), each ending with the results' name and the Score button at its right,
+   then the evidence weights; beside them, level with the tabs, this browser's results (views.mine, each renamed or
+   deleted here) and where results are kept, then the saved Design panels (G's design notes, 2026-11-27 and 28).{% endcomment %}
+{% block page_header %}<div class="row sp-home-head"><div class="col-lg-6">{{ block.super }}</div>
+  {% if tries %}<section class="col-lg-5 offset-lg-1 sp-home-try" aria-labelledby="try-h"><h2 id="try-h">Try an example</h2>
+  <div class="sp-try" id="try-it">
+  {% for ex in tries %}<form method="post" action="{% if ex.gwas %}{% url 'snpportal:gwas_score' %}{% else %}{% url 'snpportal:upload' %}{% endif %}">{% csrf_token %}
+    {% if ex.gwas %}<input type="hidden" name="trait" value="all">{% endif %}{% if ex.sv %}<input type="hidden" name="kind" value="sv">{% endif %}
+    <button class="btn btn-sm btn-outline-secondary" type="submit" name="example" value="{{ ex.name }}" title="{{ ex.title }}: {{ ex.what }}">{{ ex.chip }}{% if ex.detail %} <span>{{ ex.detail }}</span>{% endif %}</button>
+  </form>{% endfor %}
+  </div>
+  <p class="sp-home-tour">New here? <a href="{% url 'snpportal:tour' %}">Take the guided tour</a></p></section>{% endif %}
+</div>{% endblock page_header %}
 {% block main %}
 <div class="row gy-4 align-items-start sp-home-row">
 <div class="col-lg-6">
@@ -110,15 +119,6 @@
   </li>{% endfor %}</ul>
   {% else %}<p class="sp-mine-none">None yet: {% if local %}panels you save on the <a href="{% url 'snpportal:design_panel' %}">Design panel</a> are listed here.{% else %}your <a href="{% url 'snpportal:design_panel' %}">Design panel</a> is listed here.{% endif %}</p>{% endif %}
   {% if not local %}<p class="sp-home-note">A Design panel is kept in this browser for {{ keep_hours }} h; saving panels needs the portal on your own computer: <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
-
-  {% if tries %}<h2 id="try-h">Try an example</h2>
-  <div class="sp-try" id="try-it">
-  {% for ex in tries %}<form method="post" action="{% if ex.gwas %}{% url 'snpportal:gwas_score' %}{% else %}{% url 'snpportal:upload' %}{% endif %}">{% csrf_token %}
-    {% if ex.gwas %}<input type="hidden" name="trait" value="all">{% endif %}{% if ex.sv %}<input type="hidden" name="kind" value="sv">{% endif %}
-    <button class="btn btn-sm btn-outline-secondary" type="submit" name="example" value="{{ ex.name }}" title="{{ ex.title }}: {{ ex.what }}">{{ ex.chip }}{% if ex.detail %} <span>{{ ex.detail }}</span>{% endif %}</button>
-  </form>{% endfor %}
-  </div>{% endif %}
-  <p class="sp-home-tour">New here? <a href="{% url 'snpportal:tour' %}">Take the guided tour</a></p>
 </section>
 </div>
 {% endblock main %}
