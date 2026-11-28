@@ -117,7 +117,11 @@ class ExploreTest(SimpleTestCase):
         page = self.client.get(reverse("snpportal:known_loci"))
         self.assertContains(page, "https://doi.org/10.1038/nature16062")
         self.assertContains(page, "T (Met54) = early maturation (1SW)")  # evidence and effect in one cell
-        self.assertContains(page, f"{counts['entries']} published entries for {counts['traits']} traits")  # the same count
+        self.assertNotContains(page, "published entries")  # no summary line (G, 2026-11-28)
+        self.assertContains(page, '<a class="sp-kl-up" href="#top">&uarr; Top</a>', html=False)
+        self.assertContains(page, "Locus browser</a>", html=False)  # a quiet button under each locus
+        self.assertContains(page, "&amp;mark=28996360", html=False)  # the browser names the SNP's own base on its ruler
+        self.assertGreater(counts["entries"], 0)
         self.assertNotContains(page, "known_loci.tsv")
         self.assertContains(page, "Ss4R duplicate</abbr>", html=False)  # a column, from the AQUA-FAANG salmon-trout clades
         self.assertContains(page, f'href="{reverse("snpportal:gene", args=[VGLL3_CHR21])}" title="{VGLL3_CHR21}">vgll3</a> (chr21)', html=False)

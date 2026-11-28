@@ -2,15 +2,10 @@
 {% load snpportal_tags %}
 {% comment %}Known loci (explore.known_loci): the release catalogue as one document, so the browser's Find and print
    see all of it. A contents index (a sticky column on wide screens), then three parts, each with the columns that
-   suit it: SNPs by trait; structural variants; gene regions and QTL windows. Every heading links back to the contents.{% endcomment %}
+   suit it: SNPs by trait; structural variants; gene regions and QTL windows. Every heading links back to the top ('↑ Top',
+   G 2026-11-28); each locus opens in the Locus browser from a quiet button under its name.{% endcomment %}
 {% block main %}
 {% if snp_groups or svs or regions %}
-
-
-<p class="sp-lead sp-kl-lead">{{ counts.entries }} published entries for {{ counts.traits }} traits: {{ summary }}.{% if counts.alleles %} Effect alleles are stated for {{ counts.alleles }}, on the
-  Ssal_v3.1 forward strand.{% endif %} Your SNPs within {% widthratio counts.window 1000 1 %} kb of one get a known-locus badge{% if counts.svs %},
-  and your structural variants within {% widthratio counts.window 1000 1 %} kb of any entry{% endif %}.</p>
-
 <div class="sp-kl">
 <nav class="sp-kl-index" id="contents" aria-labelledby="contents-h">
   <h2 id="contents-h">Contents</h2>
@@ -28,7 +23,7 @@
   <p class="sp-kl-intro">Published SNPs on Ssal_v3.1, by trait: the paper&rsquo;s evidence and effect, its caveats, and links to the
     SNP&rsquo;s variant page, the Locus browser and the public SNPs around its gene.</p>
   {% for trait, heading, items in snp_groups %}<section class="sp-kl-trait" id="snps-{{ trait }}" aria-labelledby="h-{{ trait }}">
-    <h3 id="h-{{ trait }}">{{ heading }} <span class="sp-muted">{{ items|length }}</span><a class="sp-kl-up" href="#contents">&uarr; Contents</a></h3>
+    <h3 id="h-{{ trait }}">{{ heading }} <span class="sp-muted">{{ items|length }}</span><a class="sp-kl-up" href="#top">&uarr; Top</a></h3>
     <div class="table-responsive"><table class="table table-sm mb-0 sp-loci">
       <thead><tr><th scope="col">Locus</th><th scope="col">SNP</th><th scope="col">Position</th><th scope="col">Gene</th>
         <th scope="col">Evidence and effect</th><th scope="col">Caveat</th><th scope="col">Publication</th></tr></thead>
@@ -44,7 +39,7 @@
 </section>{% endif %}
 
 {% if svs %}<section class="sp-kl-part" id="svs" aria-labelledby="svs-h">
-  <h2 id="svs-h">Structural variants <span class="sp-muted">{{ svs|length }}</span><a class="sp-kl-up" href="#contents">&uarr; Contents</a></h2>
+  <h2 id="svs-h">Structural variants <span class="sp-muted">{{ svs|length }}</span><a class="sp-kl-up" href="#top">&uarr; Top</a></h2>
   <p class="sp-kl-intro">Published inversions, deletions and other structural variants, with their span on Ssal_v3.1. Your structural
     variants within {% widthratio counts.window 1000 1 %} kb of one are marked in their Table.</p>
   <div class="table-responsive"><table class="table table-sm mb-0 sp-loci">
@@ -62,7 +57,7 @@
 </section>{% endif %}
 
 {% if regions %}<section class="sp-kl-part" id="regions" aria-labelledby="regions-h">
-  <h2 id="regions-h">Gene regions and QTL windows <span class="sp-muted">{{ regions|length }}</span><a class="sp-kl-up" href="#contents">&uarr; Contents</a></h2>
+  <h2 id="regions-h">Gene regions and QTL windows <span class="sp-muted">{{ regions|length }}</span><a class="sp-kl-up" href="#top">&uarr; Top</a></h2>
   <p class="sp-kl-intro">Loci published as a gene or a window rather than one SNP: where the markers could not be placed on
     Ssal_v3.1, or a QTL&rsquo;s confidence window (under review).</p>
   <div class="table-responsive"><table class="table table-sm mb-0 sp-loci">

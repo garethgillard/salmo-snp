@@ -248,7 +248,7 @@ def known_loci(request):
         r["interval"] = r.get("type") == "qtl_interval" or not r.get("pos") and r["kind"] != "sv"
         if r.get("chrom") and (r.get("pos") or "").isdecimal():
             pos = int(r["pos"])
-            r["locus_url"] = search.locus_url(r["chrom"], max(1, pos - FLANK), pos + FLANK)
+            r["locus_url"] = search.locus_url(r["chrom"], max(1, pos - FLANK), pos + FLANK) + f"&mark={pos}"  # the ruler names its base
             r["variant_url"] = search.variant_url(r["chrom"], pos)
         elif r.get("chrom") and (r.get("start") or "").isdecimal() and (r.get("end") or "").isdecimal():
             a, b = int(r["start"]), int(r["end"])  # wider than the Locus browser draws (an inversion): its first breakpoint
@@ -269,12 +269,8 @@ def known_loci(request):
         parts[part].append(r)
     where = lambda r: (order.get(r.get("trait") or "other", len(order)), int(r["chrom"]) if (r.get("chrom") or "").isdigit() else 99,
                        int(r.get("start") or r.get("pos") or 0) if (r.get("start") or r.get("pos") or "").isdecimal() else 0)
-    n_qtl = sum(1 for r in parts["region"] if r.get("type") == "qtl_interval")
-    said = [f"{n:,} {word}{'' if n == 1 else 's'}" for n, word in ((len(parts["snp"]), "SNP"), (len(parts["sv"]), "structural variant"),
-            (len(parts["region"]) - n_qtl, "gene region"), (n_qtl, "QTL window")) if n]  # what there is, e.g. no '0 SNPs' for trout
-    return render(request, "snpportal/known_loci.html", {
+    return render(request, "snpportal/known_loci.html", {  # no summary line (G, 2026-11-28): the contents say what there is
         "nav": "known", "title": "Known loci", "snp_groups": by_trait(sorted(parts["snp"], key=where)), "n_snps": len(parts["snp"]),
-        "summary": " and ".join([", ".join(said[:-1]), said[-1]]) if len(said) > 1 else "".join(said),
         "svs": sorted(parts["sv"], key=where), "regions": sorted(parts["region"], key=where),
         "has_ss4r": bool(_file("ss4r")), "counts": catalogue_counts(rows)})
 
