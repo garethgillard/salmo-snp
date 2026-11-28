@@ -70,7 +70,7 @@ MAFS = ("0.01", "0.05", "0.1", "0.2")
 MAF_TIP = "Minor allele frequency in 504 public fish, pooled; your strain can differ"
 UNNAMED = "Unnamed in Ensembl; named by its human ortholog"
 TERMS = {"active": "active in a condition", "active_elsewhere": "active elsewhere only",
-         "weak": "weak state in the chosen conditions", "coding": "CDS (protein change or unknown)", "synonymous": "CDS (synonymous)",
+         "weak": "weak state, active in no condition", "coding": "CDS (protein change or unknown)", "synonymous": "CDS (synonymous)",
          "splice": "splice region", "utr": "UTR",
          "constrained": "GERP constrained", "regbuild": "Ensembl regulatory", "molqtl": "molQTL lead (display only)",
          "motif": "TF motif change in a peak", "pike": "aligns to pike", "summit": "near a strong ATAC summit"}
@@ -111,11 +111,12 @@ CARD_SQL = "SELECT * FROM v WHERE file_row_number = ?"  # the card reads one row
 # ascending)]; ?desc=1 reverses every term). ?col= and the column chooser accept only these keys; {maf} in a sort is
 # the MAF expression. p, beta and PIP exist for GWAS jobs only.
 COLUMNS = {
-    "tier": ("Tier", "1 = strongest functional evidence for the chosen conditions; 4 = no evidence found (not evidence of no effect)",
+    "tier": ("Tier", "1 = strongest functional evidence, in any of the 27 conditions; 4 = no evidence found (not evidence of no effect)",
              ("tier",), [("tier", True), ("tier_score", False)]),
-    "score": ("Score", "Tier score: the summed weights of the SNP's evidence (its card lists them)", ("tier_score",),
+    "score": ("Score", "The sum of the weights of the SNP's evidence (its card lists them), in its band's colour: "
+                       f"{' · '.join(figures.bands().values())}; 0 = no evidence found (not evidence of no effect)", ("tier_score",),
               [("tier_score", False)]),
-    "id": ("SNP locus", "SNP id, its position (Ssal_v3.1, 1-based) when the id doesn't say it, and alleles (ref > alt): "
+    "id": ("SNP", "SNP id, its position (Ssal_v3.1, 1-based) when the id doesn't say it, and alleles (ref > alt): "
            "click for its card", (), [("length(chrom)", True), ("chrom", True), ("pos", True)]),
     "size": ("Size", "Bases of the genome the SV spans, start to end (an insertion: the junction's two bases; its "
              "inserted length, when your file gives it, on hover)", ("length",), [("length", False)]),
@@ -126,14 +127,15 @@ COLUMNS = {
     "gene": ("Gene", "Nearest Ensembl 116 gene (and how far, when the SNP is outside it); ~NAME: unnamed in Ensembl, named "
              "by its human ortholog", ("gene_name", "gene_id"),
              [("coalesce(gene_name, gene_ortholog_human, gene_id)", True)]),
-    "region": ("Consequence", "Where the SNP falls in the nearest gene and, in coding sequence, its effect on the protein "
+    "region": ("Gene region", "Where the SNP falls in the nearest gene and, in coding sequence, its effect on the protein "
                "(Ensembl 116 gene models)", ("region_class",), [("region_class", True)]),
-    "chromatin": ("Chromatin", "AQUA-FAANG chromatin state in 27 conditions: Brain, Gill, Gonad, Liver, Muscle (immature "
-                  "F, M; mature F, M; gill has no mature F), head kidney (PBS, poly I:C, Vibrio), then 5 embryo stages",
+    "chromatin": ("Chromatin", "AQUA-FAANG chromatin state in 27 conditions, one cell each: Brain, Gonad, Liver, Muscle "
+                  "(immature F, M; mature F, M), Gill (no mature F), head kidney (PBS, poly I:C, Vibrio), then 5 embryo stages; "
+                  "a grey tick: no peak",
                   ("chromatin",), []),
     "known": ("Known locus", "A published locus of the known-loci catalogue within the window: this SNP, or one nearby (how "
-              "far); * a caveat (hover)", ("known_locus",), [("known_locus_dist", True)]),
-    "molqtl": ("molQTL", "Lead SNP of an eQTL (e) or caQTL (ca) in 12 fish; display only, never counted in tiers",
+              "far); 'caveat': hover for it", ("known_locus",), [("known_locus_dist", True)]),
+    "molqtl": ("molQTL", "Lead SNP of an eQTL (e) or caQTL (ca) in 12 fish; not counted unless you give it a weight (Weights)",
                ("molqtl",), [("molqtl_best_bf", True)]),
     "gerp": ("GERP", "GERP constrained-element score (65 fish)", ("gerp_score",), [("gerp_score", True)]),
     "pike": ("Pike", "Sequence that aligns to northern pike, the closest relative without the salmonid genome duplication "
@@ -151,18 +153,36 @@ COLUMNS = {
     "cm": ("cM (F/M)", "Genetic map position, female / male cM (Brekke et al. 2023 linkage map, interpolated)",
            ("cm_female",), [("cm_female", True)]),
     "assay": ("Assay", "Assay design check of the probe flanks; hover for the reasons", ("assay_status",), [("assay_status", True)]),
-    "flags": ("Flags", "Blacklisted region, LORe, A/T or C/G, public variants within 35 bp",
+    "flags": ("Flags", "Blacklisted region, LORe, A/T or C/G, public variants in the 35-bp probe flanks",
               ("blacklist", "lore", "strand_ambiguous", "flank_variants"), []),
     "ref_check": ("Ref. check", "Input ref allele against the Ssal_v3.1 genome", ("ref_check",), [("ref_check", True)]),
 }  # in display order: the score, the SNP, where it is, what it is, then genotyping
-NUMERIC = ("score", "size", "p", "beta", "pip", "gerp", "maf", "cm")  # right-aligned, header and cells
-DEFAULT_COLUMNS = ("tier", "score", "id", "size", "gene", "region", "chromatin", "known", "maf", "assay", "flags")
+NUMERIC = ("size", "p", "beta", "pip", "gerp", "maf", "cm")  # right-aligned, header and cells (the score: centred, narrow)
+DEFAULT_COLUMNS = ("score", "id", "size", "gene", "region", "chromatin", "known", "maf", "assay", "flags")
 FILTER_COLUMNS = {"tier": "tier", "max_tier": "tier", "term": "score", "min_score": "score", "chrom": "id", "region": "region", "gene": "gene",
                   "tissue": "chromatin", "maturity": "chromatin", "sex": "chromatin", "act": "chromatin", "known": "known",
                   "molqtl": "molqtl", "min_maf": "maf", "max_maf": "maf", "assay": "assay", "hide_lore": "assay", "track": "id"}  # hide_*: flags
-GWAS_COLUMNS = ("tier", "score", "id", "p", "beta", "pip", "gene", "region", "chromatin")
+GWAS_COLUMNS = ("score", "id", "p", "beta", "pip", "gene", "region", "chromatin")
+EXPORT_COLUMNS = {  # Table column -> the result columns a TSV of it holds: what the Table shows, not all 95 columns (G,
+    # 2026-11-27, from users); {score} is each score layer; chromatin_states puts the 27 conditions' states in one column
+    "tier": ("tier",), "score": ("tier", "tier_score", "tier_evidence"),  # the data keep the tier "size": ("end", "length", "svtype", "svlen"),
+    "p": ("p", "neglog10p"), "beta": ("beta", "se"), "pip": ("pip_uniform", "pip_functional"),
+    "gene": ("gene_name", "gene_id", "gene_distance", "gene_ortholog_human", "genes", "n_genes"),  # genes, n_genes: an SV's
+    "region": ("region_class", "coding_consequence", "coding_hgvsp", "region_classes"),
+    "chromatin": ("chromatin", "chromatin_states", "peaks"),
+    "known": ("known_locus", "known_locus_dist", "known_effect_allele", "known_effect_note"),
+    "molqtl": ("molqtl", "molqtl_tissues", "molqtl_kinds", "molqtl_best_bf"), "gerp": ("gerp", "gerp_score"), "pike": ("pike",),
+    "summit": ("summit_distance", "summit_rank", "summit_signal", "summit_condition"),
+    "regbuild": ("regbuild", "regbuild_type", "regbuild_id"), "scores": ("{score}_score", "{score}_percentile", "{score}_effect"),
+    "maf": ("maf", "af", "public_af_maf", "public_af_af"), "cm": ("cm_female", "cm_male"),
+    "assay": ("assay_status", "assay_reasons", "assay_flank"), "flags": ("blacklist", "lore", "strand_ambiguous", "flank_variants"),
+    "ref_check": ("ref_check",)}
+IDENTITY = ("chrom", "pos", "id", "ref", "alt")  # every TSV starts with these
+KEPT = ("on_chip", "dist_to_chip", "near_chip", "novel_functional",  # and ends with these where they exist: the chip
+        "selection_reason", "panel_rank", "design_score", "selection_purpose")  # comparison's, a picked panel's
 EXTRA = {"id": ("id", "chrom", "pos", "ref", "alt", "end", "svtype", "length"), "size": ("svtype", "svlen"), "tier": ("tier_score", "tier_evidence", "tier_terms", "coding_hgvsp", "known_locus",
                                                                 "known_locus_dist"), "known": ("known_locus_dist",),
+         "score": ("tier", "tier_evidence", "tier_terms", "coding_hgvsp", "known_locus", "known_locus_dist"),  # its band's colour, why
          "gene": ("gene_ortholog_human", "gene_distance", "genes", "n_genes"),
          "region": ("gene_distance", "coding_consequence", "coding_hgvsp", "coding_transcript", "coding_note", "region_classes"),
          "beta": ("se",), "pip": ("pip_functional",),
@@ -308,10 +328,10 @@ def filters(request, types, weights, d=None):
     tiers = sorted({t for x in picks(request, "tier") or [{"1": "1", "2": "1-2", "3": "1-3"}.get(get("max_tier", ""), "")]
                     for t in TIER_SETS.get(x, [x]) if t in TIER_SETS["1-4"]})  # max_tier, 1-2: older links
     if tiers and len(tiers) < 4 and "tier" in types:
-        out.append(({"tier": ",".join(tiers)}, f"Tier {tier_text(tiers)}", f"tier IN ({', '.join(tiers)})"))
+        out.append(({"tier": ",".join(tiers)}, "Score " + ", ".join(figures.bands()[int(t)] for t in tiers), f"tier IN ({', '.join(tiers)})"))
     regions = [x for x in consequences(picks(request, "region"), types)]
     if regions:  # any of them
-        out.append(({"region": ",".join(regions)}, "Consequence: " + ", ".join(CONSEQUENCE_FILTERS[x][0] for x in regions),
+        out.append(({"region": ",".join(regions)}, "Gene region: " + ", ".join(CONSEQUENCE_FILTERS[x][0] for x in regions),
                     " OR ".join(f"({consequence_sql(x, types)})" for x in regions)))
     chrom, start, end = get("chrom", ""), get("start", ""), get("end", "")
     if re.fullmatch(r"[\w.]{1,40}", chrom):
@@ -575,7 +595,7 @@ def table(request, key, job=None):
     get = request.GET.get
     summary = jobs.read_json(jobs.folder(key) / "summary.json")
     maf, maf_source = jobs.maf_sql(types)
-    available = [k for k, (_, _, needs, _) in COLUMNS.items() if not needs or any(c in types for c in needs)]
+    available = [k for k, (_, _, needs, _) in COLUMNS.items() if k != "tier" and (not needs or any(c in types for c in needs))]
     default = [k for k in (GWAS_COLUMNS if gwas else DEFAULT_COLUMNS) if k in available]
     picked = [k for k in available if k == "id" or k in request.GET.getlist("col")] if get("cols") else default  # the SNP always
     custom_cols = set(picked) != set(default)  # the chooser sends every ticked column: short URLs for the default
@@ -584,14 +604,14 @@ def table(request, key, job=None):
     picked, shown = shown, [k for k in available if k in shown or k in on]  # filters sit on their columns: a filtered one shows
     sort = get("sort", "")
     explicit = sort in available and bool(COLUMNS[sort][3])
-    sort = sort if explicit else ("p" if gwas and "p" in available else "tier" if "tier" in available else "")
+    sort = sort if explicit else ("p" if gwas and "p" in available else "score" if "score" in available else "")
     desc = get("desc") == "1"
     size = int(get("size")) if get("size", "").isdecimal() and int(get("size")) in PAGE_SIZES else PAGE_SIZE
 
     total = con.execute("SELECT count(*) FROM r").fetchone()[0]
     every, mark = [c for c in conds if c[1] != UNSELECTED], next((c for c in conds if c[1] == UNSELECTED), None)
     view_picks = get("picked") if get("picked") in ("all", "out") and mark else "in"  # the + rows unless asked
-    shown_conds = every + ([mark] if view_picks == "in" and mark else [({}, "Unselected only", mark[2].replace("NOT IN", "IN"))]
+    shown_conds = every + ([mark] if view_picks == "in" and mark else [({}, "Left-out SNPs only", mark[2].replace("NOT IN", "IN"))]
                            if view_picks == "out" else [])
     snp = int(get("snp")) if get("snp", "").isdecimal() else None
     if snp is not None and view_picks != "all" and mark:  # the open card's SNP stays in the table until the card closes
@@ -600,7 +620,7 @@ def table(request, key, job=None):
     selection_conds, conds = conds, shown_conds  # the selection leaves the − rows out; the table shows what the selector asks
     where = _where(conds)
     order = [f"{sql.format(maf=maf)} {'ASC' if asc != desc else 'DESC'} NULLS LAST" for sql, asc in (COLUMNS[sort][3] if sort else [])]
-    order += tie_break(types, maf) if sort == "tier" else []  # one tier and score: DECISIONS #7
+    order += tie_break(types, maf) if sort in ("tier", "score") else []  # one tier and score: DECISIONS #7
     # Count and page on the raw result r (no tiers join) unless the filters or the sort use a column only v has right
     only_v = (set(types) - {c for c, in con.execute("SELECT column_name FROM (DESCRIBE r)").fetchall()}) | set(jobs.TIER_COLUMNS)
     uses_v = any(re.search(rf"\b{re.escape(c)}\b", sql) for c in only_v for sql in [where] + order)
@@ -614,7 +634,7 @@ def table(request, key, job=None):
     ids = [i for i, in con.execute(f"SELECT file_row_number FROM {src} {where} ORDER BY {', '.join(order + ['file_row_number'])} "
                                    f"LIMIT {size} OFFSET {(page - 1) * size}").fetchall()]
     conditions = conditions_of(types)
-    in_preset = set()  # tiers count all conditions: none stands out
+    in_preset = set((weights or {}).get("conditions") or ())  # the conditions the user's rules count stand out (none: all count)
     caveats = _known_caveats() if "known" in shown else {}
     rows = _page(con, view, ids, types, shown, maf, conditions, in_preset, (weights or {}).get("active_states", []), caveats)
 
@@ -668,21 +688,17 @@ def table(request, key, job=None):
            sex=[("", "any", not sex)] + [(x, x.lower(), x == sex) for x in jobs.SEXES],
            levels=[(k, label, tip, k == level) for k, (label, tip) in ACTIVITY.items()], column="chromatin",
            reset=link(tissue=None, maturity=None, sex=None, act=None, page=None) if choice else None)
-    if "tier" in types:
-        counts = dict(tier_counts)
-        dd("list", "tier", "Tier", f"{tier_text(ticked['tier'])}" if ticked["tier"] else "any", bool(ticked["tier"]),
-           "1 = strongest functional evidence for these conditions; 4 = no evidence found", name="tier", any="Any tier", column="tier",
-           options=[(str(x), f"Tier {x}", str(x) in ticked["tier"], f"{counts.get(x, 0):,}") for x in (1, 2, 3, 4)])
-    if weights and "tier_terms" in types:
-        low = int(chosen["min_score"]) if "min_score" in chosen else 0
-        top = con.execute(f"SELECT max(tier_score) FROM {view}").fetchone()[0] or 0
-        dd("score", "score", "Score", f"≥ {low}" if low else "any", bool(low), "SNPs with at least this score", column="score",
-           low=low, top=top)
+    if "tier" in types:  # the score's bands, on the Score column (G, 2026-11-27: no tier numbers)
+        counts, names = dict(tier_counts), figures.bands()
+        dd("list", "tier", "Score", ", ".join(names[int(x)] for x in ticked["tier"]) if ticked["tier"] else "any",
+           bool(ticked["tier"]), "The score's band; 0 = no evidence found (not evidence of no effect)",
+           name="tier", any="Any score", column="score",
+           options=[(str(x), names[x], str(x) in ticked["tier"], f"{counts.get(x, 0):,}") for x in (1, 2, 3, 4)])
     if "region_class" in types:
         offered = consequences(CONSEQUENCE_FILTERS, types)
-        dd("list", "region", "Consequence", ", ".join(CONSEQUENCE_FILTERS[x][0] for x in ticked["region"]) or "any",
+        dd("list", "region", "Gene region", ", ".join(CONSEQUENCE_FILTERS[x][0] for x in ticked["region"]) or "any",
            bool(ticked["region"]), "Where the SNP falls in the nearest gene, and its effect on the protein; any of the ticked ones",
-           name="region", any="Any consequence", column="region",
+           name="region", any="Any gene region", column="region",
            options=[(x, CONSEQUENCE_FILTERS[x][0], x in ticked["region"], "") for x in offered])
     chroms = sorted((summary.get("chrom_tiers", {}).get(chosen["trait"]) or {}), key=_chrom_key) or \
         sorted((c for c, in con.execute("SELECT DISTINCT chrom FROM r").fetchall()), key=_chrom_key)
@@ -717,9 +733,9 @@ def table(request, key, job=None):
     n_on = sum(c for _, _, c in checks)
     if checks:
         dd("more", "more", "Flags", f"{n_on} hidden" if n_on else "", bool(n_on), "Leave out flagged SNPs", extras=checks, column="flags")
-    pick = {"kind": "pick", "id": "dd-pick", "label": "Selected", "on": view_picks != "in", "summary": "",
-            "views": [("", f"+ selected ({n_every - n_out:,})", view_picks == "in"), ("out", f"− unselected ({n_out:,})", view_picks == "out"),
-                      ("all", f"all rows ({n_every:,})", view_picks == "all")] if n_out else [],
+    pick = {"kind": "pick", "id": "dd-pick", "label": "Keep", "on": view_picks != "in", "summary": "",
+            "views": [("", f"Kept ({n_every - n_out:,})", view_picks == "in"), ("out", f"Left out ({n_out:,})", view_picks == "out"),
+                      ("all", f"All rows ({n_every:,})", view_picks == "all")] if n_out else [],
             "reset": link(include_all=1, picked=None, page=None) if n_out else None}
     for x in dds:  # a filter sits on its column; a hidden column's filter is off (a filtered column always shows)
         x["header"] = x.get("column") in shown
@@ -730,29 +746,32 @@ def table(request, key, job=None):
         label, tip, _, sorts = COLUMNS[k]
         if k == "maf" and maf_source == "yours":
             tip = "Minor allele frequency from your maf or af column"
+        if k == "chromatin" and conditions:  # the cells' order, as this release has them
+            tip = (f"AQUA-FAANG chromatin state in {len(conditions)} conditions, one cell each, left to right: "
+                   + "; ".join(f"{figures.tissue_name(t)} ({', '.join(label for label, _ in cells)})" for t, cells in condition_groups(conditions))
+                   + ". A grey tick: no peak")
         if k == "id" and is_sv(types):
             tip = SV_ID_TIP
         on = k == sort
         href = link(sort=k, desc="1" if on and not desc else "", page=None) if sorts else None
-        headers.append((k, label, tip, href, ("descending" if desc else "ascending") if on else "", on_column.get(k),
-                        "sp-num" if k in NUMERIC else "sp-ctr" if k == "tier" else ""))
-    shown_tiers = tier_counts if not ticked["tier"] else \
-        [(x, k) for x, k in tier_counts if str(x) in ticked["tier"]]  # the tiers of the rows the table shows
+        way = ("ascending" if sorts[0][1] != desc else "descending") if on and sorts else ""  # the arrow says the real order
+        headers.append((k, label, tip, href, way, on_column.get(k),
+                        "sp-num" if k in NUMERIC else "sp-ctr" if k in ("tier", "score") else ""))
+    on = set(ticked["tier"]) or {str(x) for x, _ in tier_counts}  # G, 2026-11-27: each band a chip, on or off; all on at first
+    band_chips = []
+    for x, k in tier_counts:
+        if x is None or not k:
+            continue
+        rest = on ^ {str(x)}  # this chip switched; the tier filter goes when every band is on again
+        href = None if not rest else link(tier=None if rest >= {str(t) for t, _ in tier_counts if t is not None} else ",".join(sorted(rest)), page=None)
+        band_chips.append((x, k, href, str(x) in on))
     filtered = urlencode(chosen)
     return {
         "total": total, "matching": matching, "first": (page - 1) * size + 1 if matching else 0,
         "last": min(page * size, matching), "chosen": chosen, "query": urlencode({"trait": chosen["trait"], **settings}),
-        "added": int(get("added")) if get("added", "").isdecimal() else None,
-        "panel_error": {"empty": "No SNPs in this selection to add.",
-                        "many": f"Narrow the selection to at most {int(jobs.setting('SNPPORTAL_MAX_PANEL_SNPS', 50_000)):,} SNPs to add it to the panel.",
-                        "release": "Your Design panel holds SNPs scored with another release: clear it, or save it as a project "
-                                   "version, before adding these.",
-                        "rules": "Your Design panel holds SNPs scored with other tier rules, so their tiers would not rank "
-                                 "together: clear it, or save it as a project version, before adding these.",
-                        "sv": "Panels hold SNP markers: structural variants can't be added.",
-                        }.get(get("panel_error", "")),
         "dds": dds, "pick": pick, "n_selected": n_every - n_out, "n_out": n_out, "sv": is_sv(types),  # SVs: no panels
-        "shown_tiers": [(x, k) for x, k in shown_tiers if x is not None and k],
+        "tkey": table_key(rows, conditions),
+        "band_chips": band_chips,
 
         "gene": chosen.get("gene", "") if any(c in types for c in ("gene_name", "gene_id")) else None,
         "start": chosen.get("start", ""), "end": chosen.get("end", ""),
@@ -765,7 +784,6 @@ def table(request, key, job=None):
         "prev": link(page=page - 1) if page > 1 else None, "next": link(page=page + 1) if page < pages else None,
         "sizes": [(s, link(size=str(s) if s != PAGE_SIZE else None, page=None), s == size) for s in PAGE_SIZES],
         "download": f"{reverse('snpportal:download', args=[key])}?{filtered}" if selection_conds else None,
-        "vendor": f"?{urlencode({'tab': 'export', 'scope': 'filtered', **chosen})}" if selection_conds and not gwas else None,
         "snp": snp, "drawer": _drawer(request, key, job, snp, link, here, picks_out, _steps(con, src, where, order, ids, snp, page, size, pages, matching))
         if snp is not None else None,
     }
@@ -801,6 +819,27 @@ def _page(con, view, ids, types, shown, maf, conditions, in_preset, active_state
     found = {r["file_row_number"]: r for r in (dict(zip(names, x)) for x in cur.fetchall())}
     groups = condition_groups(conditions)
     return [_row(found[i], groups, in_preset, set(active_states), caveats) for i in ids if i in found]
+
+
+def table_key(rows, conditions):
+    """The one-line key above the Table: the Chromatin cells' tissue groups in order [(tissue, conditions)], the states
+    the shown rows have [(css class, label)] in the locus browser's order, and whether a gene is named by its human
+    ortholog (~NAME). Display only."""
+    from .browser import IMMUNOMAP_STATES, LEGEND_STATES, TROUT_IMMUNOMAP_STATES
+    seen = {cls.split()[0] for r in rows for cells in r.get("barcode") or () for cls, _ in cells if cls}
+    order = list(LEGEND_STATES) + list(IMMUNOMAP_STATES) + list(TROUT_IMMUNOMAP_STATES) + list(palette.STATES)
+    states, labels = [], set()
+    for name in dict.fromkeys(order):
+        label = re.sub(r" [12]$", "", name.replace("_", " ")).replace("Flanking upstream", "Flanking").replace("Flanking downstream", "Flanking")
+        if f"st-{name}" in seen and label not in labels:
+            states.append((f"st-{name}", label))
+            labels.add(label)
+    if "sp-bc-other" in seen:
+        states.append(("sp-bc-other", "other state"))
+    short = {"HeadKidney": "HK", "Embryo": "Em"}
+    return {"groups": [(short.get(t, t[:2]), figures.tissue_name(t), len(cells)) for t, cells in condition_groups(conditions)]
+            if any(r.get("barcode") for r in rows) else [],
+            "states": states, "tilde": any((r.get("gene") or "").startswith("~") for r in rows)}
 
 
 def _dist(bp):
@@ -926,13 +965,13 @@ def _row(r, groups, in_preset, active_states, caveats):
     out["assay"] = (ASSAY.get(status, ("?", "not_checked")) + (status.replace("_", " "), _assay_tip(g))) if status else None
     flags = []
     if g("blacklist"):
-        flags.append(("⚠", "blacklisted", "In a blacklisted region: no peak here means 'can't tell'"))
+        flags.append(("", "blacklisted", "In a blacklisted region: no peak here means 'can't tell'"))
     if g("lore"):
-        flags.append(("⚠", "LORe", "Region where the duplicated chromosomes still pair; probes may cross-hybridise"))
+        flags.append(("", "LORe", "Region where the duplicated chromosomes still pair; probes may cross-hybridise"))
     if g("strand_ambiguous"):
-        flags.append(("⇄", "A/T-C/G", "Strand-ambiguous; needs care on arrays"))
+        flags.append(("", "A/T or C/G", "Strand-ambiguous; needs care on arrays"))
     if g("flank_variants"):
-        flags.append(("⚠", f"{g('flank_variants')} near", "Public variants within 35 bp"))
+        flags.append(("", f"{g('flank_variants')} in flanks", "Public variants in the 35-bp probe flanks"))
     out["flags"] = flags
     if "chromatin" in r or any(k.startswith("chromatin_") for k in r):
         cells, active, peaks = [], 0, 0
@@ -1089,7 +1128,7 @@ def top(request, key, job, n):
         tied = con.execute(f"SELECT count(*) FROM v {where} {'AND' if where else 'WHERE'} {cut}").fetchone()[0]
         shown = sum(r["tier"] == t and r["score"] == s for r in rows)
         if tied > shown:
-            at = "the top score" if (rows[0]["tier"], rows[0]["score"]) == (t, s) else f"tier {t}, score {s}"
+            at = "the top score" if (rows[0]["tier"], rows[0]["score"]) == (t, s) else f"score {s}"
             ties = (f"{shown} of {tied:,} SNPs tied at {at} are shown: known loci first, then constrained ones, "
                     "then assay pass, then the higher MAF.")
     return {"rows": rows, "matching": matching, "ties": ties, "gwas": gwas, "chosen": chosen, "columns": set(types)}
@@ -1129,7 +1168,7 @@ def background_regions(bg):
 
 
 def _tier_segments(counts, total, label, href):
-    return [(counts.get(str(t), 0), palette.TIERS[t][0], f"{label}, tier {t}: {counts.get(str(t), 0):,} SNPs ({pct(counts.get(str(t), 0), total)})",
+    return [(counts.get(str(t), 0), palette.TIERS[t][0], f"{label}, score {figures.bands()[t]}: {counts.get(str(t), 0):,} SNPs ({pct(counts.get(str(t), 0), total)})",
              href(t) if href else None) for t in (1, 2, 3, 4) if counts.get(str(t))]
 
 
@@ -1141,17 +1180,12 @@ def _fig_summary(c, link, desc):
     if not tiers:
         return None
     n, href = s.get("n_rows") or sum(tiers.values()), link or (lambda **_: None)
-    top2 = int(tiers.get("1", 0)) + int(tiers.get("2", 0))
     public = _shares((bg.get("tiers") or {}).get(trait))
-    chroms = len([k for k, v in (s.get("chrom_tiers", {}).get(trait) or {}).items() if sum(v.values())])
-    head = [(f"{n:,}", "SNPs scored", f"on {chroms} chromosome{'' if chroms == 1 else 's'}" if chroms else "", None),
-            (f"{top2:,}", f"in tier 1–2 for {c['preset']}",
-             f"{pct(top2, n)} of the list" + (f"; {100 * (public.get('1', 0) + public.get('2', 0)):.1f}% of public sites" if public else ""),
-             href(tier="1-2"))]
+    head = []  # G, 2026-11-27: no key number above the bars (the title says how many SNPs)
     if c.get("loci"):
         head.append((f"{c['loci'][0]:,}", "loci", "on the Association tab", c["loci"][1]))
-    names = {t: figures.TIER_NAMES[t].capitalize() for t in (1, 2, 3, 4)}
-    groups = [{"title": f"Tier for {c['preset']}", "note": "1 = strongest functional evidence" + (" · thin bar: public sites" if public else ""),
+    names = {t: f"Score {b}" for t, b in figures.bands().items()}
+    groups = [{"title": "Score", "note": "the sum of the evidence weights" + (" · thin bar: public sites" if public else ""),
                "parts": [(names[t], int(tiers.get(str(t), 0)), palette.TIERS[t][0], href(tier=str(t))) for t in (1, 2, 3, 4)],
                "background": [(names[t], public.get(str(t), 0), palette.TIERS[t][0]) for t in (1, 2, 3, 4)] if public else None}]
     regions, region_bg = s.get("region_tiers", {}).get(trait) or {}, background_regions(bg)
@@ -1164,15 +1198,15 @@ def _fig_summary(c, link, desc):
         window = (c["manifest"].get("catalog") or {}).get("window")
         near = s["counts"]["known"]
         groups.append({"title": "Near a known locus", "note": f"within {window / 1000:g} kb of a published locus" if window else "",
-                       "parts": [("near one", near, palette.GREY[700], href(known="1")), ("further away", n - near, palette.GREY[200], None)]})
+                       "parts": [("near one", near, palette.GREY[700], href(known="1")), ("not near", n - near, palette.GREY[200], None)]})
     if s.get("assay") and c["job"].get("input_kind") != "gwas":
-        groups.append({"title": "Assay check", "note": "probe flanks for genotyping assays",
-                       "parts": [(k.replace("_", " "), s["assay"].get(k, 0), palette.STATUS[ASSAY[k][1]][2], href(assay=k)) for k in ASSAY]})
+        groups.append({"title": "Assay check", "note": "probe flanks for genotyping assays", "outline": True,  # palette.ASSAY: white to red
+                       "parts": [(k.replace("_", " "), s["assay"].get(k, 0), palette.ASSAY[k], href(assay=k)) for k in ASSAY]})
     for g in groups:
         g["parts"] = [p for p in g["parts"] if p[1]]
         if g.get("background"):
             g["background"] = [b for b in g["background"] if b[1]]
-    svg = figures.summary(head, [g for g in groups if g["parts"]], f"Summary, {c['preset']}", desc, c["synthetic"])
+    svg = figures.summary(head, [g for g in groups if g["parts"]], "Summary", desc, c["synthetic"])
     return svg, ["group", "category", "snps", "public_share"], \
         [(g["title"], p[0], p[1], next((f"{b[1]:.5f}" for b in g.get("background") or () if b[0] == p[0]), "")) for g in groups for p in g["parts"]]
 
@@ -1187,7 +1221,7 @@ def _fig_ideogram(c, link, desc):
     chroms = [(k, sizes[k]) for k in sorted(sizes, key=_chrom_key)]
     href = (lambda chrom, start, end, tier: link(chrom=chrom, start=start, end=end, tier=tier)) if link else None
     chip = c.get("chip") or {}  # the Panel tab's reference chip, as ticks (P6.6)
-    svg = figures.ideogram(chroms, bins, c["s"]["chrom_tiers"].get(c["trait"], {}), f"SNPs along the genome, {c['preset']}",
+    svg = figures.ideogram(chroms, bins, c["s"]["chrom_tiers"].get(c["trait"], {}), "SNPs along the genome",
                            desc, c["synthetic"] or bool(chip.get("synthetic")), href, chip.get("density"),
                            (chip.get("label") or "chip").lower())
     return svg, ["chrom", "start", "end", "snps", "tier1", "tier2", "tier3", "tier4"], \
@@ -1228,8 +1262,8 @@ def _fig_regions(c, link, desc):
                      "tick": (bg[g] * n, f"Public background: {100 * bg[g]:.1f}% of SNPs") if g in bg else None,
                      "note": f"{sum(k.values()):,} ({pct(sum(k.values()), n)})"})
         tsv += [(g, t, k.get(str(t), 0), f"{bg[g]:.5f}" if g in bg else "") for t in (1, 2, 3, 4)]
-    legend = [(palette.TIERS[t][0], figures.TIER_NAMES[t]) for t in (1, 2, 3, 4)] + ([(palette.GREY[900], "background share")] if bg else [])
-    svg = figures.hbars(rows, f"Genic region by tier, {c['preset']}", desc, c["synthetic"], legend)
+    legend = [(palette.TIERS[t][0], figures.tier_name(t)) for t in (1, 2, 3, 4)] + ([(palette.GREY[900], "background share")] if bg else [])
+    svg = figures.hbars(rows, "Gene region by score", desc, c["synthetic"], legend)
     return svg, ["region", "tier", "snps", "background_share"], tsv
 
 
@@ -1246,8 +1280,8 @@ def _fig_terms(c, link, desc):
         rows.append({"label": label, "href": link(term=term) if link else None, "note": f"{sum(k.values()):,} ({pct(sum(k.values()), n)})",
                      "segments": _tier_segments(k, n, label, (lambda t, term=term: link(term=term, tier=str(t))) if link else None)})
         tsv += [(term, weights.get(term, ""), t, k.get(str(t), 0)) for t in (1, 2, 3, 4)]
-    svg = figures.hbars(rows, f"Evidence behind the tiers, {c['preset']}", desc, c["synthetic"],
-                        [(palette.TIERS[t][0], figures.TIER_NAMES[t]) for t in (1, 2, 3, 4)])
+    svg = figures.hbars(rows, "Evidence behind the scores", desc, c["synthetic"],
+                        [(palette.TIERS[t][0], figures.tier_name(t)) for t in (1, 2, 3, 4)])
     return svg, ["term", "weight", "tier", "snps"], tsv
 
 
@@ -1263,12 +1297,12 @@ def _fig_maf(c, link, desc):
         share = bg.get(f"{lo:.2f}-{hi:.2f}")
         tip = f"MAF {lo:.2f}–{hi:.2f}: {k:,} SNPs ({pct(k, n)})" + (f"; public background {100 * share:.1f}%" if share is not None else "")
         href = link(min_maf=f"{lo:g}", max_maf=None if i == len(m["bins"]) - 1 else f"{hi:g}") if link else None
-        bars.append((f"{lo:.2f}", k, palette.TIERS[3][0] if hi <= 0.05 + 1e-9 else palette.ACCENT, tip, href,
+        bars.append((f"{lo:.2f}", k, palette.GREY[300] if hi <= 0.05 + 1e-9 else palette.GREY[500], tip, href,  # no tier, no accent
                      None if share is None else share * n))
         tsv.append((f"{lo:g}", f"{hi:g}", k, "" if share is None else f"{share:.5f}"))
     if m["missing"]:
         share = bg.get("unknown")
-        bars.append(("none", m["missing"], palette.GREY[300], f"No allele frequency: {m['missing']:,} SNPs ({pct(m['missing'], n)})", None,
+        bars.append(("none", m["missing"], palette.GREY[200], f"No allele frequency: {m['missing']:,} SNPs ({pct(m['missing'], n)})", None,
                      None if share is None else share * n))
         tsv.append(("NA", "NA", m["missing"], "" if share is None else f"{share:.5f}"))
     source = "your maf/af column" if m["source"] == "yours" else "504 public fish, pooled"
@@ -1278,21 +1312,21 @@ def _fig_maf(c, link, desc):
 
 
 FIGURES = {  # name -> (card title, (i) definition, builder(context, link or None, desc) -> (svg, header, rows) or None)
-    "summary": ("Summary", "How the SNPs scored, for the conditions under the heading (tier 1 = strongest functional evidence, tier 4 = no "
-                "evidence found, not evidence of no effect), where they fall relative to genes, how many are near a "
+    "summary": ("Summary", "How the SNPs scored (a score is the sum of a SNP's evidence weights, its chromatin states counted in all 27 conditions unless your tier rules focus on some; shown "
+                "in bands; 0 = no evidence found, not evidence of no effect), where they fall relative to genes, how many are near a "
                 "published locus and how they did in the assay design check. Thin bars: the same split for the release's "
-                "public sites, for comparison. Click a number, a part of a bar or its legend entry to list those SNPs.",
+                "public sites, for comparison.",
                 _fig_summary),
     "ideogram": ("Where the SNPs are", "Chromosomes to scale (Ssal_v3.1). Each 1 Mb bin holding SNPs is shaded: blue when "
-                 "some are in tier 1–2 (darker = more of them), grey when none are. On the right: each chromosome's SNPs "
-                 "and, as a bar, its tier 1–2 SNPs. Click a bin, chromosome or bar to list those SNPs.", _fig_ideogram),
+                 f"some score {figures.cuts()[1]} or more (darker = more of them), grey when none do. On the right: each chromosome's "
+                 f"SNPs and, as a bar, those scoring {figures.cuts()[1]} or more.", _fig_ideogram),
     "conditions": ("Active chromatin per condition", "Share of the SNPs in an active chromatin state in each of the 27 "
                    "AQUA-FAANG conditions; × = fold over a background of public sites, when the release has one. "
                    "Click a cell to list those SNPs.", _fig_conditions),
-    "regions": ("Genic region by tier", "SNPs per genic region class (Ensembl 116), split by tier; the black tick is "
+    "regions": ("Gene region by score", "SNPs per gene region class (Ensembl 116), split by score band; the black tick is "
                 "the share expected from a background of public sites. Click a bar to list those SNPs.", _fig_regions),
-    "terms": ("Evidence behind the tiers", "For each evidence term (its weight in brackets), the SNPs it applies to, split "
-              "by the tier they end in. A SNP can have several terms.", _fig_terms),
+    "terms": ("Evidence behind the scores", "For each evidence term (its weight in brackets), the SNPs it applies to, split "
+              "by the score band they end in. A SNP can have several terms.", _fig_terms),
     "maf": ("Minor allele frequency", "MAF from your maf or af column when the list has one, else 504 public fish (wild "
             "and farmed, pooled; your strain can differ). Light bars: below 0.05. Black ticks: the count expected from a "
             "background of public sites. Click a bar to list those SNPs.", _fig_maf),
@@ -1309,7 +1343,7 @@ def _figure_context(key, job, trait, summary, d):
 
 # ---- the Table's selection: its filters (Active in among them) and view, kept per job ----
 
-UNSELECTED = "Unselected SNPs (−)"
+UNSELECTED = "SNPs left out by hand"
 
 
 def unselected(d):
@@ -1340,6 +1374,61 @@ def keep_selection(d, query):
 def selection_request(query):
     """A stand-in request whose GET is a saved selection, for filters()."""
     return SimpleNamespace(GET=QueryDict(query))
+
+
+def table_columns(d, types, gwas=False):
+    """The Table columns a job's saved selection shows: its Columns choice, else the defaults."""
+    q = QueryDict(selection(d))
+    available = [k for k, (_, _, needs, _) in COLUMNS.items() if k != "tier" and (not needs or any(c in types for c in needs))]
+    if q.get("cols"):
+        return [k for k in available if k == "id" or k in q.getlist("col")]
+    return [k for k in (GWAS_COLUMNS if gwas else DEFAULT_COLUMNS) if k in available]
+
+
+def export_select(types, keys, scores=()):
+    """The SELECT list of a TSV of the Table's columns `keys`: the SNP (chrom, pos, id, ref, alt), the result columns
+    behind each Table column in its order (EXPORT_COLUMNS), then the list's own columns (in_*) and those of a chip
+    comparison or a picked panel (KEPT)."""
+    out, seen = [], set()
+
+    def add(name, expr=None):
+        if name not in seen:
+            seen.add(name)
+            out.append(f"{expr} AS {jobs.ident(name)}" if expr else jobs.ident(name))
+    for name in IDENTITY + (("end", "length", "svtype") if is_sv(types) else ()):  # an SV: its span as well
+        if name in types:
+            add(name)
+    for key in keys:
+        for name in EXPORT_COLUMNS.get(key, ()):
+            for column in ([name.format(score=s) for s in scores] if "{score}" in name else [name]):
+                if column == "chromatin_states":
+                    conditions = [c for c in types if c.startswith("chromatin_") and c not in snpscore.score.NOT_CONDITIONS]
+                    if conditions:  # 'Brain_Immature_Female=Active_TSS; ...': the conditions with a state
+                        add(column, "nullif(concat_ws('; ', " + ", ".join(
+                            f"CASE WHEN {jobs.ident(c)} IS NOT NULL THEN {lit(c[len('chromatin_'):] + '=')} || {jobs.ident(c)} END"
+                            for c in conditions) + "), '')")
+                elif column in types:
+                    add(column)
+    for name in types:
+        if name.startswith("in_") or name in KEPT:
+            add(name)
+    return ", ".join(out)
+
+
+def panel_status(get):
+    """What Add to Design panel answered, on the page it returns to (the Export tab, or the picker's): {added: SNPs
+    added or None, panel_error: why none were, or None}."""
+    errors = {"empty": "No SNPs in this selection to add.",
+              "many": f"Narrow the selection to at most {int(jobs.setting('SNPPORTAL_MAX_PANEL_SNPS', jobs.MAX_PANEL_SNPS)):,} SNPs to add it to the panel.",
+              "release": "Your Design panel holds SNPs scored with another release: clear it, or save it as a project "
+                         "version, before adding these.",
+              "rules": "Your Design panel holds SNPs scored with other tier rules, so their tiers would not rank "
+                       "together: clear it, or save it as a project version, before adding these.",
+              "sv": "Panels hold SNP markers: structural variants can't be added.",
+              "full": f"With these your Design panel would hold more than {int(jobs.setting('SNPPORTAL_MAX_PANEL_SNPS', jobs.MAX_PANEL_SNPS)):,} "
+                      "SNPs, its limit: remove a source there, or narrow the selection."}
+    added = get.get("added", "")
+    return {"added": int(added) if added.isdecimal() else None, "panel_error": errors.get(get.get("panel_error", ""))}
 
 
 def table_link(trait="all"):

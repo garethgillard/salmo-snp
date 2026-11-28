@@ -1,32 +1,45 @@
 {% extends 'snpportal/base_portal.html' %}
 {% load snpportal_tags %}
-{% comment %}Printable design report of a panel (panel_report.py, ROADMAP I12): the working Design panel or a saved project
-   version. portal.css /* report */ sets A4; the browser's 'Save as PDF' makes the PDF.{% endcomment %}
+{% comment %}Printable design report of a panel (panel_report.py, ROADMAP I12): the working Design panel or a saved panel's
+   version. For the lab (G, 2026-11-28): page 1 says what the panel is, its key numbers, what to check before ordering,
+   the panel at a glance and along the genome, markers per chromosome, MAF and functional content; then the marker
+   list in genome order and provenance. portal.css /* report */ sets A4; the browser's 'Save as PDF' makes the PDF.
+   Sections with a hairline above, not boxes, as the job report (G, 2026-11-27).{% endcomment %}
 {% block main %}
-<div class="sp-report sp-stack">
-  <p class="sp-noprint sp-small sp-muted mb-0"><button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print or save as PDF</button>
+<div class="sp-report sp-preport">
+  <p class="sp-noprint sp-small sp-muted"><button type="button" class="btn btn-sm btn-primary" onclick="window.print()">Print or save as PDF</button>
     Choose &lsquo;Save as PDF&rsquo; in the print dialog for a PDF.</p>
-  <div class="sp-status sp-status-not_checked" role="note">Prototype scoring: tiers rank annotated evidence, not proven effects;
-    rules and design thresholds are provisional.{% if r.synthetic %} Made from SYNTHETIC test data.{% endif %}</div>
+  <p class="sp-caveat" role="note">Prototype scoring: scores rank annotated evidence, not proven effects;
+    rules and design thresholds are provisional.{% if r.synthetic %} Made from SYNTHETIC test data.{% endif %}</p>
 
-  <section class="sp-card" aria-labelledby="what-h">
-    <h2 id="what-h">{{ r.title }}</h2>
+  <section class="sp-rsec" aria-labelledby="what-h">
+    <h2 id="what-h">The panel</h2>
     {% if r.note %}<p class="sp-small mb-2">{{ r.note }}</p>{% endif %}
     <div class="sp-kpis">
       <div class="sp-kpi"><b>{{ r.n|thousands }}</b><span>SNPs</span></div>
       <div class="sp-kpi"><b>{{ r.chroms|length }}</b><span>chromosomes</span></div>
-      {% for tier, k in r.tiers %}{% if tier <= 2 %}<div class="sp-kpi"><b>{{ k|thousands }}</b><span>tier {{ tier }}</span></div>{% endif %}{% endfor %}
+      {% for tier, k in r.tiers %}{% if tier <= 2 %}<div class="sp-kpi"><b>{{ k|thousands }}</b><span>score {{ tier|band }}</span></div>{% endif %}{% endfor %}
       {% if r.known is not None %}<div class="sp-kpi"><b>{{ r.known|thousands }}</b><span>near a known locus</span></div>{% endif %}
+      {% if r.chip %}<div class="sp-kpi"><b>{{ r.chip.new|thousands }}</b><span>not on {{ r.chip.label|lower }}</span></div>{% endif %}
     </div>
     {% if r.previous %}<p class="sp-small mb-0 mt-2">Since version {{ r.previous.version }}: {{ r.previous.added|thousands }} SNPs added,
       {{ r.previous.removed|thousands }} removed.</p>{% endif %}
-    <p class="sp-small sp-muted mb-0 mt-1">Designer settings: at least {{ r.settings.min_spacing|thousands }} bp apart, MAF ≥ {{ r.settings.min_maf }},
-      at most {{ r.settings.max_per_gene }} per gene and {{ r.settings.max_per_element }} per AQUA-FAANG element (the Design panel flags SNPs outside them).</p>
   </section>
 
-  <div class="row g-2">
-    <div class="col-6">
-  <section class="sp-card" aria-labelledby="chrom-h">
+  <section class="sp-rsec" aria-labelledby="check-h">
+    <h2 id="check-h">Before ordering</h2>
+    <ul class="sp-rchecks">{% for ok, text in r.checks %}<li class="{% if ok %}sp-rcheck-ok{% else %}sp-rcheck-warn{% endif %}">{% if ok %}{% icon 'check' %}{% else %}{% icon 'warn' %}{% endif %} {{ text }}</li>{% endfor %}</ul>
+    <p class="sp-small sp-muted mb-0 mt-1">Designer settings: at least {{ r.settings.min_spacing|thousands }} bp apart, MAF ≥ {{ r.settings.min_maf }},
+      at most {{ r.settings.max_per_gene }} per gene and {{ r.settings.max_per_element }} per AQUA-FAANG element (provisional).</p>
+  </section>
+
+  <div class="sp-report-figs">
+    <figure class="sp-rsec sp-rfig" id="fig-glance"><h2>At a glance</h2>{{ r.glance }}</figure>
+    <figure class="sp-rsec sp-rfig" id="fig-panel"><h2>Panel SNPs along the genome</h2>{{ r.fig }}</figure>
+  </div>
+
+  <div class="sp-report-cols">
+  <section class="sp-rsec" aria-labelledby="chrom-h">
     <h2 id="chrom-h">Markers per chromosome</h2>
     <table class="table table-sm sp-small mb-0">
       <thead><tr><th scope="col">Chr</th><th scope="col" class="sp-num">SNPs</th><th scope="col" class="sp-num">Median spacing</th>
@@ -37,45 +50,52 @@
     </table>
     {% if r.has_cm %}<p class="sp-small sp-muted mb-0 mt-1">cM on the sex-averaged linkage map.</p>{% endif %}
   </section>
-    </div>
-    <div class="col-6 d-flex flex-column gap-2">
-  {% if r.mafs %}<section class="sp-card" aria-labelledby="maf-h">
+  <div class="sp-report-side">
+  {% if r.mafs %}<section class="sp-rsec" aria-labelledby="maf-h">
     <h2 id="maf-h">Minor allele frequency</h2>
     <table class="table table-sm sp-small mb-0">
-      <thead><tr><th scope="col"></th>{% for label, k in r.mafs.0.1.bins %}<th scope="col" class="sp-num">{{ label }}</th>{% endfor %}<th scope="col" class="sp-num">Unknown</th><th scope="col" class="sp-num">Median</th></tr></thead>
-      <tbody>{% for name, m in r.mafs %}<tr><th scope="row" class="fw-normal">{{ name }}</th>{% for label, k in m.bins %}<td class="sp-num">{{ k|thousands }}</td>{% endfor %}
-        <td class="sp-num">{{ m.unknown|thousands }}</td><td class="sp-num">{{ m.median|default_if_none:"" }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">MAF</th>{% for name, m in r.mafs %}<th scope="col" class="sp-num">{{ name }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for label, k in r.mafs.0.1.bins %}<tr><th scope="row" class="fw-normal">{{ label }}</th>{% for name, m in r.mafs %}<td class="sp-num">{% for l2, k2 in m.bins %}{% if l2 == label %}{{ k2|thousands }}{% endif %}{% endfor %}</td>{% endfor %}</tr>{% endfor %}
+        <tr><th scope="row" class="fw-normal">Unknown</th>{% for name, m in r.mafs %}<td class="sp-num">{{ m.unknown|thousands }}</td>{% endfor %}</tr>
+        <tr><th scope="row" class="fw-normal">Median</th>{% for name, m in r.mafs %}<td class="sp-num">{{ m.median|default_if_none:"" }}</td>{% endfor %}</tr></tbody>
     </table>
     {% for name, m in r.mafs %}{% if m.call_rate is not None %}<p class="sp-small mb-0 mt-1">{{ name }}: mean call rate {{ m.call_rate }};
       {{ m.hwe_low|thousands }} SNPs with HWE p below {{ r.settings.upgrade_min_hwe_p }}.</p>{% endif %}{% endfor %}
   </section>{% endif %}
-  {% if r.readiness %}<section class="sp-card" aria-labelledby="assay-h">
-    <h2 id="assay-h">Assay check</h2>
-    <div class="sp-figure">{{ r.readiness.svg }}</div><p class="sp-small sp-muted mb-0">{{ r.readiness.line }}</p>
+  {% if r.regions %}<section class="sp-rsec" aria-labelledby="fn-h">
+    <h2 id="fn-h">Gene region</h2>
+    <p class="sp-small mb-0">{% for name, k in r.regions %}{{ name }} {{ k|thousands }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
   </section>{% endif %}
-  {% if r.uniqueness %}<section class="sp-card" aria-labelledby="uniq-h">
+  {% if r.uniqueness %}<section class="sp-rsec" aria-labelledby="uniq-h">
     <h2 id="uniq-h">Probe uniqueness</h2>
     <p class="sp-small mb-0">{{ r.uniqueness.checked|thousands }} SNPs checked against their Ss4R duplicate region; {{ r.uniqueness.with_ohnolog|thousands }}
       have a duplicate gene, {{ r.uniqueness.close|thousands }} a close copy (≥ 89%) on both flanks and {{ r.uniqueness.high|thousands }} ≥ 97%.
       {% if r.uniqueness.limit is None %}No threshold is set yet, so none is flagged.{% else %}{{ r.uniqueness.over|thousands }} above {{ r.uniqueness.limit }}.{% endif %}</p>
   </section>{% endif %}
-  {% if r.regions %}<section class="sp-card" aria-labelledby="fn-h">
-    <h2 id="fn-h">Functional content</h2>
-    <p class="sp-small mb-1">{% for tier, k in r.tiers %}<span class="sp-badge sp-tier-{{ tier }}">Tier {{ tier }}: {{ k|thousands }}</span> {% endfor %}</p>
-    <p class="sp-small mb-0">{% for name, k in r.regions %}{{ name }} {{ k|thousands }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
-  </section>{% endif %}
-  {% if r.chip %}<section class="sp-card" aria-labelledby="chip-h">
+  {% if r.chip %}<section class="sp-rsec" aria-labelledby="chip-h">
     <h2 id="chip-h">Compared with {{ r.chip.label|lower }}</h2>
     <p class="sp-small mb-0">{{ r.chip.markers|thousands }} chip markers. {{ r.chip.on|thousands }} panel SNPs are on the chip and
-      {{ r.chip.new|thousands }} are not; {{ r.chip.novel|thousands }} tier 1–2 SNPs have no chip marker within {{ r.chip.window }};
+      {{ r.chip.new|thousands }} are not; {{ r.chip.novel|thousands }} SNPs scoring 3 or more have no chip marker within {{ r.chip.window }};
       the chip has {{ r.chip.gaps|thousands }} gaps over {{ r.chip.gap }}.{% if r.chip.others %} Also compared with: {{ r.chip.others|join:", " }}.{% endif %}</p>
   </section>{% endif %}
-    </div>
+  </div>
   </div>
 
-  <figure class="sp-card sp-figure" id="fig-panel"><h2>Panel SNPs along the genome</h2>{{ r.fig }}</figure>
+  <section class="sp-rsec sp-rlist" aria-labelledby="list-h">
+    <h2 id="list-h">Markers</h2>
+    <p class="sp-small sp-muted mb-1">In genome order{% if r.n > r.list_max %}: the first {{ r.list_max|thousands }} of {{ r.n|thousands }}; the panel's TSV has them all{% endif %}.
+      Assay: the probe-flank check; MAF: {% if r.mafs|length > 1 %}your population's{% else %}the public panel's{% endif %}.</p>
+    <table class="table table-sm sp-small mb-0">
+      <thead><tr><th scope="col" class="sp-num">#</th><th scope="col">SNP</th><th scope="col">Position</th>{% if r.has_alleles %}<th scope="col">Alleles</th>{% endif %}<th scope="col">Gene</th>
+        <th scope="col">Gene region</th><th scope="col" class="sp-ctr">Score</th><th scope="col">Assay</th><th scope="col" class="sp-num">MAF</th><th scope="col">Notes</th></tr></thead>
+      <tbody>{% for m in r.markers %}<tr><td class="sp-num">{{ forloop.counter }}</td><td>{{ m.snp }}</td><td class="text-nowrap">{{ m.position }}</td>{% if r.has_alleles %}<td>{{ m.alleles }}</td>{% endif %}
+        <td>{{ m.gene }}</td><td>{{ m.region }}</td><td class="sp-ctr">{% if m.tier %}{{ m.tier|band }}{% endif %}</td>
+        <td>{{ m.assay.2 }}{% if m.lore %}, LORe{% endif %}</td><td class="sp-num">{% if m.maf %}{{ m.maf.0 }}{% endif %}</td>
+        <td>{% if m.close %}{{ m.close }}{% endif %}{% if m.chip %}{% if m.close %}; {% endif %}{{ m.chip }}{% endif %}{% if m.paralog and m.paralog.1 %}; duplicate {{ m.paralog.0 }}{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>
+  </section>
 
-  <section class="sp-card sp-report-text" aria-labelledby="prov-h">
+  <section class="sp-rsec" aria-labelledby="prov-h">
     <h2 id="prov-h">Provenance</h2>
     <ul class="sp-report-prov">{% for line in r.provenance %}<li>{{ line }}</li>{% endfor %}</ul>
   </section>

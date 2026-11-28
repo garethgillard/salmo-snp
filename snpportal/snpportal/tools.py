@@ -48,12 +48,12 @@ EXCLUDE = {  # panel exclusion checkbox = a result column -> label
     "flank_variants": "public variants within 35 bp", "near_chip": "near a chip marker (within W)"}
 REASONS = {"must_include": ("must include", "One of your must-include ids"),  # selection_reason -> (label, tooltip)
            "backbone": ("backbone", "The best SNP in its genome bin, so every chromosome is covered"),
-           "functional": ("functional", "Tier 1–3, by design score"), "fill": ("fill", "Tier 4, by design score")}
+           "functional": ("functional", "Score 1 or more, by design score"), "fill": ("fill", "Score 0, by design score")}
 BINDING = {"min_spacing": "the minimum spacing", "min_spacing_cm": "the minimum spacing in cM", "max_per_gene": "the per-gene cap",
            "max_per_element": "the per-element cap"}
 CM_MAPS = {"mean": "sex-averaged", "female": "female", "male": "male"}  # lib.panel.CM_MAPS
 FORMATS = [  # (format, label, contents) of the Export tab's rows; vendor rows add their counts and checks
-    ("tsv", "Table (TSV)", "Every annotation column, one row per SNP."),
+    ("tsv", "Table (TSV)", "The columns the Table shows, one row per SNP; every column is under More formats."),
     ("kasp", "KASP", ""), ("illumina", "Illumina", ""), ("axiom", "Axiom", ""),
     ("agena", "Agena MassARRAY", ""), ("primer3", "Primer3 (amplicon, GT-seq)", ""),  # I14: layouts PROVISIONAL
     ("bundle", "Everything (zip)", "The table, BED and vendor files, with methods, provenance and figures."),
@@ -254,15 +254,15 @@ def _fig_coverage(c, link, desc):
     ident = "id::VARCHAR" if "id" in _columns(c["con"], p["rel"]) else "NULL::VARCHAR"  # lists without ids have no id column
     rows = c["con"].execute(f"""SELECT chrom, pos // {BIN} * {BIN} AS b, min(tier), count(*), min(panel_rank), min(pos), any_value({ident})
                                 FROM {p['rel']} GROUP BY ALL ORDER BY ALL""").fetchall()
-    marks = [(chrom, b, b + BIN, _tier_fill(t), f"rank {rank}: {name or f'{chrom}:{pos:,}'}, tier {t}" if n == 1 else
-              f"{chrom}:{b / 1e6:.2f}–{(b + BIN) / 1e6:.2f} Mb: {n} markers (best tier {t})") for chrom, b, t, n, rank, pos, name in rows]
+    marks = [(chrom, b, b + BIN, _tier_fill(t), f"rank {rank}: {name or f'{chrom}:{pos:,}'}, score band {figures.bands().get(t, '–')}" if n == 1 else
+              f"{chrom}:{b / 1e6:.2f}–{(b + BIN) / 1e6:.2f} Mb: {n} markers (best score band {figures.bands().get(t, '–')})") for chrom, b, t, n, rank, pos, name in rows]
     ends = c["con"].execute(f"SELECT chrom, count(*), max(pos) FROM {p['rel']} GROUP BY 1").fetchall()
     counts = {chrom: n for chrom, n, _ in ends}
     gap = p["gap_bp"]
     gaps = [(g["chrom"], g["start"], g["end"], f"{g['chrom']}:{g['start']:,}–{g['end']:,}: {_bp(g['size'])} without a marker")
             for g in p["gaps"] if g["size"] > gap]
     href = (lambda chrom, a, b: link(chrom=chrom, start=a, end=b)) if link else None
-    legend = [(_tier_fill(t), figures.TIER_NAMES[t]) for t in (1, 2, 3, 4)] + [_gap_legend(f"gap > {gap / 1e6:g} Mb")]
+    legend = [(_tier_fill(t), figures.tier_name(t)) for t in (1, 2, 3, 4)] + [_gap_legend(f"gap > {gap / 1e6:g} Mb")]
     svg = coverage(_chroms(c["d"], [(chrom, end) for chrom, _, end in ends]), marks, f"Panel markers along the genome, {c['preset']}",
                    desc, c["synthetic"], gaps, counts=counts, legend=legend, link=href)
     tsv = c["con"].execute(f"SELECT panel_rank, chrom, pos, {ident}, tier, selection_reason FROM {p['rel']} ORDER BY panel_rank").fetchall()
@@ -276,16 +276,16 @@ def _fig_chip(c, link, desc):
     density = [(chrom, mb * 1_000_000, (mb + 1) * 1_000_000, n / top, f"{chrom}:{mb}–{mb + 1} Mb: {n:,} chip markers")
                for chrom, mb, n in chip["density"]]
     marks = [(chrom, b, b + BIN, _tier_fill(t), f"{chrom}:{b / 1e6:.2f}–{(b + BIN) / 1e6:.2f} Mb: {n:,} novel functional SNPs "
-              f"(best tier {t})") for chrom, b, t, n in res["novel_bins"]]
+              f"(best score band {figures.bands().get(t, '–')})") for chrom, b, t, n in res["novel_bins"]]
     gaps = [(g["chrom"], g["start"], g["end"], f"Chip gap {g['chrom']}:{g['start']:,}–{g['end']:,} ({_bp(g['size'])})"
-             + (f"; best SNP {g['filler']['chrom']}:{g['filler']['pos']:,}, tier {g['filler']['tier']} ({g['filler']['source']})"
+             + (f"; best SNP {g['filler']['chrom']}:{g['filler']['pos']:,}, score band {figures.bands().get(g['filler']['tier'], '–')} ({g['filler']['source']})"
                 if g["filler"] else "; no SNP to fill it")) for g in res["gaps"]]
     counts, ends = {}, {}
     for chrom, mb, n in chip["density"]:
         counts[chrom], ends[chrom] = counts.get(chrom, 0) + n, max(ends.get(chrom, 0), mb * 1_000_000 + 1)
     href = (lambda chrom, a, b: link(chrom=chrom, start=a, end=b)) if link else None
     legend = [(figures.mix(palette.GREY[200], palette.GREY[700], 0.6), "chip markers per Mb"),
-              (palette.TIERS[1][0], "novel functional, tier 1"), (palette.TIERS[2][0], "tier 2"),
+              (palette.TIERS[1][0], f"novel functional, score {figures.bands()[1]}"), (palette.TIERS[2][0], f"score {figures.bands()[2]}"),
               _gap_legend(f"chip gap > {res['summary']['gap_bp'] / 1e6:g} Mb")]
     svg = coverage(_chroms(c["d"], ends.items()), marks, f"Chip coverage and novel functional SNPs, {c['preset']}",
                    desc, c["synthetic"], gaps, density, counts, legend, href)
@@ -296,11 +296,11 @@ def _fig_chip(c, link, desc):
 
 FIGURES = {  # name -> (card title, (i) definition, builder(context, link or None, desc) -> (svg, header, rows) or None)
     "panel-coverage": ("Panel markers along the genome", "Chromosomes to scale (Ssal_v3.1). A tick per marker (per 250 kb "
-                       "when they are close), coloured by tier; the number on the right is the markers per chromosome. "
+                       "when they are close), coloured by score band; the number on the right is the markers per chromosome. "
                        "Highlighted: gaps longer than the threshold under Advanced settings. Click a gap to list the SNPs "
                        "in it.", _fig_coverage),
     "chip-coverage": ("Chip coverage and new functional SNPs", "Top lane: the chip's markers per 1 Mb (darker = more). "
-                      "Ticks: your tier 1–2 SNPs with no chip marker nearby (novel functional). Highlighted: chip gaps "
+                      "Ticks: your SNPs scoring 3 or more with no chip marker nearby (novel functional). Highlighted: chip gaps "
                       "over 1 Mb. Click a gap to list your SNPs in it.", _fig_chip),
 }
 
@@ -566,7 +566,7 @@ def panel_line(s):
     """The panel's key numbers in one line: tier 1-2 and assay-pass shares, median spacing, largest gap."""
     n = s["n_selected"]
     tiers, assay, gaps = s.get("tiers", {}), s.get("assay_status") or {}, s.get("largest_gaps") or []
-    parts = [f"{results.pct(int(tiers.get('1', 0)) + int(tiers.get('2', 0)), n)} tier 1–2"]  # the heading names the markers
+    parts = [f"{results.pct(int(tiers.get('1', 0)) + int(tiers.get('2', 0)), n)} score {figures.cuts()[1]}+"]  # the heading names the markers
     if assay:
         parts.append(f"{results.pct(assay.get('pass', 0), n - assay.get('not_checked', 0) - assay.get('null', 0))} assay pass")
     parts.append(f"median spacing {_bp((s.get('spacing') or {}).get('median'))}")
@@ -622,15 +622,12 @@ def assay_readiness(con, types, synthetic, link):
                     SELECT unnest(string_split(assay_reasons, '; ')) AS x, coalesce(assay_status, 'not_checked') AS status
                     FROM v WHERE assay_reasons IS NOT NULL AND coalesce(assay_status, '') <> 'pass') GROUP BY ALL ORDER BY ALL""").fetchall():
             s["assay_reasons"].setdefault(reason, {})[status] = k
-    n = sum(counts.values())
     statuses = [st for st in ("pass", "warn", "fail", "not_checked") if st in counts or st != "not_checked"]
-    parts = [(st.replace("_", " "), counts.get(st, 0), palette.STATUS[results.ASSAY[st][1]][2], link(assay=st)) for st in statuses]
-    svg = figures.bar(parts, "Assay readiness", "SNPs per assay status of the probe-flank check", synthetic)
-    line = " · ".join(f"{counts.get(st, 0):,} {st.replace('_', ' ')}" + (f" ({results.pct(counts.get(st, 0), n)})" if st == "pass" else "")
-                      for st in statuses)
+    parts = [(st.replace("_", " "), counts.get(st, 0), palette.ASSAY[st], link(assay=st)) for st in statuses]  # as the Overview's
+    svg = figures.bar(parts, "Assay readiness", "SNPs per assay status of the probe-flank check", synthetic, outline=True)
     reasons = sorted(((results.REASONS.get(r, r), sum(by.values()), link(hide_reason=r)) for r, by in (s.get("assay_reasons") or {}).items()),
                      key=lambda x: -x[1])
-    return {"svg": mark_safe(svg), "line": line, "reasons": reasons}
+    return {"svg": mark_safe(svg), "reasons": reasons, "counts": counts, "statuses": statuses}
 
 
 def panel(request, key, job):
@@ -671,6 +668,8 @@ def panel(request, key, job):
         "rows": _listed(con, info, d, trait, key, LISTED if every else SHOWN), "n_rows": s["n_selected"], "listed": LISTED,
         "show_all": None if every or s["n_selected"] <= SHOWN else "?" + more.urlencode(),
         "export_link": "?" + urlencode({"tab": "export", "trait": trait, "scope": f"panel-{pv['hash']}"}),
+        "hash": pv["hash"], "add_url": reverse("snpportal:panel_add", args=[key]), **results.panel_status(request.GET),
+        "back": "?" + urlencode({"tab": "export", "trait": trait}),
         "reset": "?" + urlencode({"tab": "panel", "trait": trait, **({"purpose": p["purpose"]} if p.get("purpose") else {})}),
         "purposes": [("", "General", "The release's design defaults", not p.get("purpose"))] + [
             (k, x.get("label") or k, x.get("help") or "", k == p.get("purpose")) for k, x in snp_panel.presets(weights).items()],
@@ -751,8 +750,8 @@ def _chip_context(request, key, job, d, trait, con, weights, chip, link):
                       "rows left out" if chip.get("rejected") else "all on chromosomes 1–29"},
                      {"value": f"{s['shared']:,}", "label": "shared", "note": f"{results.pct(s['shared'], s['total'])} of your SNPs are on the chip"},
                      {"value": f"{s['novel_functional']:,}", "label": "novel functional",
-                      "note": f"tier 1–2, no chip marker within {_bp(s['window_bp'])}"},
-                     {"value": f"{s['other']:,}", "label": "other", "note": "near the chip, or tier 3–4"},
+                      "note": f"score {figures.cuts()[1]}+, no chip marker within {_bp(s['window_bp'])}"},
+                     {"value": f"{s['other']:,}", "label": "other", "note": f"near the chip, or score below {figures.cuts()[1]}"},
                      {"value": f"{s['gaps']:,}", "label": "chip gaps", "note": f"over {_bp(s['gap_bp'])}"}], fig=fig)
     return out
 
@@ -760,7 +759,7 @@ def _chip_context(request, key, job, d, trait, con, weights, chip, link):
 def chip_cap():
     """Most chip markers read: SNPPORTAL_MAX_CHIP_SNPS (MAX_CHIP), never more than SNPPORTAL_MAX_SNPS. Reading 1M rows
     takes about a second, so the chip is read in the request; longer lists are refused (a small .gz can hold billions)."""
-    return min(int(jobs.setting("SNPPORTAL_MAX_CHIP_SNPS", MAX_CHIP)), int(jobs.setting("SNPPORTAL_MAX_SNPS", 3_000_000)))
+    return min(int(jobs.setting("SNPPORTAL_MAX_CHIP_SNPS", MAX_CHIP)), int(jobs.setting("SNPPORTAL_MAX_SNPS", jobs.MAX_SNPS)))
 
 
 def _chip_redirect(key, trait, error=None):
@@ -911,6 +910,12 @@ def export(request, key, job, fmt):
         return render(request, "snpportal/stub.html", {"nav": "score", "title": "Too many SNPs for a vendor file", "message":
                       f"Vendor files are for panels: this export has {n:,} SNPs, more than {cap:,}. Filter the Table "
                       "first, or add a selection to your Design panel, which makes vendor files for it."}, status=400)
+    if fmt == "tsv" and request.GET.get("columns") != "all":  # the Table's columns, not all (G, 2026-11-27, from users)
+        found = dict(con.execute(f"SELECT column_name, column_type FROM (DESCRIBE SELECT * FROM {table})").fetchall())
+        shown = results.table_columns(d, found, job.get("input_kind") == "gwas")
+        columns = results.export_select(found, shown, [s for s, _ in jobs.score_layers(d)])
+        con.execute(f"CREATE OR REPLACE VIEW tsv AS SELECT file_row_number, {columns} FROM {table}")
+        table = "tsv"
     formats = ["tsv", "bed"] + (list(VENDORS) if n <= cap and not sv else [])
     notes = {"vendor_files": f"left out above {cap:,} SNPs"} if fmt == "bundle" and n > cap else {}
     named = {k: ("one of your own tracks" if k == "track" else v) for k, v in filters.items()}  # a track by name, not its id
@@ -1039,15 +1044,15 @@ def exports(request, key, job):
         wanted = "panel-" + _design(con, view, d, trait, old["params"], weights, chip)["hash"]
     scopes = []  # (value, label, SNPs, relation, a synthetic chip contributes)
     total = con.execute("SELECT count(*) FROM r").fetchone()[0]
+    picked = f"(SELECT * FROM {view} WHERE {' AND '.join(f'({sql})' for _, _, sql in conds)})" if conds else view
+    selected = con.execute(f"SELECT count(*) FROM {picked}").fetchone()[0] if conds else total  # what Add to Design panel copies
     if gwas:
         rows = ", ".join(str(int(r)) for r in credible_rows(request, key)) or "NULL"
         rel = f"(SELECT * FROM {view} WHERE file_row_number IN ({rows}))"
         scopes.append(("credible", "Credible-set SNPs", con.execute(f"SELECT count(*) FROM {rel}").fetchone()[0], rel, False))
     else:
         if conds:
-            rel = f"(SELECT * FROM {view} WHERE {' AND '.join(f'({sql})' for _, _, sql in conds)})"
-            scopes.append(("filtered", "Table selection", con.execute(f"SELECT count(*) FROM {rel}").fetchone()[0], rel,
-                           view == "vc" and chip.get("synthetic")))
+            scopes.append(("filtered", "Table selection", selected, picked, view == "vc" and chip.get("synthetic")))
         panels = recent_panels(d, trait, (wanted or "")[6:] if (wanted or "").startswith("panel-") else None)
         names = [panel_name(x) for x in panels]
         for info in panels:  # two panels with the same name get their times
@@ -1067,7 +1072,7 @@ def exports(request, key, job):
     rows = []  # (label, [notes], download URL or None)
     if gwas:
         gwas_url = reverse("snpportal:association_download", args=[key])
-        rows = [("Fine-mapping (TSV)", ["Every SNP in a locus with tier score and PIP under both priors."],
+        rows = [("Fine-mapping (TSV)", ["Every SNP in a locus with its score and PIP under both priors."],
                  f"{gwas_url}?{urlencode({'trait': trait, **settings, 'format': 'finemap'})}" if n else None),
                 ("Loci (TSV)", ["One row per locus: lead SNP, p, credible-set sizes."], f"{gwas_url}?{urlencode({'trait': trait, **settings, 'format': 'loci'})}"),
                 ("Loci (BED)", ["The locus windows, for genome browsers."], f"{gwas_url}?{urlencode({'trait': trait, **settings, 'format': 'bed'})}"),
@@ -1089,7 +1094,8 @@ def exports(request, key, job):
              href(fmt, **({"scope": "all"} if fmt == "priors" else {})))  # priors need every genotyped SNP: never a subset
             for fmt, name, about in MORE_FORMATS if fmt != "priors" or fmt in getattr(snp_export, "FORMATS", ()) and not sv]
     more = [(n, "chrom, start − 1 and end of each SV, and its name, for genome browsers" if sv and "BED" in n else a, h)
-            for n, a, h in more] + [("Table without # lines (TSV)", "for scripts", href("tsv", plain="1"))]
+            for n, a, h in more] + [("Table with every column (TSV)", "all the annotation columns", href("tsv", columns="all")),
+                                    ("Table without # lines (TSV)", "for scripts", href("tsv", plain="1"))]
     if notes:
         more += [(f"{fmt.upper() if fmt == 'kasp' else fmt.capitalize()}: keep SNPs that fail the assay check or are not checked, flagged", "",
                   href(fmt, include_failed="1")) for fmt in (("kasp",) if gwas else vendor)]
@@ -1101,4 +1107,7 @@ def exports(request, key, job):
         "scopes": [(v, f"{lab} ({k:,})" if v != "credible" else lab, v == value) for v, lab, k, _, _ in scopes], "gwas": gwas, "sv": sv,
         "trait": trait, "hidden": sorted(chosen.items()), "rows": rows, "more": more, "n": n,
         "synthetic": bool(chip_synthetic) and not _synthetic(job), "panel_link": "?" + urlencode({"tab": "panel", "trait": trait}),
+        # the Design panel's two ways in (G, 2026-11-27): the Table selection as it is, or markers the picker chooses
+        "selected": selected, "filtered": bool(conds), "panel_add": reverse("snpportal:panel_add", args=[key]),
+        **results.panel_status(request.GET),
     }}

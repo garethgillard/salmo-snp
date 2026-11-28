@@ -237,8 +237,9 @@ def ss4r(ids):
 
 
 def known_loci(request):
-    """/snp/known-loci/?tab=<trait>: the published SNPs (and QTL intervals, under review) of the release catalogue, one
-    tab per trait, with evidence, effect and caveat, DOIs, gene and its Ss4R duplicate, variant and locus links."""
+    """/snp/known-loci/: the release catalogue as one document with a contents index: the published SNPs by trait, the
+    structural variants, then gene regions and QTL windows (under review), with evidence, effect and caveat, DOIs, gene
+    and its Ss4R duplicate, variant and locus links."""
     rows = catalogue()
     genes = gene_rows(sorted({r["ensembl_gene"] for r in rows if r.get("ensembl_gene")}))
     duplicates = ss4r(genes)
@@ -248,19 +249,40 @@ def known_loci(request):
         r["interval"] = r.get("type") == "qtl_interval" or not r.get("pos") and r["kind"] != "sv"
         if r.get("chrom") and (r.get("pos") or "").isdecimal():
             pos = int(r["pos"])
-            r["locus_url"] = search.locus_url(r["chrom"], max(1, pos - FLANK), pos + FLANK)
+            r["locus_url"] = search.locus_url(r["chrom"], max(1, pos - FLANK), pos + FLANK) + f"&mark={pos}"  # the ruler names its base
             r["variant_url"] = search.variant_url(r["chrom"], pos)
         elif r.get("chrom") and (r.get("start") or "").isdecimal() and (r.get("end") or "").isdecimal():
             a, b = int(r["start"]), int(r["end"])  # wider than the Locus browser draws (an inversion): its first breakpoint
             r["locus_url"] = search.locus_url(r["chrom"], a, b) if b - a < MAX_WINDOW else search.locus_url(r["chrom"], max(1, a - FLANK), a + FLANK)
         r["salmobase"] = SALMOBASE_GENE.format(r["ensembl_gene"]) if r.get("ensembl_gene") else None
         r["flags"] = [b for b in r["badges"] if b[0] == "caveat"]  # the evidence badge leads its cell; caveats get their own
-    groups = by_trait(rows)
-    tab = request.GET.get("tab")
-    return render(request, "snpportal/known_loci.html", {
-        "nav": "known", "title": "Known loci", "groups": groups, "has_ss4r": bool(_file("ss4r")),
-        "tab": tab if tab in [t for t, _, _ in groups] else groups[0][0] if groups else None,
-        "counts": catalogue_counts(rows)})
+    # one document in three parts, each with its own columns: SNPs by trait, then structural variants and then gene
+    # regions and QTL windows, each one table with a Trait column, in trait order (G, 2026-11-27)
+    heading = {t: h for t, h, _ in by_trait(rows)}
+    order = {t: i for i, t in enumerate(heading)}
+    parts = {"snp": [], "sv": [], "region": []}
+    for r in rows:
+        part = "sv" if r["kind"] == "sv" else "region" if r["kind"] == "region" or r["interval"] else "snp"
+        r["trait_heading"] = heading.get(r.get("trait") or "other", r["trait_text"])
+        if (r.get("start") or "").isdecimal() and (r.get("end") or "").isdecimal():
+            r["size"] = span_text(int(r["end"]) - int(r["start"]) + 1)
+        r["svtype_text"] = SV_TYPES.get((r.get("svtype") or "").upper(), r.get("svtype") or "")
+        parts[part].append(r)
+    where = lambda r: (order.get(r.get("trait") or "other", len(order)), int(r["chrom"]) if (r.get("chrom") or "").isdigit() else 99,
+                       int(r.get("start") or r.get("pos") or 0) if (r.get("start") or r.get("pos") or "").isdecimal() else 0)
+    return render(request, "snpportal/known_loci.html", {  # no summary line (G, 2026-11-28): the contents say what there is
+        "nav": "known", "title": "Known loci", "snp_groups": by_trait(sorted(parts["snp"], key=where)), "n_snps": len(parts["snp"]),
+        "svs": sorted(parts["sv"], key=where), "regions": sorted(parts["region"], key=where),
+        "has_ss4r": bool(_file("ss4r")), "counts": catalogue_counts(rows)})
+
+
+SV_TYPES = {"INV": "inversion", "DUP": "duplication", "DEL": "deletion", "INS": "insertion", "CNV": "copy number",
+            "BND": "breakend"}  # VCF SVTYPE codes, in words on Known loci
+
+
+def span_text(bp):
+    """A span's length in words: 950 bp, 12.5 kb, 5.74 Mb."""
+    return f"{bp:,} bp" if bp < 1000 else f"{bp / 1000:.3g} kb" if bp < 1_000_000 else f"{bp / 1_000_000:.3g} Mb"
 
 
 # ---- candidate public variants ----
@@ -337,7 +359,7 @@ def provenance(what, trait=None):
     if trait:
         lines.append(f"preset {trait}; tier rules PROVISIONAL (prototype weights, under review)")
     if info["synthetic"]:
-        lines.append(f"SYNTHETIC layers in this release (never counted in tiers): {', '.join(info['synthetic'])}")
+        lines.append(f"SYNTHETIC layers in this release (never counted in scores): {', '.join(info['synthetic'])}")
     return ["# " + line for line in lines]
 
 
@@ -451,7 +473,7 @@ def gene(request, gene_id):
     loci = [dict(r, flags=[b for b in r["badges"] if b[0] == "caveat"]) for r in catalogue() if r.get("ensembl_gene") == gene_id]
     return render(request, "snpportal/gene.html", {
         "nav": "explore", "title": g["label"], "gene": g, "synthetic": bool(info["synthetic"]),
-        "meta": f"{g['id']} · chromosome {g['chrom']}:{g['start'] + 1:,}-{g['end']:,} ({g['strand']}) · {g['biotype']}",
+        "meta": f"{g['id']} · chromosome {g['chrom']}:{g['start'] + 1:,}-{g['end']:,} ({g['strand']}) · {(g['biotype'] or '').replace('_', ' ')}",
         "loci": loci, "ss4r": ss4r([gene_id]).get(gene_id), "unnamed_tip": UNNAMED_TIP,
         "ensembl": ENSEMBL_GENE.format(gene_id), "salmobase": SALMOBASE_GENE.format(gene_id), "jbrowse": JBROWSE.format(*locus),
         "locus_url": search.locus_url(*locus),
@@ -462,7 +484,7 @@ def gene(request, gene_id):
         "tiers": sorted(tiers.items(), key=lambda kv: kv[0] or 9),
         "window": window, "window_text": "{}:{:,}-{:,}".format(*window), "flank": flank, "flanks": FLANKS, "trait": trait,
         "sort": sort, "query": urlencode(query),
-        "sorts": [(k, label) for k, label in [("tier", "tier"), ("pos", "position"), ("maf", "minor allele frequency")]
+        "sorts": [(k, label) for k, label in [("tier", "score"), ("pos", "position"), ("maf", "minor allele frequency")]
                   if SORTS[k][0] in names], "public_af": jobs.PUBLIC_AF})
 
 
@@ -542,10 +564,10 @@ def candidate_job(request):
             raise jobs.InputError("There are no public variants in these genes or intervals.")
         if len(rows) > MAX_CANDIDATES:
             raise jobs.InputError(f"These windows hold more than {MAX_CANDIDATES:,} public variants. Use fewer or shorter intervals.")
-        label = "Public variants in " + ", ".join(labels)
-        label = jobs.job_name(request.POST.get("name"), label if len(label) <= 120 else label[:117] + "...")
+        label = views.job_name(request) or "Public variants in " + ", ".join(labels)
         from . import rules as own_rules
-        key = jobs.create_from_rows(rows, label, trait, rules=own_rules.for_job(request))  # the browser's own tier rules
+        key = jobs.create_from_rows(rows, label if len(label) <= 120 else label[:117] + "...", trait, rules=own_rules.for_job(request),
+                                    cuts_auto=own_rules.cuts_left_blank(request))  # the browser's own tier rules
     except jobs.InputError as e:
         return score_page(request, str(e), 400, tab="regions", targets=text)
     except jobs.QueueFull:
@@ -566,67 +588,67 @@ TOUR = [  # One slide each: a title (<= 6 words), text (<= 2 sentences, <= 40 wo
     # Elements are CSS selectors or 'text=<exact text>'; a list is their union, and a leading 'row' stretches it across
     # the crop.
     {"slug": "overview", "title": "Find SNPs with functional evidence",
-     "text": "Each SNP gets a tier from 1 (strongest) to 4 (no evidence found, not evidence of no effect), counted over all "
+     "text": "Each SNP gets a score, the sum of its evidence weights, shown in bands from 5+ to 0 (no evidence found), counted over all "
              "27 AQUA-FAANG sample conditions. Results open with an overview of the whole list.",
-     "alt": "Overview of the known-loci example: key numbers, SNPs per tier, gene region, known loci and assay check, and "
+     "alt": "Overview of the known-loci example: key numbers, SNPs per score band, gene region, known loci and assay check, and "
             "where the SNPs fall in the genome.",
      "callouts": [("Click a number or bar to list those SNPs", "#fig-summary svg a[href$='tier=1-2']"),
-                  ("Tier: 1 strongest, 4 no evidence found", ["#fig-summary svg a[href$='&tier=1']", "#fig-summary svg a[href$='&tier=4']"]),
+                  ("Score bands: 5+ strongest, 0 no evidence found", ["#fig-summary svg a[href$='&tier=1']", "#fig-summary svg a[href$='&tier=4']"]),
                   ("Where they fall in the genome", "#fig-ideogram"),
                   ("Then filter the Table, or export", "#results .nav-tabs")],
      "shot": {"path": "results/{snps}/", "width": 1200, "crop": [".nav-tabs", "#fig-summary", "#fig-ideogram"]}},
     {"slug": "score", "title": "Score your list",
-     "text": "Upload a VCF, SNP table, PLINK or chip file, paste positions, name genes or regions, or upload GWAS "
-             "results. Without a list, try an example; your results stay listed above the forms.",
-     "alt": "The Score page, also the home page: Your results, the examples, and the Upload SNPs, Paste positions, Genes "
-            "or regions and GWAS tabs, beside the tour.",
+     "text": "Upload or paste SNPs, name genes or regions, or upload structural variants or GWAS results. Without a "
+             "list, try an example; your results are listed beside the inputs, to open or delete.",
+     "alt": "The Score page, also the home page: the SNPs, Genes or regions, Structural variants and GWAS results tabs, "
+            "the examples under them and Your results beside them.",
      "callouts": [("Your results: open or delete", ".sp-mine-box"),
                   ("No list? Try an example", ".sp-try"),
-                  ("Upload, paste, genes or regions, or GWAS", "section[aria-label='Your data'] .nav-tabs"),
-                  ("Drop your file, then Score", ["#pane-file .sp-drop", "#pane-file .sp-go"])],
-     "shot": {"path": "", "width": 1200, "crop": [".sp-lead", "section[aria-label='Your data']", ".sp-hero"]}},
+                  ("SNPs, genes or regions, SVs or GWAS results", "section[aria-label='Your data'] .nav-tabs"),
+                  ("Drop a file or paste SNPs, then Score", ["#pane-file .sp-drop", "#pane-file .sp-go"])],
+     "shot": {"path": "", "width": 1200, "crop": [".sp-lead", "section[aria-label='Your data']", ".sp-try", ".sp-mine-box"]}},
     {"slug": "table", "title": "Filter, then open a SNP",
      "text": "Every column has its own filter; Chromatin keeps SNPs in a peak in the tissues you pick, without changing "
-             "any tier. Filters stay in the link, and a click on a SNP opens its evidence card.",
+             "any score. Filters stay in the link, and a click on a SNP opens its evidence card.",
      "alt": "The Table of the known-loci example with the Chromatin column's filter open: tissue, maturity, sex, and a "
             "robust ATAC peak or an active state.",
      "callouts": [("Filter on any column, Chromatin too", "#dd-active .sp-dd-panel"),
-                  ("+/−: keep or take out single SNPs", ["th.sp-pickcol", "tr[data-card]:nth-child(6) td.sp-pickcol"]),
+                  ("Keep or take out single SNPs", ["th.sp-pickcol", "tr[data-card]:nth-child(6) td.sp-pickcol"]),
                   ("Click a SNP for its evidence card", "tr[data-card]:nth-child(1) a.sp-snp"),
                   ("Add the selection to your panel", "button[form=add-panel]")],
      "shot": {"path": "results/{snps}/?tab=table", "width": 1200, "click": "#dd-active > summary",
               "wait": "#dd-active[open] .sp-dd-panel", "crop": [".nav-tabs", "#dd-active .sp-dd-panel", "tr[data-card]:nth-child(14)"]}},
-    {"slug": "card", "title": "See why it got its tier",
-     "text": "The score adds up the SNP's evidence as blocks, each as wide as its points, against the tier cut-offs. "
+    {"slug": "card", "title": "See why it got its score",
+     "text": "The score adds up the SNP's evidence as blocks, each as wide as its points, against the band cut-offs. "
              "Below come its peak and chromatin state per condition, any TF motifs it changes, and how it works as a marker.",
      "alt": "The evidence card of akap11 Val214Met beside the Table: score blocks for an active state and a missense "
             "change, a mini locus browser with the chromatin state per condition, and the marker check.",
-     "callouts": [("What earned the score; dashed lines: tier cut-offs", "#card-body .sp-score svg"),
+     "callouts": [("What earned the score; dashed lines: band cut-offs", "#card-body .sp-score svg"),
                   ("Open the full locus browser", "#cs-locus .sp-cs-act"),
                   ("Its peak: chromatin state per condition", "#cs-locus svg svg"),
                   ("As a marker: assay check, GC and MAF", "#cs-marker > summary")],
-     "shot": {"path": "results/{snps}/?tab=table&snp=2", "width": 1000, "crop": [".sp-card-bar", "#cs-marker > summary", "tr.sp-selected"]}},
+     "shot": {"path": "results/{snps}/?tab=table&snp=2", "width": 1400, "crop": [".sp-card-bar", "#cs-marker > summary", "tr.sp-selected"]}},
     {"slug": "locus", "title": "Explore a locus",
      "text": "The locus browser lines up genes, public SNPs, TF motif changes, regulatory elements, chromatin states and "
              "live RNA, ATAC and ChIP data from salmobase. From a card, Open locus browser shows it over the table.",
      "alt": "Locus browser at vgll3 on chromosome 25: genes and published SNPs, regulatory elements, chromatin states and "
             "the functional assays.",
-     "callouts": [("Zoom and move", ".sp-bctl .btn-group:nth-of-type(1)"),
+     "callouts": [("Zoom and move: drag the ruler or the tracks", ".sp-trk-ruler"),
                   ("Genes, published loci and variants", "#g-genes"),
                   ("Open a group: one track per condition", "#g-hmm .sp-tog"),
                   ("RNA, ATAC and ChIP from salmobase", "#g-assays .sp-grp-h")],
-     "shot": {"path": "locus/?r=25:28983861-29008860", "width": 1280, "crop": [".sp-bctl", "#g-assays .sp-grp-h"]}},
-    {"slug": "panel", "title": "Design a genotyping panel",
-     "text": "Add to panel on the Table brings its selection here, for this browser only. Compare the "
-             "panel with your chip, drop SNPs by hand and download KASP, Illumina or Axiom files.",
+     "shot": {"path": "locus/?r=25:28983861-29008860", "width": 1280, "crop": [".sp-trk-chr", "#g-assays .sp-grp-h"]}},
+    {"slug": "panel", "title": "Build a genotyping panel",
+     "text": "On a result's Export tab, add your Table selection to the Design panel, or pick markers automatically and add "
+             "those. Compare the panel with your chip, drop SNPs by hand and download KASP, Illumina or Axiom files.",
      "alt": "The Design panel holding the known-loci example, compared with the synthetic demo chip: its source, the chip "
             "comparison, the downloads, the assay check and the panel along the genome.",
-     "callouts": [("Selections added from the Table", "section[aria-labelledby=src-h] table"),
+     "callouts": [("What you added from your results", "section[aria-labelledby=src-h] table"),
                   ("Compared with the chip you use", "section[aria-labelledby=chip-h] .sp-kpis"),
                   ("Vendor files", "section[aria-labelledby=dl-h] form"),
                   ("Ready to genotype?", "section[aria-labelledby=glance-h]")],
      "shot": {"before": [("results/{snps}/?tab=table", "button[form=add-panel]"), ("panel/", "button[name=demo]")],
-              "path": "panel/", "width": 1200, "crop": [".sp-page-header", ".sp-eq"]}},
+              "path": "panel/", "width": 1440, "crop": [".sp-page-header", ".sp-eq"]}},
     {"slug": "gwas", "title": "Analyse GWAS summary statistics",
      "text": "Upload GWAS results for a Manhattan plot, the loci and fine-mapping that weights SNPs by their functional "
              "evidence (one causal variant per locus, no LD). The example is synthetic.",
@@ -637,19 +659,19 @@ TOUR = [  # One slide each: a title (<= 6 words), text (<= 2 sentences, <= 40 wo
      "shot": {"path": "results/{gwas}/association/", "width": 1280,
               "crop": [".sp-page-header", "#loci-h ~ * tbody tr:nth-child(3)"]}},
     {"slug": "more", "title": "Browse and get help",
-     "text": "Known loci lists the published SNPs, and the locus browser shows any region. For a confidential list, "
-             "Help → Run locally scores it on your own computer.",
-     "alt": "The Known loci page with the open Help menu: Help, Guided tour, Data, Methods and Run locally.",
+     "text": "Known loci lists the published SNPs, and the locus browser shows any region. Search finds a gene, rs ID or "
+             "position; Run locally, at the foot of every page, scores a confidential list on your own computer.",
+     "alt": "The Known loci page under the top bar: Score, Design panel, Known loci, Locus browser, Help, About and the "
+            "search box.",
      "callouts": [("Published SNPs", ".sp-nav a[href$='known-loci/']"), ("Any region, with live data", ".sp-nav a[href*='locus/']"),
-                  ("Help, this tour and Run locally", ".sp-menu ul")],
-     "shot": {"path": "known-loci/", "width": 1100, "click": ".sp-menu > summary", "wait": ".sp-menu[open] ul",
-              "crop": [".sp-brand", ".sp-release", ".sp-loci-tabs .nav-tabs", ".sp-loci tbody tr:nth-child(2)"]}},
+                  ("Find a gene, rs ID or region", ".sp-search")],
+     "shot": {"path": "known-loci/", "width": 1100, "crop": [".sp-nav .sp-wrap", "main table tbody tr:nth-child(2)"]}},
 ]
 
 
 def tour(request):
     """/snp/tour/?slide=N: the guided tour, an illustrated slide show (TOUR, screenshots in static/snpportal/tour/).
-    Every slide is in the page and ?slide=N picks the one shown, so the arrows and the dots are plain links;
+    Every slide is in the page and ?slide=N picks the one shown, so Previous, Next and the dots are plain links;
     portal.js /* tour */ switches slides without reloading. 'Back to Score' is always one click away."""
     slides = [dict(s, image=f"snpportal/tour/{s['slug']}.webp") for s in TOUR]
     slide = request.GET.get("slide", "")

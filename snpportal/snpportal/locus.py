@@ -1,8 +1,10 @@
 """The locus figure (single SVG), evidence card and variant page (P4.4a); the locus browser page is browser.py.
 
 - /snp/locus/svg/?r=25:28980000-29010000[&trait=][&assay=ATAC|H3K27ac|H3K4me3][&hmm=1][&scale=track][&key=<job>[&row=]]
-  is the locus figure as one SVG file (the browser's download); htmx swaps of #locus-view (HX-Target) get the browser
-  page's fragment instead.
+  is the locus figure as one SVG file (&download=pdf: as a PDF, the browser's download without JavaScript); htmx swaps
+  of #locus-view (HX-Target) get the browser page's fragment instead.
+- POST /snp/locus/pdf/?r=...[&key=]: the browser's download (G, 2026-11-28): portal.js sends the tracks as they are shown
+  (one SVG of every open row, the marker line included); this adds a title and the provenance and returns a PDF.
 - Signal and ChromHMM come from tracks.yaml through lib.locus on a fixed public tile grid, cached in the Django
   cache 'snpportal_tiles' (if configured) or a LocMemCache of 5,000 entries. Views opened from a job (key=) only read
   that cache: their tiles would record, for days, where the job's SNPs are.
@@ -14,12 +16,13 @@ from __future__ import annotations
 import re
 import time
 import uuid
+from html import escape
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.cache import caches
 from django.core.cache.backends.locmem import LocMemCache
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.template import engines
 from django.urls import reverse
@@ -50,6 +53,7 @@ VARIANT = re.compile(r"^(\w{1,40})-(\d{1,10})(?:-([ACGTNacgtn]{1,50})-([ACGTNacg
 JBROWSE = ("https://salmobase.org/jbrowse/?assembly=Ssal_v3.1&loc={chrom}:{start}..{end}"
            "&tracks=Ssal_v3.1-Ensembl-FeatureTrack,Ssal_v3.1-NCBI-FeatureTrack")
 ENSEMBL = "https://www.ensembl.org/Salmo_salar/Location/View?r={chrom}:{start}-{end}"
+NCBI_GENE = "https://www.ncbi.nlm.nih.gov/gene/{}"  # NCBI RefSeq genes and isoforms link to their gene there
 MOLQTL_KINDS = {"e": "eQTL (gene expression)", "ca": "caQTL (chromatin accessibility)"}
 MOLQTL = re.compile(r"^(\w+) (ca|e) (\S+) \(BF ([^,]+), pi ([^)]+)\)$")  # one feature of molqtl_features
 _TILES = LocMemCache("snpportal-tiles", {"TIMEOUT": 7 * 86400, "OPTIONS": {"MAX_ENTRIES": 5000}})
@@ -186,7 +190,7 @@ def user_snps(request, s, link=True):
         alleles = f" {ref}>{alt}" if ref else f" {kind or 'SV'}" if end is not None else ""
         where = f"{pos:,}-{end:,}" if end is not None else f"{pos:,}"
         out.append({"row": row, "pos": pos, "end": end, "id": sid, "tier": tier, "tier_score": score,
-                    "title": f"{sid or '(no id)'} · {s['chrom']}:{where}{alleles} · tier {tier} (score {score}): {evidence or 'no evidence'}",
+                    "title": f"{sid or '(no id)'} · {s['chrom']}:{where}{alleles} · score {score}: {evidence or 'no evidence'}",
                     "url": f"{reverse('snpportal:card', args=[s['key'], row])}?{urlencode({'trait': s['trait'], **s.get('gwas', {})})}" if link else None})
     return out
 
@@ -291,8 +295,9 @@ def draw(request, s, download=False, show=FULL):
     title = f"Chromosome {s['chrom']}: {s['start'] + 1:,}-{s['end']:,} ({locus_svg.fmt_bp(width)})"
     svg = locus_svg.locus(
         data, title=title, caption=caption if download else "", desc=f"{title}. {caption}", snps=snps,
-        snp_note=f"tiers: {s['trait'].replace('_', ' ')}" if snps else "", signal=signal, hmm=hmm, chosen=chosen, mark=s["mark"],
+        snp_note="colour and height = score" if snps else "", signal=signal, hmm=hmm, chosen=chosen, mark=s["mark"],
         gene_url=None if download else (lambda gid: reverse("snpportal:gene", args=[gid])), compact=s["compact"],
+        ncbi=sl.ncbi_genes(jobs.release(), s["chrom"], s["start"], s["end"]), ncbi_url=None if download else NCBI_GENE.format,
         width=COMPACT_WIDTH if s["compact"] else locus_svg.WIDTH, gutter=118 if s["compact"] else locus_svg.GUTTER, synthetic=synthetic,
         gwas=gwas, lanes=None if show is FULL else show, heading=download)
     return svg, notes, synthetic
@@ -304,12 +309,63 @@ def provenance(info, cfg):
             f"{(info.get('sha256') or '')[:12]} · Ensembl 116, AQUA-FAANG, Ensembl Compara GERP, 504-fish panel variants, "
             "nf-RASQUAL molQTL, published associations (catalog/known_loci.tsv)\n"
             f"Signal read live from salmobase.org bigWigs listed in tracks.yaml{f' ({when})' if when else ''}; default "
-            "track sets and tier rules are PROVISIONAL.")
+            "track sets and score weights are PROVISIONAL.")
+
+
+PDF_MAX_MB = 30  # the tracks as shown, as SVG: about 1 MB for a 25 kb window with every group open
+
+
+def _pdf_response(svg, s):
+    from .lib import pdf
+    response = HttpResponse(pdf.convert(svg, title=f"Locus {s['chrom']}:{s['start'] + 1:,}-{s['end']:,}"), content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="locus_{s["chrom"]}_{s["start"] + 1}_{s["end"]}.pdf"'
+    return response
+
+
+@private
+def locus_pdf(request):
+    """POST (portal.js): the Locus browser's tracks as shown, one SVG file `svg`, with ?r= and ?key= naming the view; the
+    PDF has a title, the tracks and the provenance (SYNTHETIC when the view is). The SVG's <title>s are left out."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    s = view_state(request)
+    upload = request.FILES.get("svg")
+    if not s["chrom"] or s["too_wide"] or upload is None or upload.size > PDF_MAX_MB * 1_000_000:
+        return HttpResponseBadRequest("no tracks to print")
+    try:
+        tracks = re.sub(r"<title>.*?</title>", "", upload.read().decode("utf-8"), flags=re.S)
+    except UnicodeDecodeError:
+        return HttpResponseBadRequest("not an SVG")
+    size = re.match(r'\s*<svg\b[^>]*?\swidth="([\d.]+)"[^>]*?\sheight="([\d.]+)"', tracks)
+    if not size:
+        return HttpResponseBadRequest("not an SVG")
+    w, h = float(size.group(1)), float(size.group(2))
+    info, synthetic = jobs.release_info(), bool(jobs.release_info().get("synthetic"))
+    if s["key"]:
+        job = jobs.read(s["key"]) or {}
+        synthetic = synthetic or bool(job.get("synthetic_input") or job.get("synthetic_layers"))
+    width = s["end"] - s["start"]
+    title = f"Chromosome {s['chrom']}: {s['start'] + 1:,}-{s['end']:,} ({locus_svg.fmt_bp(width)})" + (" · SYNTHETIC data" if synthetic else "")
+    lines = provenance(info, registry()).split("\n") + [f"Locus browser, as shown on {jobs.utc()}"]
+    out_w, out_h = max(w, 900), 34 + h + 16 * len(lines) + 12
+    caption = "".join(f'<text x="8" y="{34 + h + 18 + 16 * i:.0f}" font-size="11" fill="{palette.GREY[700]}">{escape(t)}</text>'
+                      for i, t in enumerate(lines))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{out_w:.0f}" height="{out_h:.0f}" viewBox="0 0 {out_w:.0f} {out_h:.0f}">'
+           f'<rect width="{out_w:.0f}" height="{out_h:.0f}" fill="{palette.WHITE}"/>'
+           f'<text x="8" y="20" font-size="15" font-weight="600" fill="{palette.GREY[900]}">{escape(title)}</text>'
+           + re.sub(r"^\s*<svg\b", '<svg x="0" y="30"', tracks, count=1) + caption + "</svg>")
+    for pattern, replacement in jobs.wording():  # another species' words, as its pages have them
+        svg = pattern.sub(lambda _m, r=replacement: r, svg)
+    try:
+        return _pdf_response(svg, s)
+    except ValueError:
+        return HttpResponseBadRequest("not an SVG this converts")
 
 
 @private
 def locus_svg_view(request):
-    """htmx swaps of #locus-view get that fragment; anything else the standalone SVG (?download=1 as an attachment)."""
+    """htmx swaps of #locus-view get that fragment; anything else the standalone SVG (?download=1 as an attachment,
+    ?download=pdf as a PDF)."""
     s = view_state(request)
     if request.headers.get("HX-Target") == "locus-view":
         from . import browser  # browser imports this module
@@ -318,6 +374,10 @@ def locus_svg_view(request):
         message = s["error"] or ("Zoom in: the window is wider than 2 Mb" if s["too_wide"] else "Choose a region, e.g. 25:28,980,000-29,010,000")
         return HttpResponse(figures.placeholder(900, 120, "Locus browser", message), content_type="image/svg+xml")
     svg = draw(request, s, download=bool(request.GET.get("download")), show=FULL)[0]
+    if request.GET.get("download") == "pdf":
+        for pattern, replacement in jobs.wording():
+            svg = pattern.sub(lambda _m, r=replacement: r, svg)
+        return _pdf_response(svg, s)
     response = HttpResponse(svg, content_type="image/svg+xml")
     if request.GET.get("download"):
         response["Content-Disposition"] = f'attachment; filename="locus_{s["chrom"]}_{s["start"] + 1}_{s["end"]}.svg"'
@@ -383,14 +443,15 @@ def evidence(snp, weights, trait, synthetic=False, snps=()):
     spec = f"{chrom}-{pos}" + (f"-{ref}-{alt}" if ref and alt else "")
     ev = {"trait": trait, "title": snp.get("id") or f"{chrom}:{pos:,}", "position": f"{chrom}:{pos}",
           "alleles": f"{ref}>{alt}" if ref and alt else "", "spec": spec, "synthetic": synthetic, "tier": snp.get("tier"),
-          "score": snp.get("tier_score"), "samples": results.SAMPLES, "sv": bool(end)}
+          "score": snp.get("tier_score"), "samples": results.SAMPLES, "sv": bool(end),
+          "place": f"{chrom}:{pos:,}"}  # the card's heading: where it is, with thousands separators
     if end:
         ev.update(title=snp.get("id") or f"{chrom}:{pos:,}-{end:,}", position=f"{chrom}:{pos}-{end}", spec=f"{chrom}:{pos}-{end}",
-                  alleles=results.sv_size(snp.get)[0])
+                  alleles=results.sv_size(snp.get)[0], place=f"{chrom}:{pos:,}–{end:,}")
     ev["terms"] = results.tier_parts(snp.get) or None  # 'Missense p.Thr46Met (...)', 3; the blocks' hover text
     states = {c[len("chromatin_"):]: snp[c] for c in snp if c.startswith("chromatin_") and c not in NOT_CONDITIONS}
     data = None  # the mini browser's lanes, when there is a chromatin layer
-    chosen = set()  # tiers count all 27 conditions: none stands out in the tiles or the counts
+    chosen = set((weights or {}).get("conditions") or ())  # the conditions the job's rules count, outlined (none: all count)
     if weights and "tier_terms" in snp:
         ev["blocks"] = mark_safe(locus_svg.score_blocks(score_parts(snp, states, chosen, weights), weights["tiers"], snp.get("tier_score") or 0,
                                                         synthetic))
@@ -445,6 +506,7 @@ def evidence(snp, weights, trait, synthetic=False, snps=()):
     ev["duplicates"] = duplicates(snp)
     ev["marker"] = marker_chips(snp, ev)
     ev["facts"] = facts(snp, ev, states, chosen, set((weights or {}).get("active_states", [])))
+    ev["shown_only"] = any(f[3] in SHOWN_ONLY for f in ev["facts"])
     ev["caveats"] = caveats(snp, ev)
     ev["details"] = details(snp)
     ev["yours"] = [(c[3:], v) for c, v in snp.items() if c.startswith("in_")]  # the user's own columns, original names
@@ -498,7 +560,8 @@ def conditions_text(items):
     return ", ".join([figures.tissue_name(x) for x in names if x not in results.STAGES] + embryo)
 
 
-FACT_ORDER = ("gene", "region", "gwas", "chromatin", "summit", "pike", "known", "molqtl", "scores")
+FACT_ORDER = ("gene", "region", "gwas", "known", "chromatin", "summit", "pike", "molqtl", "scores")
+SHOWN_ONLY = ("summit", "pike", "molqtl", "scores")  # card.html lists these apart: shown, never counted in a tier
 
 
 def chip(text, cls="", tip="", key="", url=None):
@@ -507,7 +570,8 @@ def chip(text, cls="", tip="", key="", url=None):
 
 
 def ordered(chips):
-    """The key facts by group: the SNP (gene, region), then its evidence (GWAS, chromatin, known locus, molQTL).
+    """The key facts by group: the SNP (gene, region), then its evidence (GWAS, known locus, chromatin), then what is shown
+    and not counted (summit, pike, molQTL, variant scores).
     How it would work as a marker sits in the As a marker header (marker_chips)."""
     return sorted(chips, key=lambda c: FACT_ORDER.index(c[3]) if c[3] in FACT_ORDER else len(FACT_ORDER))
 
@@ -535,8 +599,8 @@ def facts(snp, ev, states, chosen, active_states):
                         else "no ATAC peak", "" if peak else "muted", tip, "chromatin"))
     summit = results.summit_text(g)
     if summit and "summit" not in fired:  # the nearest ATAC summit: how far, and how strong among its condition's peaks
-        out.append(chip("ATAC summit " + summit[0] if g("summit_distance") else "at an ATAC summit" + summit[0][len("at the summit"):],
-                        "", summit[1], "summit"))
+        text = "ATAC summit " + summit[0] if g("summit_distance") else "at an ATAC summit" + summit[0][len("at the summit"):]
+        out.append(chip(text.replace(" · ", ", "), "", summit[1], "summit"))  # the facts line separates facts with dots
     if g("cne") and "constrained" not in fired:  # a pike CNE that the rules in use don't count
         out.append(chip(f"CNE, {g('cne_age')}" if g("cne_age") else "CNE", "", f"In conserved non-coding element {g('cne_id') or ''} of "
                         "northern pike (Baudement et al. 2026), shared back to this clade; not counted by the rules in use", "pike"))
@@ -551,10 +615,10 @@ def facts(snp, ev, states, chosen, active_states):
                         f"Known locus {k['id']}" + (f" ({k['trait']})" if k["trait"] else "") + (": inside this SV" if ev.get("sv") and not g("known_locus_dist") else ""),
                         "known"))
     if g("molqtl"):
-        out.append(chip("molQTL lead", "", f"{(g('molqtl_tissues') or '').replace(',', ', ')}: display only, not counted in tiers", "molqtl"))
+        out.append(chip("molQTL lead", "", f"{(g('molqtl_tissues') or '').replace(',', ', ')}: not counted unless you give it a weight", "molqtl"))
     for s in results.row_scores(snp):  # I15: per-variant scores (DeepFARM, ...), 'not scored' outside a model's set
         label, text, tip = results.score_text(s)
-        out.append(chip(f"{label} {text}", "" if s["score"] is not None else "muted", tip, "scores"))
+        out.append(chip(f"{label} {text}".replace(" · ", ", "), "" if s["score"] is not None else "muted", tip, "scores"))
     return ordered(out)
 
 
@@ -564,7 +628,7 @@ def marker_chips(snp, ev):
     out = []
     if ev.get("assay"):
         a = ev["assay"]
-        out.append((f"{a['icon']} assay {a['status']}", a["cls"], "Assay design check of the probe flanks" + (f": {a['all']}" if a["all"] else "")))
+        out.append((f"assay {a['status']}", a["cls"], "Assay design check of the probe flanks" + (f": {a['all']}" if a["all"] else "")))
         if a["gc"]:
             out.append((a["gc"][0], a["gc"][1] or "plain", a["gc"][2]))
     m = ev.get("maf")

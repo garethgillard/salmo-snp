@@ -114,12 +114,18 @@ Decided:
 - No phenotypic traits in the portal (2026-10-09): it names sample conditions only (tissues, maturity, sex, embryo
   stages), never maturation, growth and so on; users map conditions to traits themselves. weights.yaml presets stay as
   snpscore's CLI names and the portal's cache of precomputed condition sets (to rename to tissue names later).
-- All conditions (2026-10-11, replaces 'Trait = Active in'): the portal's tiers always count all 27 conditions (21 until
-  release 2026-11-20: see the AQUA-FAANG 2026 entry below) (Table,
-  card, Overview, GWAS functional prior, gene page, variant page); there is no Active in and no condition picker. The
-  Table only filters after scoring: its Chromatin column filter keeps SNPs in a robust ATAC peak (or an active state) in
-  at least one chosen condition (tissues, maturity, sex) and changes no tier, Overview or card. One SNP's card opens in
-  the Table's drawer.
+- All conditions (2026-10-11, replaces 'Trait = Active in'; by default since 2026-11-26, see the Focus under "Your own
+  tier rules" below): the portal's tiers count all 27 conditions (21 until release 2026-11-20: see the AQUA-FAANG 2026 entry
+  below) (Table, card, Overview, GWAS functional prior, gene page, variant page). The Table only filters after scoring:
+  its Chromatin column filter keeps SNPs in a robust ATAC peak (or an active state) in at least one chosen condition
+  (tissues, maturity, sex) and changes no tier, Overview or card. One SNP's card opens in the Table's drawer.
+- Conditions in the tier rules (G, 2026-11-28: "In the evidence weights, both on the score page and the table page of
+  results, we need to have the option of selecting which biological condition we wish to have the function states
+  count. Similar to the column filter of the chromatin column."): the Tier rules mixer's Focus (below) chooses tissues,
+  then a maturity and a sex, as the Table's Chromatin filter does; all conditions by default. With a maturity or sex
+  the job's presets.all holds the condition names, else the tissues. Claude's choices, PROVISIONAL (DECISIONS #78,
+  #79): a focus alone keeps the standard cut-offs; maturity and sex narrow head kidney and the embryo stages to
+  nothing, as the Table filter does.
 - Public demo (2026-10-12): the portal runs openly (no password) on an NREC VM, so the molQTL rows and the 504-fish
   allele frequencies are shown publicly. Redistribution of both (the releases, the test fixture, the public
   repository) is agreed with their authors, G's colleagues (G, 2026-11-10).
@@ -205,6 +211,13 @@ Decided:
   what Claude chose in building them is under Provisional); the missense plan is docs/MISSENSE.md (DECISIONS #59).
   ChromBPNet allele effects are expected from the Orion repository at the end of that week.
 
+- Users' own weights and score bands (G, 2026-11-27, in the design chat: a weight per kind of evidence and the three
+  band cut-offs, "the default based on prior expectations from the public snps"). On 2026-11-28 G chose one way to set
+  them, the Tier rules mixer (below; "Combine": its engine and extras, opened from the Score page's Evidence weights
+  and the Table's Weights, with the Focus by condition and blank cut-offs added). Cut-offs left blank ('From the
+  public SNPs') with rules of the user's are set from the public pool: "Keep the default bands' shares" (DECISIONS
+  #77), the cut-offs under which its shares at or above each come closest (by ratio) to those the rules in use give
+  (jobs.tier_cuts, jobs.cuts_from_public), so the rules in use keep their own cut-offs.
 - Builds on Orion, releases on salmobase (G, 2026-11-24): releases are built on Orion from now on ("faster as we can
   run slurm jobs, have access to salmobase data there"), the built snapshots are uploaded to salmobase's data files,
   and the live app and installs retrieve them from there; the work continues in a chat on Orion over SSH. The brief,
@@ -367,9 +380,9 @@ Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm
   - Locus browser default tracks (tracks.yaml defaults): ATAC, replicate R1, at most 8 rows; preset `all` = first condition
     per tissue incl. Gill and one embryo stage.
   - Palette: tier 2 #2171B5 (AA contrast), ChromHMM colours in one dict (palette.STATES) until G picks AQUA-FAANG itemRgb.
-  - Portal limits: 3M SNPs, 300 MB upload, 10,000 pasted lines; results kept 30 days on a server (G, 2026-11-26: "for
-    now, for a month"; 24 h before), until deleted on a local install (G, 2026-11-03); privacy statement and
-    citation text need G.
+  - Portal limits: 5M SNPs (G, 2026-11-27, from users), 300 MB upload, a Design panel of 150,000 SNPs, 10,000 pasted
+    lines; results kept 30 days on a server (G, 2026-11-26: "for now, for a month"; 24 h before), until deleted on a
+    local install (G, 2026-11-03); privacy statement and citation text need G.
 - Portal roadmap v2, stages 2-3 (all in weights.yaml blocks, labelled PROVISIONAL in the UI):
   - Assay QC `assay`: 35 bp flanks, GC 0.30-0.70, repeat share <= 0.5, homopolymer <= 6, no public variant in the flanks (warn);
     LORe/blacklist/A/T-C/G warn; fail on ref mismatch, non-SNP or N. Only ~15% of public SNPs pass (salmon is ~60% repeat): revisit.

@@ -34,14 +34,15 @@ def key_of(url):
 
 
 def svgs(html):
-    """The page's inline figures (not nested)."""
-    return re.findall(r"<svg .*?</svg>", html, re.S)
+    """The page's inline figures (not nested; not the icons)."""
+    return [s for s in re.findall(r"<svg .*?</svg>", html, re.S) if not s.startswith('<svg class="sp-i"')]
 
 
 def figure_svg(html, name):
     """The whole SVG of figure card `name`, nested SVGs included."""
     part = html[html.index(f'id="fig-{name}"'):]
     part = part[:part.index("</figure>")]
+    part = re.sub(r'<svg class="sp-i".*?</svg>', "", part, flags=re.S)  # not the card's icons
     return part[part.index("<svg "):part.rindex("</svg>") + 6]
 
 
@@ -94,7 +95,7 @@ class GwasTest(SimpleTestCase):
 
     def test_score_page_gwas_tab_and_example(self):
         html = self.client.get(reverse("snpportal:upload")).content.decode()
-        box = html[html.index('id="try-it"'):html.index('id="privacy"')]  # the examples under the tabs
+        box = html[html.index('id="try-it"'):html.index('class="sp-home-tour"')]  # the examples, under Your results
         self.assertEqual(re.findall(r'name="example" value="(\w+)"', box), ["known_loci", "chip_demo_SYNTHETIC", STEM, "known_svs",
                                                                           "svs_demo_SYNTHETIC"])
         form = box[box.rindex("<form", 0, box.index(f'value="{STEM}"')):]  # the GWAS example's form
@@ -151,6 +152,9 @@ class GwasTest(SimpleTestCase):
         self.assertNotIn("format=loci", html)
         results = self.client.get(reverse("snpportal:results", args=[self.key]))  # GWAS jobs open on Association
         self.assertTrue(results.url.startswith(reverse("snpportal:association", args=[self.key])))
+        self.assertIn("Deleted after", html)
+        with override_settings(SNPPORTAL_LOCAL=True):  # a local install keeps it: the page doesn't say when it goes
+            self.assertNotContains(self.client.get(self.page), "Deleted after")
 
     def test_trait_sd_check_and_methods_text(self):
         """The trait SD defaults to the one se, N and af imply (as snpscore gwas); one far from it is flagged in the QC
@@ -185,7 +189,7 @@ class GwasTest(SimpleTestCase):
         significant = sorted(r["chrom"] for r in rows if r["significant"] == "True")
         self.assertEqual(significant, sorted(t["chrom"] for t in self.truth.values()))  # four planted loci, separate
         qq = self.client.get(f"{reverse('snpportal:association_figure', args=[self.key, 'qq'])}?trait=maturation&format=tsv").content.decode()
-        self.assertIn("tier 1", qq)
+        self.assertIn("score 5+", qq)
         bed = self.client.get(f"{reverse('snpportal:association_download', args=[self.key])}?format=bed").content.decode()
         self.assertEqual(len([x for x in bed.splitlines() if not x.startswith("#")]), len(rows))
         fm = self.client.get(f"{reverse('snpportal:association_download', args=[self.key])}?trait=maturation&format=finemap").content.decode()
@@ -206,7 +210,7 @@ class GwasTest(SimpleTestCase):
         self.assertLess(svg.index(causal), svg.index(">Genes</text>"))  # the association lane on top
         self.assertNotIn('fill-opacity="0.85"', svg)  # no ATAC rows: they stay in the locus browser
         self.assertNotIn(">Public variants</text>", svg)
-        self.assertIn("No LD used: colours are tiers, not r²", svg)
+        self.assertIn("No LD used: colours are score bands, not r²", svg)
         credible = html[html.index('id="credible"'):]
         self.assertIn(causal, credible)  # the credible-set SNPs under both priors, linked to their cards
         card = re.search(rf'href="(/snp/results/{self.key}/snp/\d+/\?trait=[^"]*)">{re.escape(causal)}<', credible).group(1)

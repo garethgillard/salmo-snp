@@ -83,7 +83,7 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
 - No Django models or database until there's something to save (e.g. saved panels): state lives in job folders.
 - Ask before adding a dependency.
 - The guided tour and Help are made final for 1.0 (G, 2026-11-26): until then a change does not retake the tour's
-  screenshots or rewrite Help, only corrects a statement it makes false. Then: `python manage.py tour_images` (a
+  screenshots or rewrite Help, only corrects a statement it makes false (G asked for Help's new layout, 2026-11-28). Then: `python manage.py tour_images` (a
   running portal).
 - Your own tier rules (G, 2026-11-26; rules.py): the Tier rules mixer (`_mixer.html`, included by score.html and
   results.html; portal.js) keeps a user's rules in the browser (localStorage "snpportal.rules": the scoring blocks as
@@ -99,9 +99,73 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   `jobs.pool_file(folder)`, which gives it only when it was scored with that folder's rules.
 
 ## Design system
+- Data first (the overhaul of 2026-11-26, G: "simpler design so that the data is the focus. I like our salmo-cells
+  design a little more"; Claude's choices, for G to review): a white page; structure from whitespace, type and 1px
+  hairlines, not boxes. A `.sp-card` is for a figure or a repeated item only, never a frame inside a frame; text pages
+  are `.sp-section`s at `.sp-prose` width. portal.css's "== foundation ==" sections hold the tokens and shared
+  components; each page keeps its rules in its own "== page ==" section.
+- Colour roles: ink, ink-2 and muted text, hairlines (`--sp-line`, `--sp-line-2`), salmo-cells' warm neutrals
+  (palette.GREY). The accent (salmobase blue) only for the one primary action of a view, the current page in the top
+  bar and keyboard focus; every other button is quiet. Colour otherwise belongs to the data (tiers, states, regions,
+  tissues, effects) and to status (ok, warn, fail: always with a word or an icon).
+- One type scale (`--sp-fs-xs` 12 to `--sp-fs-2xl` 26 px), weights 400 and 600, sentence case, no letter-spaced capitals;
+  mono only for sequences and code.
+- Icons: one line set (salmo-cells' shapes), `{% icon 'name' %}` (snpportal_tags.ICONS). Icons name places and label
+  icon-only controls; actions are words. ★ is the one known-locus mark.
+- The top bar (G, 2026-11-27): the push-pin mark (a blue pin in a track, a warm grey ATAC peak behind it) as tall as
+  the bar and the name in salmobase's title font, Comfortaa (bundled, static/snpportal/vendor), icon and label links, then
+  the species switch and the search box at the far right; no line under it (no About button since 2026-11-28: Help
+  holds it all). The footer: release, tour, How scores are made, Data, citation, privacy, Run locally; at the right
+  "© 2026 NMBU · Gareth Gillard". One fold pattern
+  (`.sp-more`, `.sp-cs`: a title row, a chevron at the right); one tab style: no line under the row, the open tab
+  underlined in ink. Little space between the top bar and a page's title.
+- A result (G, 2026-11-27): its name, a size smaller, with an edit icon (renames it), in one row with the tabs; no
+  buttons beside them (the report is printed from Export, results are deleted from the Score page's list); a tab
+  never scrolls the page down. Overview: no key number, the bars from the top, the assay check's boxes with a dark rim,
+  the genome map's legend on one line. Table: a chip per score band that switches its SNPs on or off (all on at first;
+  a hovered chip greys), the Score column narrow with the number centred; the Chromatin colours and ~NAME
+  behind (i) icons in their column titles. From 992 px the Table tab fills the window, footer included, and the page
+  never scrolls: the table's box takes the height left (the same with or without a card) and scrolls inside, Weights
+  and Columns stay at the right of the toolbar's first line, and a SNP's card is a column from under the top bar to
+  the footer (as the trout table had); Weights opens the Tier rules mixer. Export in four labelled
+  parts: Print a report, Add to your Design panel, Pick markers automatically, then Download. The printed report fits
+  one A4 page (the top 8 SNPs).
+- The Score page (G, 2026-11-27 and 28): two columns that run on their own. On the left the title and right under it
+  the tabs and inputs; on the right, its heading in line with the title, 'Try an example' (short example buttons,
+  counts as 53k) and the tour link, then 'Your results' (each result with its species, size and time under its name),
+  then 'Your panels' (the Design panel and the saved ones: opened, renamed, versions, deleted from there); along the
+  bottom, just above the footer, where results are kept (Running locally: ...). The tabs SNPs, Structural variants, GWAS
+  results, Genes or regions; each tab ends with one row, a Name box (the date, or the chosen file's name; editable) and
+  the Score button at the right (on hover a ring of the score bands' blues turns slowly round its edge, with a soft
+  glow; nothing else moves: G found moving pixels sickening), then Evidence weights: whether this browser's own tier
+  rules are set, and the button that opens the Tier rules mixer (one way to set them since 2026-11-28; `_weights_fold.html`).
+  Pasted positions convert from another assembly like a
+  file's (Positions on, above the weights). Results are renamed from the Score page's list or the results page.
+- Help (G, 2026-11-28: "Move all of the about section into the help page ... Have a contents box for navigation ...
+  not too many horizontal lines"): the Help button opens Getting started; six pages (about.HELP_PAGES, in this order:
+  Getting started, Files and search, How scores are made, Why these weights, Data and citing, Run it locally) share
+  `_help.html`, a contents box at the left (sticky; above the page on phones) listing every page, the open one with its
+  sections, the one in view marked (portal.js). Sections are spaced, not ruled; long details are folds (`.sp-fold`, a
+  chevron and a title, no lines); prose about 70 characters a line. The About pages' old addresses redirect. Keep the
+  wording the trout release's `wording` pairs replace (the conditions and chromatin-state sentences on How scores are
+  made) word for word, or change the pairs with them.
+- The Design panel (G, 2026-11-28): its title is the panel's name ('Designed panel' and the date and time it was
+  started, until renamed), with the edit icon, Save and New beside it, then its saved state; Download first, At a
+  glance and the genome on the right; the printed design report has a 'Before ordering' checklist and the marker list.
+  Saved panels are 'projects' in the code and panels on the pages.
+- Words: one name per thing (Tier, SNP, position, Known locus, Design panel only for the panel page, condition, window
+  for the region around a gene, Print report).
+- G's answers on the overhaul (2026-11-27): one Score tab for SNPs, a file or pasted lines; the 'why this tier' bar
+  draws where a SNP is in a gene (CDS, synonymous, splice, UTR) in the Overview's coding colour, so tier blues mean
+  tiers only (locus_svg.TERMS); the Table's column is 'Gene region' (not 'Consequence'); from 992 px the SNP card
+  beside the Table runs from under the top bar to the footer (_drawer.html, portal.css "the Table tab").
+- The Locus browser (G, 2026-11-28): no line under its controls or above its first group; LORe hatched on the
+  chromosome track only; the marker line behind the tracks' data, snapping to public SNPs and known loci, its pinned tag
+  copying chrom:pos; the download is a PDF of the tracks as shown (lib/pdf.py converts the SVG the portal draws: keep
+  new figure features within what it draws, or extend it; tests/test_pdf.py).
 - Every colour lives in `palette.py`; templates and `portal.css` use classes and `var(--sp-*)` only (tested). SVGs embed literal hex.
 - New pages extend `base_portal.html`; figures use the `_figure.html` card (title, (i) definition, one SVG/PNG/TSV download menu; provenance only in the SVG `<desc>` and downloads).
-- No prototype caveat line on the pages (removed 2026-10-11: a dev version); Methods, the report and every download still
+- No prototype caveat line on the pages (removed 2026-10-11: a dev version); How scores are made, the report and every download still
   say the rules are provisional. No PROVISIONAL or SYNTHETIC badges: a synthetic job's title says so.
 - Panels, filters, card sections and export columns render only when their column exists in the result.
 - `hx-boost` only on links and forms that stay on the same page (a boosted file or other-page link swaps in nothing; tested).
@@ -109,15 +173,19 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   has `end` and `length` (`results.is_sv`), which the pages check. Write SNP wording plainly: `jobs.sv_wording` turns
   "SNPs" into "SVs" on an SV job's pages (not "published SNP", "SNP chip", the site's name). No panels, vendor files or
   priors for SVs.
-- Results tabs: Overview | Table | Export; GWAS jobs: Association | Overview | Table | Export. Tiers always count all 27
-  conditions (no trait picker); the curated panel is its own page (Design panel, `panel.py`; `?tab=panel` is unlinked).
+- Results tabs: Overview | Table | Export; GWAS jobs: Association | Overview | Table | Export. Tiers count all 27
+  conditions unless the user's tier rules focus on some (the mixer's Focus: tissues, maturity and sex, G, 2026-11-28;
+  the job's presets.all; no trait picker otherwise); the curated panel is its own page (Design panel, `panel.py`). Two ways fill it, side by
+  side at the top of the Export tab (G, 2026-11-27): Add your Table selection, or Pick markers automatically (the
+  picker, `?tab=panel`, not in the tab bar: Export stays highlighted), whose own Add button sends its markers as a
+  source. The Design panel page links the picker for each of the browser's SNP lists.
   View state lives in whitelisted GET parameters (GWAS links keep the fine-mapping settings); derived files are
   cached in the job folder by a hash of their parameters (`panels/<hash>.parquet`, `loci/<hash>.parquet`), so the
   same URL gives the same file. User SNP names (must-include ids) are POSTed, never put in a URL.
 
 ## Provisional (G to confirm)
 Thresholds and defaults live in snpscore's weights.yaml (`assay`, `design`, `finemap` blocks, copied into each job),
-in tracks.yaml `defaults`, or in a named constant; Methods, the report and every download say they are provisional. Portal-side ones:
+in tracks.yaml `defaults`, or in a named constant; How scores are made, the report and every download say they are provisional. Portal-side ones:
 `SNPPORTAL_MAX_VENDOR_SNPS` (50,000 per vendor file), `SNPPORTAL_MIN_FREE_GB` (2: a server makes no new job with less disk free, as results stay a month), `SNPPORTAL_MAX_CHIP_SNPS` (1,000,000 chip markers), the panel gap highlight (3x the mean spacing, rounded), the
 candidate flank (50 kb around a gene), the Manhattan thinning (p > 0.01 thinned to the top SNP per 50 kb),
 the regional plot window (lead +- credible set + 20 kb, 50-250 kb), the GWAS loci cap (`association.MAX_LOCI`: the 200

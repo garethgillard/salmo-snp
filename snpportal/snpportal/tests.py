@@ -55,7 +55,7 @@ class PaletteTest(SimpleTestCase):
             self.assertEqual(palette.use_states("aquafaang"), "aquafaang")
             self.assertEqual(palette.STATES["Poised_enhancer_1"], ("#F9E700", "Poi"))
             self.assertIn(".st-Active_TSS{background:#BF2026", palette.css())
-            self.assertIn('stroke="#6C757D"', locus_svg.chromatin_grid({"Brain_Immature_Female": "Quiescent"}))  # white: outlined
+            self.assertIn(f'stroke="{palette.GREY[500]}"', locus_svg.chromatin_grid({"Brain_Immature_Female": "Quiescent"}))  # white: outlined
         finally:
             palette.use_states("portal")
         self.assertIn(".st-Active_TSS{background:#B2182B", palette.css())
@@ -143,12 +143,13 @@ class PortalTest(SimpleTestCase):
         self.assertTrue(all(p.stat().st_mode & 0o777 == 0o600 for p in folder.iterdir()))
 
         overview = self.client.get(response.url)
-        self.assertContains(overview, "SNPs scored")
+        self.assertNotContains(overview, 'font-size="28"')  # no key number above the summary's bars (G, 2026-11-27)
         self.assertContains(overview, 'id="fig-summary"')
         self.assertEqual(overview["Cache-Control"], "no-store, private")
         self.assertEqual(overview["Referrer-Policy"], "same-origin")
-        self.assertContains(overview, 'hx-select-oob="#sp-actions"')  # Download in the header follows preset switches
-        self.assertContains(overview, 'id="sp-actions"')
+        self.assertContains(overview, 'class="sp-res-head"')  # the name with its edit icon, in one row with the tabs
+        self.assertContains(overview, f'action="{reverse("snpportal:rename", args=[self.key(response)])}" data-rename')
+        self.assertNotContains(overview, ">Print report<")  # the report is printed from Export (G, 2026-11-27)
 
         self.assertContains(self.client.get(url + "?tab=panel"), "Panel designer")
         page = self.client.get(url + "?tab=table&sort=pos&desc=1&page=2")
@@ -156,7 +157,7 @@ class PortalTest(SimpleTestCase):
         for html in (overview, page):  # htmx would swap nothing into #results for a boosted file or other-page link
             self.assertEqual(boosted_links(html.content.decode()), {"?"})
         self.assertEqual(self.client.get(url + "?tab=table&page=²").status_code, 200)
-        self.assertContains(page, "Tier 1:")
+        self.assertContains(page, "SNPs score 5+: click to hide them")  # score bands, no tier numbers, each a switch (G, 2026-11-27)
         filtered = self.client.get(url + "?tab=table&trait=maturation&max_tier=2&hide_lore=1")
         self.assertContains(filtered, "shown")
         form = filtered.content.decode().split('id="tf"')[1].split("</form>")[0]
@@ -190,9 +191,13 @@ class PortalTest(SimpleTestCase):
         self.assertIn(job["manifest_sha256"], "\n".join(comments))
         self.assertIn(job["weights_sha256"], "\n".join(comments))
         self.assertIn("PROVISIONAL", "\n".join(comments))
-        header = everything[len(comments)]
-        self.assertIn("chromatin_Brain_Immature_Female", header)
+        header = everything[len(comments)].split("\t")
+        self.assertIn("chromatin_states", header)  # the Table's columns: the 27 conditions in one (G, 2026-11-27, from users)
+        self.assertNotIn("chromatin_Brain_Immature_Female", header)
         self.assertIn("tier_evidence", header)
+        every = b"".join(self.client.get(url + "download/?columns=all").streaming_content).decode().splitlines()
+        self.assertIn("chromatin_Brain_Immature_Female", every[len(comments)].split("\t"))  # More formats: every column
+        self.assertLess(len(header), len(every[len(comments)].split("\t")) / 2)
         some = b"".join(self.client.get(url + "download/?max_tier=2").streaming_content).decode().splitlines()
         self.assertLess(len(some), len(everything))
         plain = b"".join(self.client.get(url + "download/?plain=1").streaming_content).decode()
@@ -206,7 +211,7 @@ class PortalTest(SimpleTestCase):
         root = ET.fromstring(text)
         self.assertEqual(root.get("role"), "img")
         tsv = self.client.get(reverse("snpportal:figure", args=[key, "summary"]) + "?format=tsv&plain=1").content.decode()
-        self.assertEqual(sum(int(line.split("\t")[2]) for line in tsv.splitlines()[1:] if line.startswith("Tier for ")), n)
+        self.assertEqual(sum(int(line.split("\t")[2]) for line in tsv.splitlines()[1:] if line.startswith("Score\t")), n)
 
     def test_switching_preset_never_rescores_and_card_reads_one_row(self):
         url = self.upload().url
@@ -236,14 +241,20 @@ class PortalTest(SimpleTestCase):
     def test_examples_run_end_to_end(self):
         page = self.client.get(reverse("snpportal:upload")).content.decode()
         tabs = re.findall(r'role="tab"[^>]*>([^<]+)</a>', page)
-        self.assertEqual(tabs, ["Upload SNPs", "Paste positions", "Genes or regions", "Structural variants", "GWAS"])
-        self.assertIn('name="example" value="known_loci" title="Known loci: ', page)  # the examples under the tabs
-        self.assertRegex(page, r'value="chip_demo_SYNTHETIC" title="SNP chip: synthetic, [\d,]+ SNPs">SNP chip <small>synthetic</small>')
+        self.assertEqual(tabs, ["SNPs", "Structural variants", "GWAS results", "Genes or regions"])  # G's order, 2026-11-27
+        pane = page[page.index('id="pane-file"'):page.index('id="pane-sv"')]  # SNPs: a file or pasted lines, one form
+        self.assertEqual(pane.count("</form>"), 1)
+        for field in ('name="snps"', 'name="paste"'):
+            self.assertIn(field, pane)
+        self.assertNotIn("required", pane)  # either one will do
+        self.assertIn('name="example" value="known_loci" title="Known loci: ', page)  # the examples under the title
+        self.assertRegex(page, r'value="chip_demo_SYNTHETIC" title="SNP chip: synthetic, [\d,]+ SNPs">SNP chip <span>\d+k?</span>')  # short
+        self.assertContains(self.client.get(reverse("snpportal:upload"), {"input": "paste"}), 'class="tab-pane active" id="pane-file"')
         chip =self.client.post(reverse("snpportal:upload"), {"example": "chip_demo_SYNTHETIC"})
         job = jobs.read(self.key(chip))
         self.assertEqual((job["state"], job["label"], job["synthetic_input"]), ("done", "Example: SNP chip (synthetic)", True))
         page = self.client.get(chip.url).content.decode()  # synthetic: said once, in the title
-        self.assertIn("(synthetic)", page[page.index("<h1>"):page.index("</h1>")])
+        self.assertIn("(synthetic)", page[page.index('<h1 class="sp-res-title">'):page.index("</h1>")])
         self.assertNotIn("SYNTHETIC data", page)  # no badge (figures keep it in their <desc>, for downloads)
         response = self.client.post(reverse("snpportal:upload"), {"example": "known_loci"})
         self.assertEqual(response.status_code, 302)
@@ -251,7 +262,7 @@ class PortalTest(SimpleTestCase):
         self.assertTrue((Path(self.release) / "demo" / "known_loci.tsv").exists())  # copied, not moved
         folder = self.results / self.key(response)
         if (folder / "validation.json").exists():  # snpscore writes a validation report and the rejected rows
-            self.assertContains(self.client.get(response.url), "Upload QC")
+            self.assertContains(self.client.get(response.url), "Upload check")
         if (folder / "rejects.tsv").exists():
             rejects = self.client.get(reverse("snpportal:download", args=[self.key(response)]) + "?format=rejects")
             self.assertIn(b"reason", b"".join(rejects.streaming_content))
@@ -323,16 +334,104 @@ class PortalTest(SimpleTestCase):
         self.assertFalse((self.results / old).exists())
         self.assertFalse(stray.exists())
 
+    def post_rules(self, rules, **fields):
+        """A list scored with this browser's own tier rules (the mixer's JSON, as portal.js sends it)."""
+        with open(FIXTURE / "snps.vcf", "rb") as f:
+            return self.key(self.client.post(reverse("snpportal:upload"), {"snps": f, "rules": json.dumps(rules), **fields}))
+
+    def test_focus_by_condition(self):
+        """G, 2026-11-28: the mixer's Focus chooses the conditions the chromatin states count by tissue, maturity and sex,
+        as the Chromatin filter does (the job's presets.all: condition names with a maturity or sex, else tissues). Liver
+        alone scores as the liver preset does, and the note, the Weights button and the downloads say so."""
+        page = self.client.get(reverse("snpportal:upload")).content.decode()
+        self.assertIn('data-focus-maturity', page)  # the mixer's Focus: tissues, then maturity and sex
+        self.assertIn('data-bs-target="#sp-mixer">Adjust or upload your own', page)  # Evidence weights opens it
+        liver = [c for c in jobs.CONDITIONS if c.startswith("Liver_")]
+        key = self.post_rules({"focus": liver})
+        d, url = self.results / key, reverse("snpportal:results", args=[key])
+        self.assertEqual((jobs.read(key)["focus"], jobs.focus(d)), (liver, liver))
+        same = duckdb.sql(f"SELECT bool_and(tier_score__all = tier_score__liver) FROM read_parquet('{d / 'tiers.parquet'}')").fetchall()[0][0]
+        self.assertTrue(same)  # liver alone = the liver preset
+        table = self.client.get(url, {"tab": "table"}).content.decode()
+        self.assertIn("Weights: yours", table)
+        self.assertIn("focus: liver: 4 of", table)
+        tsv = b"".join(self.client.get(reverse("snpportal:download", args=[key]), {"format": "tsv"}).streaming_content).decode()
+        self.assertIn("# conditions your focus: liver: 4 of", tsv)
+        mature = [c for c in jobs.CONDITIONS if c.startswith(("Brain_", "Gonad_")) and "_Mature_" in c]
+        self.assertEqual(jobs.focus_text(mature), "brain + gonad (mature): 4 of 27 conditions")
+        self.assertEqual(jobs.focus_text(["Gill", "HeadKidney"]), "gill, head kidney")
+
+    def test_cut_offs_left_blank(self):
+        """G, 2026-11-27 (DECISIONS #77): rules of a user's with their cut-offs left blank (tiers: null) take those from
+        the public SNPs, the shares the rules in use give them; rules that score as the rules in use keep the standard
+        cut-offs (#78). Apply does the same to finished results."""
+        standard = jobs.weights()["tiers"]
+        key = self.post_rules({"tiers": None})  # no other change: the standard rules
+        self.assertEqual((jobs.weights(self.results / key)["tiers"], jobs.read(key).get("cuts")), (standard, None))
+        pool = self.release / "pool"
+        pool.mkdir(exist_ok=True)
+        try:  # SYNTHETIC public pool: the fixture's own SNPs, its background's tiers under the rules in use
+            d0 = self.results / key
+            shutil.copyfile(d0 / "result.parquet", pool / "pool.parquet")
+            counts = dict(duckdb.sql(f"SELECT tier__all, count(*) FROM read_parquet('{d0 / 'tiers.parquet'}') GROUP BY 1").fetchall())
+            (pool / "background.json").write_text(json.dumps({"release": jobs.manifest().get("version"), "weights_sha256": jobs.rules_sha256(),
+                                                              "tiers": {"all": {str(t): {"n": n} for t, n in counts.items()}}}))
+            weights = {**jobs.weights()["weights"], "constrained": 4}
+            key = self.post_rules({"weights": weights, "tiers": None})
+            d = self.results / key
+            cuts, picked = jobs.read(key)["cuts"], jobs.cuts_from_public(jobs.public_scores(d), jobs.reference_shares())
+            self.assertEqual((cuts["source"], cuts["now"], jobs.weights(d)["tiers"]), ("public", picked, picked))
+            self.assertIn("set from the public SNPs", self.client.get(reverse("snpportal:results", args=[key])).content.decode())
+            focus_only = self.post_rules({"focus": ["Liver"], "tiers": None})
+            self.assertEqual(jobs.read(focus_only)["cuts"]["source"], "standard")
+            back = self.client.post(reverse("snpportal:rules_apply", args=[key]), {"rules": json.dumps({"tiers": None}), "tab": "table"})
+            self.assertEqual(back.status_code, 302)  # the standard rules again, cut-offs left blank: the standard ones
+            self.assertEqual((jobs.weights(d)["tiers"], (jobs.read(key).get("cuts") or {}).get("source")), (standard, None))
+        finally:
+            shutil.rmtree(pool)
+            shutil.rmtree(self.results / ".backgrounds", ignore_errors=True)  # the public background under these rules
+
+    def test_score_page_names(self):
+        """G, 2026-11-27: a list takes the Name box's name (blank: its file or the date), and is renamed from the Score
+        page's list; pasted positions convert from another assembly as a file's do."""
+        upload = reverse("snpportal:upload")
+        response = self.client.post(upload, {"paste": "25 28996360 C T", "label": "  My   list "})
+        key = self.key(response)
+        self.client.get(response.url)  # opened: on this browser's list
+        self.assertEqual(jobs.read(key)["label"], "My list")
+        self.assertEqual(self.client.post(reverse("snpportal:rename", args=[key]), {"label": "Renamed", "next": "score"}).url, upload)
+        self.assertEqual(jobs.read(key)["label"], "Renamed")
+        self.assertIn(">Renamed</a>", self.client.get(upload).content.decode())
+        lifted = dict(jobs.position_choices())
+        other = next((v for v in lifted if v not in ("", "flank")), None)
+        if other:
+            job = jobs.read(self.key(self.client.post(upload, {"paste": "25 28996360 C T", "positions": other})))
+            self.assertEqual((job["positions"], job["label"][:7]), (other, "Pasted "))
+        if "flank" in lifted:
+            self.assertEqual(self.client.post(upload, {"paste": "25 28996360", "positions": "flank"}).status_code, 400)
+
+    def test_cuts_from_public(self):
+        """The cut-offs from the public SNPs: the standard bands' shares give the standard cut-offs back, doubled weights
+        doubled cut-offs, decimal scores decimal cut-offs; a tie keeps the higher cut-off."""
+        public = {0: 850, 1: 85, 2: 20, 3: 30, 4: 10, 5: 3, 6: 2}
+        shares = [5 / 1000, 45 / 1000, 150 / 1000]  # scoring 5+, 3+ and 1+
+        self.assertEqual(jobs.cuts_from_public(public, shares), [5, 3, 1])
+        self.assertEqual(jobs.cuts_from_public({2 * s: n for s, n in public.items()}, shares), [10, 6, 2])
+        self.assertEqual(jobs.cuts_from_public({round(1.5 * s, 1): n for s, n in public.items()}, shares), [7.5, 4.5, 1.5])
+        self.assertEqual(jobs.cuts_from_public({0: 90, 3: 10}, shares), [3, 2, 1])
+        self.assertIsNone(jobs.cuts_from_public({0: 100}, shares))
+
     def test_local_install_keeps_results(self):
-        """salmo-snp serve (SNPPORTAL_LOCAL): the pages say the results stay on this computer, nothing expires and the
-        cleanup deletes nothing, however old."""
+        """salmo-snp serve (SNPPORTAL_LOCAL): the Score page says once that the results stay on this computer (the
+        result pages don't repeat it), nothing expires and the cleanup deletes nothing, however old."""
         key = self.key(self.upload())
         with override_settings(SNPPORTAL_LOCAL=True):
-            self.assertContains(self.client.get(reverse("snpportal:upload")), "Running on this computer")
+            self.assertContains(self.client.get(reverse("snpportal:upload")), "Running locally: results stay in")
             page = self.client.get(reverse("snpportal:results", args=[key]))
-            self.assertContains(page, "Kept on this computer until you delete it")
+            self.assertNotContains(page, "Kept on this computer")
             self.assertNotContains(page, "Deleted after")
-            self.assertContains(self.client.get(reverse("snpportal:help")), "never\n      leave it")
+            self.assertNotContains(self.client.get(reverse("snpportal:report", args=[key])), "deleted after")
+            self.assertContains(self.client.get(reverse("snpportal:help")), "your files and results never leave it")
             old = time.time() - 365 * 86400
             os.utime(self.results / key / "job.json", (old, old))
             self.assertEqual(jobs.cleanup(), 0)
@@ -424,8 +523,7 @@ class PortalTest(SimpleTestCase):
         self.assertEqual(yaml.safe_load((self.results / key / "weights.yaml").read_text())["presets"]["all"], ["Brain"])
         self.assertEqual(jobs.read(key)["focus"], ["Brain"])
         page = self.client.get(reverse("snpportal:results", args=[key])).content.decode()
-        self.assertIn("Tier for your focus: brain", page)
-        self.assertIn("focus: brain", page)  # the header's own rules
+        self.assertIn("focus: brain", page)  # the note on the job's own rules
         self.assertIn('data-focus="Brain"', page)  # the mixer's Focus
         download = self.client.post(reverse("snpportal:rules_download"), {"rules": json.dumps(mine)})
         self.assertEqual(yaml.safe_load(download.content)["weights"]["coding"], 7)
@@ -436,7 +534,7 @@ class PortalTest(SimpleTestCase):
         of this browser's results renames them."""
         page = self.client.get(reverse("snpportal:upload")).content.decode()
         self.assertIn(f'value="{jobs.default_name()[:13]}', page)  # the date and the hour, preset
-        self.assertIn('data-name-from="snps-file"', page)  # a chosen file's name replaces it (portal.js)
+        self.assertIn('data-job-name', page)  # a chosen file's name replaces it (portal.js)
         key = self.key(self.client.post(reverse("snpportal:upload"), {"paste": "25 28996360 C T", "name": "  Smolt   chip  "}))
         self.assertEqual(jobs.read(key)["label"], "Smolt chip")
         blank = self.key(self.client.post(reverse("snpportal:upload"), {"paste": "25 28996360 C T", "name": ""}))
@@ -445,8 +543,8 @@ class PortalTest(SimpleTestCase):
             named = self.key(self.client.post(reverse("snpportal:upload"), {"snps": f, "name": "x" * 200}))
         self.assertEqual(jobs.read(named)["label"], "x" * 80)
         listed = self.client.get(reverse("snpportal:results", args=[key]))  # opening results lists them
-        self.assertEqual(self.client.post(reverse("snpportal:rename", args=[key]), {"name": "Smolt chip v2"}).url,
-                         reverse("snpportal:upload"))
+        self.assertEqual(self.client.post(reverse("snpportal:rename", args=[key]), {"name": "Smolt chip v2", "next": "score"}).url,
+                         reverse("snpportal:upload"))  # from the Score page's list; the results page's edit icon returns there
         self.assertEqual(jobs.read(key)["label"], "Smolt chip v2")
         self.assertContains(self.client.get(reverse("snpportal:upload")), "Smolt chip v2")
         self.client.post(reverse("snpportal:rename", args=[key]), {"name": "   "})  # a blank name changes nothing
@@ -462,7 +560,7 @@ class PortalTest(SimpleTestCase):
             self.client.get(reverse("snpportal:results", args=[key]))  # opening results adds them to the list
         page = self.client.get(reverse("snpportal:upload")).content.decode()
         self.assertLess(page.index("Second list"), page.index("First list"))  # newest first
-        self.assertIn("1 SNPs", page)
+        self.assertIn("<span>Atlantic salmon</span> &middot; 1 SNPs", page)  # the species under each result (G)
         self.assertIn('class="sp-mine-current"', page)
         response = self.client.post(reverse("snpportal:delete", args=[b]), {"next": "score"})
         self.assertEqual(response["Location"], reverse("snpportal:upload"))  # back to the Score page
@@ -472,7 +570,7 @@ class PortalTest(SimpleTestCase):
         self.assertIsNone(jobs.read(b))
 
     def test_pages_render(self):
-        for name in ("upload", "locus", "about_data", "methods", "help", "run_locally", "tour", "search", "tracks"):
+        for name in ("upload", "locus", "about_data", "methods", "help", "help_files", "scoring", "run_locally", "tour", "search", "tracks"):
             response = self.client.get(reverse(f"snpportal:{name}"))
             self.assertContains(response, 'class="sp-nav"', msg_prefix=name)
         self.assertContains(self.client.get(reverse("snpportal:about_data")), "chromatin")

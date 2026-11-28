@@ -28,7 +28,7 @@ from .tests import boosted_links
 SNPSCORE = Path(__file__).resolve().parents[2] / "snpscore"
 DATA = SNPSCORE.parent / "snpdata"  # layers.yaml, the fixture, prep/, the catalogue, data/ and release/
 FIXTURE = DATA / "tests" / "fixture"
-SVG = re.compile(r"<svg .*?</svg>", re.S)
+SVG = re.compile(r'<svg (?!class="sp-i").*?</svg>', re.S)  # figures, not the icons
 
 
 def sha(path):
@@ -98,6 +98,9 @@ class ToolsTest(SimpleTestCase):
         info = jobs.read_json(path.with_suffix(".json"))
         self.assertEqual(len(picked), info["summary"]["n_selected"])
         self.assertTrue(len(picked) == 60 or info["summary"]["binding"])
+        added = self.client.post(reverse("snpportal:panel_add", args=[self.key]), {"panel": h})  # the picker's own Add button
+        self.assertIn(f"panel={h}&tab=panel&added={len(picked)}", added.url)
+        self.assertIn("picked automatically: ", self.client.get(reverse("snpportal:design_panel")).content.decode())
         self.assertTrue(all(r["selection_reason"] in tools.REASONS for r in picked))
         by_chrom = {}
         for r in picked:
@@ -124,15 +127,19 @@ class ToolsTest(SimpleTestCase):
         self.assertNotIn(h, heading)  # named by its markers, never by a hash
 
     def test_design_panel(self):
-        table = self.client.get(self.url, {"tab": "table", "tier": "1-2"}).content.decode()  # the Table keeps the selection
-        n = int(re.search(r"Add to panel \(([\d,]+)\)", table).group(1).replace(",", ""))
+        self.client.get(self.url, {"tab": "table", "tier": "1-2"})  # the Table keeps the selection
+        export = self.client.get(self.url, {"tab": "export"}).content.decode()  # where Add to Design panel is (G, 2026-11-27)
+        n = int(re.search(r"Add your Table selection \(([\d,]+) SNPs\)", export).group(1).replace(",", ""))
         added = self.client.post(reverse("snpportal:panel_add", args=[self.key]))  # the cart: the whole selection
-        self.assertIn(f"added={n}", added.url)
+        self.assertIn(f"tab=export&added={n}", added.url)
+        self.assertIn(f"{n:,} SNPs added to your Design panel", self.client.get(added.url).content.decode())
         cookie = added.cookies[panel.COOKIE]
         self.assertTrue(cookie["httponly"])
+        with override_settings(SNPPORTAL_MAX_PANEL_SNPS=n + 1):  # the limit counts what the panel holds (G: 150,000)
+            self.assertIn("panel_error=full", self.client.post(reverse("snpportal:panel_add", args=[self.key])).url)
         page = self.client.get(reverse("snpportal:design_panel")).content.decode()
         self.assertIn(f"<strong>{n:,}</strong> SNPs in the panel", page)
-        self.assertIn("Tier 1, 2", page)  # the source's selection
+        self.assertIn("Score 5+, 3–4", page)  # the source's selection, by score band
         self.assertNotIn(cookie.value, page)  # the panel is named by its cookie only, never in a page or URL
         self.assertIn("Your panel is empty", Client().get(reverse("snpportal:design_panel")).content.decode())  # another browser
         self.assertEqual(Client().get(reverse("snpportal:panel_download"), {"format": "tsv"}).status_code, 404)
@@ -379,7 +386,7 @@ class ToolsTest(SimpleTestCase):
                 self.assertIn("layout to confirm", "\n".join(header))
             if fmt == "tsv":  # the variant, then its tier and score (G, 2026-11-26), not after the evidence columns
                 columns = next(line for line in text.splitlines() if not line.startswith("#")).split("\t")
-                self.assertEqual(columns[:9], ["chrom", "pos", "id", "ref", "alt", "tier", "tier_score", "tier_evidence", "tier_terms"])
+                self.assertEqual(columns[:8], ["chrom", "pos", "id", "ref", "alt", "tier", "tier_score", "tier_evidence"])
         table = body(self.client.get(download)).decode()  # the Table's own download: the same first columns
         self.assertEqual(next(line for line in table.splitlines() if not line.startswith("#")).split("\t")[:6],
                          ["chrom", "pos", "id", "ref", "alt", "tier"])
@@ -445,7 +452,7 @@ class ToolsTest(SimpleTestCase):
         self.assertEqual(s["shared"] + s["novel_functional"] + s["other"], s["total"])
         self.assertGreater(s["shared"], 0)
         self.assertGreaterEqual(s["gaps"], 1)  # the planted gap
-        svg = re.search(r'<svg .*?</svg>', page.content.decode().split('id="fig-chip-coverage"')[1], re.S).group(0)
+        svg = re.search(r'<svg (?!class="sp-i").*?</svg>', page.content.decode().split('id="fig-chip-coverage"')[1], re.S).group(0)
         self.assertIn("SYNTHETIC test data", svg)  # said in the figure's description (downloads keep it)
         overview = self.client.get(url).content.decode()
         self.assertNotIn("SYNTHETIC data", overview)  # only the chip is synthetic: no page line, but the figure says so

@@ -1,0 +1,80 @@
+{% extends 'snpportal/_help.html' %}
+{% load snpportal_tags %}
+{% comment %}Files and search (/snp/help/files/): the input formats, each a fold with an example (the Score page's
+   'Format help' links open them: #format-<name>), positions and names, search and the exports. A link to a fold's id
+   opens it (portal.js).{% endcomment %}
+{% block help %}
+<p class="sp-lead">What you can score and how it is read, how to search, and what the downloads hold.</p>
+
+<section class="sp-section" id="formats" aria-labelledby="formats-h"><h2 id="formats-h">Input formats</h2>
+  <p>The format is found from the file name and its first lines (gzip from the content). Uploads take up to
+    {{ max_mb }} MB and {{ max_snps|thousands }} SNPs.</p>
+  {% for anchor, name, text, example in formats %}<details class="sp-fold" id="format-{{ anchor }}"><summary>{{ name }}</summary>
+    <p>{{ text }}</p>
+    <pre class="sp-mono">{{ example }}</pre></details>{% endfor %}
+  <details class="sp-fold" id="header-aliases"><summary>Column names that are recognised</summary>
+    <p>Column names are read case-insensitively, with spaces and punctuation ignored:</p>
+    <table class="table table-sm sp-plain"><thead><tr><th scope="col">Column</th><th scope="col">Also read from</th></tr></thead>
+      <tbody>{% for name, names in aliases %}<tr><th scope="row" class="fw-normal">{{ name }}</th><td>{{ names }}</td></tr>{% endfor %}</tbody></table></details>
+</section>
+
+<section class="sp-section" id="positions" aria-labelledby="positions-h"><h2 id="positions-h">Positions and names</h2>
+  <h3 id="liftover">Positions on another assembly</h3>
+  <p>Scores need Ssal_v3.1 positions.</p>
+  <ul>
+    {% if conversions %}<li>For a list on {{ conversions|join:" or " }}, choose it under Positions on as you score it: each
+      position is converted, else placed by its rs ID, else rejected.</li>{% endif %}
+    <li>A row whose id is an rs ID, at that rs ID's ICSASG_v2 position in EVA release 9, is moved for you (alleles
+      complemented where the strands differ).</li>
+    <li>The results' <code>position_source</code> column names the rows that moved. Other files can be converted offline
+      with the <a href="https://github.com/garethgillard/salmo-snp/blob/main/snpdata/prep/lift_icsasg_v2.py"
+      rel="noreferrer noopener" target="_blank">conversion script</a>.</li>
+    <li>When more than {{ assembly_share }} of the SNPs checked against the genome have a reference mismatch or look
+      strand-flipped, the upload check warns that the list is probably on ICSASG_v2 or the other strand.</li>
+  </ul>
+  <h3 id="aliases">Chromosome names</h3>
+  <p>Chromosomes 1–29, named as in Ensembl and AQUA-FAANG, and the aliases in the release's alias table{% if chrom_aliases %},
+    for example for chromosome 25: {{ chrom_aliases|join:", " }} (any case){% endif %}. The upload check lists every
+    alias it applied; SNPs on unplaced scaffolds are rejected.</p>
+  <h3 id="rsid">rs IDs and LOC symbols</h3>
+  <p>Search finds rs IDs from EVA release 9 (rs IDs on several Ssal_v3.1 positions are left out) and opens their
+    variant page, which also gives the ICSASG_v2 position. A file of rs IDs is scored like any list
+    (<a href="#format-rsid">format</a>). NCBI LOC symbols are found only for genes whose Ensembl description cites the
+    NCBI gene; otherwise use the gene's name, ortholog or position.</p>
+  <h3 id="chips">Chip manifests</h3>
+  <p>Illumina manifests and Axiom annotation files are read as they are. Their positions are often on ICSASG_v2 and their
+    alleles on the TOP/BOT or probe strand, so watch the assembly warning and the Table's Ref. check column.{% if flank %}
+    A manifest on another assembly can be placed by its probes' flank sequence instead (another assembly, under
+    Positions on).{% endif %}</p>
+</section>
+
+<section class="sp-section" id="search" aria-labelledby="search-h"><h2 id="search-h">Search</h2>
+  <p>The search box at the top finds gene names and Ensembl ids, NCBI LOC symbols, human or zebrafish ortholog names,
+    known-locus names, rs IDs, a position or a region, also on ICSASG_v2. Chromosomes can be written 25, chr25, ssa25 or
+    NC_059466.1, and regions in bp, kb or Mb. For example:</p>
+  <ul class="sp-examples">{% for q in searches %}<li><a href="{% url 'snpportal:search' %}?q={{ q|urlencode }}">{{ q }}</a></li>{% endfor %}</ul>
+</section>
+
+<section class="sp-section" id="exports" aria-labelledby="exports-h"><h2 id="exports-h">Exports and vendor files</h2>
+  <p>Every download says which release, rules and data made it: '#' lines at the top of TSV and BED files, and a
+    provenance file next to vendor files (the zip bundle holds both).</p>
+  <details class="sp-fold" id="locus-names"><summary>How SNPs are named in vendor files</summary>
+    <p>Vendor files name each SNP <span class="sp-mono">Ssa&lt;chromosome&gt;p&lt;position&gt;</span>, for example
+      <span class="sp-mono">{{ locus_name }}</span> (letters and digits only, unique; chromosome 0 = not on 1&ndash;29),
+      because your ids may break vendor naming rules. The lookup file maps each name back to your id, position, alleles,
+      TOP/BOT strand, Illumina A/B alleles, whether it needs two probes (A/T or C/G: Infinium I), assay status and export
+      notes.</p></details>
+  <details class="sp-fold" id="left-out"><summary>Why some SNPs are left out of vendor files</summary>
+    <p>SNPs that fail the assay check, are not checked or have no genome sequence are left out, unless you keep them,
+      flagged, under <em>More formats</em>. A vendor file holds at most {{ vendor_cap|thousands }} SNPs, with flanks from
+      the Ssal_v3.1 genome and alleles on its forward strand. Assay thresholds are provisional: confirm the layout and the
+      designs with your vendor.</p></details>
+  <details class="sp-fold" id="infinium"><summary>Illumina Infinium bins (error 111, warning 604)</summary>
+    <p>A/T SNPs go to Infinium I bin A, C/G SNPs to bin B and the others to Infinium II bin C. A used bin A or B needs at
+      least {{ bins.0 }} SNPs and bin C at least {{ bins.2|thousands }} (error 111); {{ bins.1 }} are recommended in A and B
+      for polyploids such as salmon (warning 604).</p></details>
+  <details class="sp-fold" id="spacing"><summary>SNPs within {{ close_bp }} bp of another (warning 340)</summary>
+    <p>Neighbouring markers can interfere with each other's probes (Illumina warning 340; Thermo Fisher: interfering SNPs
+      can be as close as 10 bases).</p></details>
+</section>
+{% endblock help %}

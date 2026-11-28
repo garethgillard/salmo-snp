@@ -1,0 +1,23 @@
+{% extends 'snpportal/base_portal.html' %}
+{% load snpportal_tags %}
+{% comment %}A Help page (G, 2026-11-28: "Move all of the about section into the help page ... Have a contents box for
+   navigation"): the contents box at the left (above the page on phones) lists every Help page, the open one with its
+   sections (about.contents), the section in view marked as the page scrolls (portal.js /* help */); the page beside
+   it, its title first. Sections are spaced, not ruled; folds (.sp-fold) are a chevron and a title.{% endcomment %}
+{% block page_header %}{% endblock page_header %}
+{% block main %}
+<div class="sp-help">
+  <nav class="sp-help-nav" aria-label="Help contents">
+    <p class="sp-help-nav-h">Help</p>
+    <ol>{% for p in contents %}
+      <li><a href="{{ p.url }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.title }}</a>{% if p.sections %}
+        <ol>{% for anchor, label in p.sections %}<li><a href="#{{ anchor }}">{{ label }}</a></li>{% endfor %}</ol>{% endif %}</li>{% endfor %}
+    </ol>
+    <a class="sp-help-tour" href="{% url 'snpportal:tour' %}">{% icon 'play' %}Guided tour</a>
+  </nav>
+  <div class="sp-help-body">
+    {% include 'snpportal/_page_header.html' %}
+    {% block help %}{% endblock help %}
+  </div>
+</div>
+{% endblock main %}

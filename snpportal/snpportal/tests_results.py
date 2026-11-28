@@ -27,7 +27,7 @@ from . import figures, jobs, palette, results
 SNPSCORE = Path(__file__).resolve().parents[2] / "snpscore"
 DATA = SNPSCORE.parent / "snpdata"  # layers.yaml, the fixture, prep/, the catalogue, data/ and release/
 FIXTURE = DATA / "tests" / "fixture"
-SVG = re.compile(r"<svg .*?</svg>", re.S)
+SVG = re.compile(r'<svg (?!class="sp-i").*?</svg>', re.S)  # figures, not the icons
 
 
 def svgs(html):
@@ -96,14 +96,15 @@ class ResultsTest(SimpleTestCase):
     def test_selector_column(self):
         page = self.client.get(self.url + "?tab=table").content.decode()
         rows = re.findall(r'href="\?[^"]*exclude=(\d+)"', page)  # every row starts +
-        self.assertEqual(page.count('class="sp-pick"'), page.count("<tr data-card"))
+        self.assertEqual(page.count('class="sp-tick"'), page.count("<tr data-card"))  # a Keep box on every row
         self.assertNotIn('id="dd-pick"', page)  # nothing taken out: no options yet
         out = self.client.get(self.url + f"?tab=table&exclude={rows[0]}&exclude={rows[1]}").content.decode()  # the last wins
         self.client.get(self.url + f"?tab=table&exclude={rows[0]}")
         page = self.client.get(self.url + "?tab=table").content.decode()
         n = self.summary["n_rows"]
-        self.assertIn(f"2 unselected (&minus;)", page)
-        self.assertIn(f"Add to panel ({n - 2:,})", page)  # the selection leaves the − rows out
+        self.assertIn("2 left out", page)
+        self.assertIn(f"Add your Table selection ({n - 2:,} SNPs)", self.client.get(self.url + "?tab=export").content.decode())  # the
+        # selection (Export's Add to Design panel) leaves the unticked rows out
         self.assertEqual(page.count('class=" sp-out"'), 0)  # out of the table too, unless asked
         self.assertEqual(self.client.get(self.url + "?tab=table&picked=all").content.decode().count('class=" sp-out"'), 2)  # all: dimmed
         self.assertIn('id="dd-pick"', page)
@@ -114,9 +115,9 @@ class ResultsTest(SimpleTestCase):
         tsv = b"".join(got.streaming_content) if got.streaming else got.content
         self.assertEqual(len(tsv.decode().splitlines()) - 1, n - 2)  # downloads take the + rows
         self.client.get(self.url + f"?tab=table&include={rows[0]}")
-        self.assertIn("1 unselected", self.client.get(self.url + "?tab=table").content.decode())
+        self.assertIn("1 left out", self.client.get(self.url + "?tab=table").content.decode())
         reset = self.client.get(self.url + "?tab=table&include_all=1").content.decode()
-        self.assertNotIn("unselected", reset)
+        self.assertNotIn("left out", reset)
         self.assertFalse(results.unselected(self.d))
 
     def test_summary_holds_every_panel(self):
@@ -138,15 +139,16 @@ class ResultsTest(SimpleTestCase):
         expected = ["summary", "ideogram", "conditions", "regions", "terms", "maf"]
         for name in expected:
             self.assertIn(f'id="fig-{name}"', page)
-        more = page[page.index("More charts (4)"):]  # analyst charts closed, after the two open ones side by side
+        more = page[page.index('<span class="sp-fold-title">More charts</span>'):]  # analyst charts closed, after the two open ones
+        self.assertIn("Evidence behind the scores", more[:400])  # the fold names what it holds
         self.assertTrue(all(f'id="fig-{name}"' in more for name in ("conditions", "regions", "terms", "maf")))
         self.assertNotIn('id="top-h"', page)  # an overview of the whole list: the SNPs themselves are on the Table tab
         summary = page[page.index('id="fig-summary"'):page.index('id="fig-ideogram"')]  # key numbers and how the SNPs split
-        self.assertIn(f'font-size="28" font-weight="700">{self.summary["n_rows"]:,}</text><text x="0.0" y="46.0" text-anchor="start" '
-                      'font-size="12.5">SNPs scored', summary)
-        rows = re.findall(r'font-size="12.5" font-weight="600">([^<]*)</text>', summary)
-        self.assertEqual(rows, ["Tier for all conditions", "Gene region", "Near a known locus"] + ["Assay check"] * ("assay_status" in self.columns))
-        self.assertIn('href="?tab=table&amp;trait=all&amp;tier=1-2"', summary)  # every part lists its SNPs, Active in reset
+        self.assertNotIn('font-size="28"', summary)  # no key number: the bars from the top (G, 2026-11-27)
+        rows = re.findall(r'font-size="13" font-weight="600" class="sp-ph">([^<]*)</text>', summary)
+        self.assertEqual(rows, ["Score", "Gene region", "Near a known locus"] + ["Assay check"] * ("assay_status" in self.columns))
+        self.assertNotIn("for all conditions", summary)  # tiers always count them all: no qualifier
+        self.assertIn('href="?tab=table&amp;trait=all&amp;tier=1"', summary)  # every part lists its SNPs, Active in reset
         self.assertNotIn("PROVISIONAL", re.sub(r"<svg .*?</svg>", "", page, flags=re.S))  # no badges
         self.assertNotIn('class="sp-caveat', page)  # no prototype line on the pages
         self.assertEqual('id="qc" open' in page, results.qc_problem(jobs.read_json(self.d / "validation.json")))  # one QC line
@@ -296,9 +298,9 @@ class ResultsTest(SimpleTestCase):
         self.assertEqual(barcode.count("<i "), 27)
         self.assertNotIn(' in"', barcode)  # tiers count all conditions: none is underlined
         headers = re.findall(r'<th scope="col"[^>]*><span class="sp-th">(?:<a [^>]*>|<span [^>]*>)([^<&]+)', page)
-        self.assertEqual([h.strip() for h in headers], ["+/"] + [results.COLUMNS[k][0] for k in results.DEFAULT_COLUMNS
+        self.assertEqual([h.strip() for h in headers], ["Keep"] + [results.COLUMNS[k][0] for k in results.DEFAULT_COLUMNS
                                                                 if k != "size"])  # the selector, then 9 (Size: SV jobs only)
-        self.assertIn('aria-sort="ascending"', page)  # tier, the default
+        self.assertIn('aria-sort="descending"', page)  # the score, the default: highest first
         head = page[page.index("<thead"):page.index("</thead>")]  # each filter on its column; the others above the table
         self.assertTrue(all(f'id="dd-{d}"' in head for d in ("tier", "region", "gene", "active", "assay")))  # active: Chromatin
         few = self.client.get(self.url + "?tab=table&cols=1&col=tier").content.decode()
@@ -312,18 +314,19 @@ class ResultsTest(SimpleTestCase):
         drawer = self.client.get(self.url + f"?tab=table&snp={row}").content.decode()
         self.assertIn('id="drawer"', drawer)
         self.assertIn('id="card-body"', drawer)  # the full card
-        self.assertIn("Tier ", drawer[drawer.index('id="drawer"'):])
+        self.assertRegex(drawer[drawer.index('id="drawer"'):], r'class="sp-badge sp-tier-\d" title="Score \d+, band ')  # the score, coloured
         self.assertIn('aria-current="true">100</a>', page)  # rows per page, under the table
         region = page[page.index('id="dd-region"'):]
-        self.assertIn('<summary class="sp-colf" title="Filter Consequence"', region[:200])  # no region filter: a plain funnel
+        self.assertIn('<summary class="sp-colf" title="Filter Gene region"', region[:200])  # no region filter: a plain funnel
         both = self.client.get(self.url + "?tab=table&region=coding&region=UTR").content.decode()  # ticked: any of them
-        self.assertIn('<summary class="sp-colf on" title="Filter Consequence: protein-changing, synonymous, coding (effect unknown), splice site or region, 5′ UTR, 3′ UTR"', both)
+        self.assertIn('<summary class="sp-colf on" title="Filter Gene region: protein-changing, synonymous, coding (effect unknown), splice site or region, 5′ UTR, 3′ UTR"', both)
         self.assertEqual(int(re.search(r"of ([\d,]+) shown", both).group(1).replace(",", "")),
                          self.direct("region_class IN ('CDS', 'splice_region') OR region_class LIKE '%UTR'"))
-        tiers = re.findall(r'<span class="sp-badge sp-tier-(\d)" title="[^"]*">Tier \d: ([\d,]+)', both)  # the shown rows' tiers
-        self.assertEqual(sum(int(n.replace(",", "")) for _, n in tiers), int(re.search(r"of ([\d,]+) shown", both).group(1).replace(",", "")))
+        chip = r'class="sp-badge sp-tier-(\d) sp-band( sp-band-off)?"[^>]*>[^<:]+: ([\d,]+)'  # a chip per score band, on or off
+        tiers = re.findall(chip, both)
+        self.assertEqual(sum(int(n.replace(",", "")) for _, _, n in tiers), int(re.search(r"of ([\d,]+) shown", both).group(1).replace(",", "")))
         one = self.client.get(self.url + "?tab=table&region=coding&region=UTR&tier=1").content.decode()
-        self.assertEqual({t for t, _ in re.findall(r'<span class="sp-badge sp-tier-(\d)" title="[^"]*">Tier \d: ([\d,]+)', one)}, {"1"})
+        self.assertEqual({t for t, off, _ in re.findall(chip, one) if not off}, {"1"})  # the others greyed, a click away
 
         by_maf = self.client.get(self.url + "?tab=table&sort=maf&desc=1").content.decode()
         first = float(re.search(r'<td class="sp-num">(0\.\d\d)</td>', by_maf).group(1))
@@ -334,7 +337,7 @@ class ResultsTest(SimpleTestCase):
 
         chosen = self.client.get(self.url + "?tab=table&cols=1&col=gerp&col=bogus&col=score").content.decode()
         self.assertIn(">GERP</a>", chosen)
-        self.assertIn(">Score</a>", chosen)
+        self.assertIn(">Score &#9660;</a>", chosen)  # the default sort: highest score first, so a down arrow
         self.assertNotIn("sort=tier", chosen)
         self.assertIn("col=gerp", chosen)  # kept in the sort and page links
         layers = self.client.get(self.url + "?tab=table&cols=1&col=id&col=pike&col=summit&sort=summit").content.decode()  # 2026-11-24
@@ -346,8 +349,8 @@ class ResultsTest(SimpleTestCase):
     def test_empty_state_names_the_most_restrictive_filter(self):
         page = self.client.get(self.url + "?tab=table&region=coding&tier=4").content.decode()  # coding is never tier 4
         self.assertIn("No SNPs match these filters", page)
-        self.assertIn("most restrictive one is <strong>Consequence: protein-changing, synonymous, coding (effect unknown), splice site or region</strong>", page)
-        self.assertIn("Remove &ldquo;Consequence: protein-changing, synonymous, coding (effect unknown), splice site or region&rdquo;", page)
+        self.assertIn("most restrictive one is <strong>Gene region: protein-changing, synonymous, coding (effect unknown), splice site or region</strong>", page)
+        self.assertIn("Remove &ldquo;Gene region: protein-changing, synonymous, coding (effect unknown), splice site or region&rdquo;", page)
 
     def test_panels_and_filters_need_their_columns(self):
         """A job whose result lacks the assay, AF and known-locus columns (e.g. an older release): no KPI, panel,
@@ -367,7 +370,7 @@ class ResultsTest(SimpleTestCase):
         self.assertIn('id="fig-ideogram"', overview)  # rebuilt from the result
         self.assertEqual(jobs.read_json(d / "summary.json")["version"], jobs.SUMMARY_VERSION)
         table = self.client.get(url + "?tab=table&assay=pass&min_maf=0.1&known=1&sort=maf").content.decode()
-        self.assertIn(f"Showing 1&ndash;50 of {self.summary['n_rows']:,} SNPs", table)
+        self.assertIn(f">1&ndash;50 of {self.summary['n_rows']:,} SNPs<", table)
         for gone in ('name="assay"', 'name="min_maf"', 'name="known"', ">MAF<"):
             self.assertNotIn(gone, table)
 
@@ -411,6 +414,7 @@ class ResultsTest(SimpleTestCase):
         self.assertEqual(results.gene_label(None, "ENSSSAG1", "VGLL3,VGLL3B"), "~VGLL3")
         self.assertEqual(results.gene_label(None, "ENSSSAG00000053708", "VGLL3"), "vgll3")  # the catalogue's name, as on gene pages
         self.assertEqual(figures.share_label(161, 50_000), "<1%")  # a few hundred tier-1 SNPs never read as 0%
+        self.assertEqual(figures.share_label(49_839, 50_000), ">99%")  # nor the rest as 100%: the shares add up
         self.assertEqual(results.evidence_text("active: Brain,EarlySomitogenesis; molQTL lead: Brain",
                                                [{"term": "active", "weight": 3}, {"term": "molqtl", "weight": 0}]), "active: Brain, E somit.")
         self.assertEqual(results.reasons_text("repeat 1.0; GC 0.72"), "repeat (soft-masked) flanks (100%); GC content out of range (72%)")

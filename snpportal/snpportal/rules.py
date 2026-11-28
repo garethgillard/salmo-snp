@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from datetime import datetime
 
 import snpscore
@@ -79,6 +80,8 @@ def compose(given):
     (`focus`, from the mixer, or a file's presets.all) becomes the rules' presets.all: [] for every condition."""
     given, base = dict(given), standard()
     focus = given.pop("focus", None)
+    if "tiers" in given and given["tiers"] is None:  # cut-offs left blank: the rules in use's here, then those from the
+        given.pop("tiers")  # public SNPs when a job is tiered with them (cuts_left_blank, jobs.tier_cuts; G, 2026-11-27)
     presets = given.get("presets") if isinstance(given.get("presets"), dict) else {}
     if focus is None:
         focus = presets.get("all")
@@ -188,6 +191,21 @@ def text(rules):
     return made
 
 
+def blank_cuts(value):
+    """True when the mixer's values (JSON) leave the tier cut-offs to the portal (tiers: null): they are then set from
+    the public SNPs (jobs.tier_cuts; DECISIONS #77)."""
+    try:
+        given = json.loads(value or "null")
+    except ValueError:
+        return False
+    return isinstance(given, dict) and "tiers" in given and given["tiers"] is None
+
+
+def cuts_left_blank(request):
+    """blank_cuts of the browser's own rules sent with a new list (rules=)."""
+    return blank_cuts(request.POST.get("rules"))
+
+
 def for_job(request):
     """The weights.yaml text of the browser's own rules sent with a new list (rules=), or None for the rules in use.
     InputError when they can't be used, naming each mistake."""
@@ -209,8 +227,10 @@ def mixer(d=None, key=None):
               for i, title in enumerate(GROUPS)]
     groups[-1][1].extend((n, label, f"{label}: counts for SNPs at or above the percentile set under its slider", True)
                          for n, label in jobs.score_layers(d))
+    focus_on = ((current or {}).get("presets") or {}).get("all") or []
     return {"groups": [(title, sliders) for title, sliders in groups if sliders],
-            "tissues": [(label, ",".join(prefixes)) for label, prefixes in jobs.release_tissues(release)],
+            "focus": jobs.focus_controls(release, focus_on),  # tissues, maturity and sex (G, 2026-11-28)
+            "cuts_public": ((jobs.read_json(Path(d) / "job.json").get("cuts") or {}).get("source") == "public") if d else False,
             "states": jobs.release_states(release) or list(snpscore.score.STATES),
             "standard": scoring(base), "current": scoring(current) if current else None, "key": key,
             "faders": FADERS, "max_weight": MAX_WEIGHT, "max_cutoff": MAX_CUTOFF}
@@ -274,6 +294,13 @@ def preview(request, key):
     rules, problems = from_json(request.POST.get("rules"))
     if problems:
         return JsonResponse({"ok": False, "problems": problems})
+    cuts = None
+    if rules is not None and blank_cuts(request.POST.get("rules")):  # the cut-offs the job would get (2 to 3 s)
+        shares = jobs.reference_shares(((rules.get("presets") or {}).get("all")) or None)
+        scores = jobs.public_scores(d, rules)
+        cuts = jobs.cuts_from_public(scores, shares) if scores and shares and changes({**rules, "presets": standard().get("presets")}) else None
+        if cuts:
+            rules = {**rules, "tiers": cuts}
     con = jobs.connect([d])
     try:
         con.execute(f"CREATE VIEW r AS SELECT * FROM read_parquet('{d / 'result.parquet'}', file_row_number=true)")
@@ -288,7 +315,7 @@ def preview(request, key):
     finally:
         con.close()
     count = lambda i: {str(t): sum(r[2] for r in rows if r[i] == t) for t in (1, 2, 3, 4)}  # noqa: E731
-    return JsonResponse({"ok": True, "new": count(0), "now": count(1) if path else None,
+    return JsonResponse({"ok": True, "new": count(0), "now": count(1) if path else None, "cuts": cuts,
                          "moved": sum(r[2] for r in rows if path and r[0] != r[1])})
 
 
@@ -301,7 +328,7 @@ def apply(request, key):
     if problems:
         return HttpResponseBadRequest("These tier rules can't be used: " + "; ".join(problems), content_type="text/plain")
     try:
-        jobs.retier(key, text(rules or standard()))
+        jobs.retier(key, text(rules or standard()), cuts_auto=rules is not None and blank_cuts(request.POST.get("rules")))
     except jobs.QueueFull:
         return HttpResponse("The portal is busy scoring other lists. Please try again in a minute.", status=503,
                             content_type="text/plain")

@@ -34,7 +34,7 @@ TABS = ("overview", "table", "panel", "export")  # panel: the automatic designer
 CURRENT = "snpportal_current"  # cookie: the results this browser last opened
 MINE = "snpportal_results"  # cookie: the results this browser opened, newest first: the Score page lists them
 MAX_MINE = 30
-EXAMPLES = {  # the release's demo/ files (name without extension) -> (title, what it is; {n}: its rows)
+EXAMPLES = {  # the release's demo/ files (name without extension) -> (title, what it is; {n}: its rows); the title names the job
     "known_loci": ("Known loci", "{n:,} from published studies"),
     "chip_demo_SYNTHETIC": ("SNP chip", "synthetic, {n:,} SNPs"),
     "gwas_maturation_SYNTHETIC": ("GWAS", "synthetic, maturation"),  # posted to association.score with trait=maturation
@@ -42,10 +42,20 @@ EXAMPLES = {  # the release's demo/ files (name without extension) -> (title, wh
     "known_svs": ("Known SVs", "{n:,} published structural variants"),  # SV examples: scored as SVs (sv=True below)
     "svs_demo_SYNTHETIC": ("SVs", "synthetic, {n:,} structural variants"),
 }
+CHIPS = {  # the Score page's 'Try' buttons, kept short (G, 2026-11-27): name and count ({k}: its rows, 53k); a synthetic
+    # file's button says so in its tooltip (EXAMPLES), and its results in their title
+    "known_loci": ("Known loci", "{k}"),
+    "chip_demo_SYNTHETIC": ("SNP chip", "{k}"),
+    "gwas_maturation_SYNTHETIC": ("Maturation GWAS", "{k}"),
+    "public_50k": ("Public SNPs", "{k}"),
+    "known_svs": ("Known SVs", "{k}"),
+    "svs_demo_SYNTHETIC": ("SV calls", "{k}"),
+}
 TRY = ("known_loci", "chip_demo_SYNTHETIC", "gwas_maturation_SYNTHETIC", "known_svs", "svs_demo_SYNTHETIC")  # the Score page's examples
 SV_EXAMPLES = ("known_svs", "svs_demo_SYNTHETIC")
-INPUTS = {"file": "Upload SNPs", "paste": "Paste positions", "regions": "Genes or regions", "sv": "Structural variants",
-          "gwas": "GWAS"}  # Score tabs
+INPUTS = {"file": "SNPs", "sv": "Structural variants", "gwas": "GWAS results", "regions": "Genes or regions"}  # Score tabs
+# (G, 2026-11-27: in this order)
+# (SNPs: a file or pasted lines, so ?input=paste and a pasted list's errors show that tab)
 
 
 class PrivateReports(SafeExceptionReporterFilter):
@@ -116,8 +126,8 @@ def accepted_suffix(name, suffixes=SUFFIXES):
 
 
 def examples():
-    """{name: {title, what, label (the job's), path, suffix, synthetic}} for the release's example inputs (demo/ and
-    catalog/known_loci.tsv)."""
+    """{name: {title, what, label (the job's), chip and detail (the Score page's), path, suffix, synthetic}} for the
+    release's example inputs (demo/ and catalog/known_loci.tsv)."""
     release = jobs.release()
     files = sorted((release / "demo").iterdir()) if (release / "demo").is_dir() else []
     found = {}
@@ -126,12 +136,20 @@ def examples():
         name = suffix and p.name[:-len(suffix)]
         if name and name not in found and p.is_file():
             title, what = EXAMPLES.get(name, (name.replace("_", " "), ""))
-            if "{n" in what:
-                what = what.format(n=_rows(p, p.stat().st_mtime_ns))
             synthetic = "SYNTHETIC" in p.name
+            chip, detail = CHIPS.get(name, (title, "synthetic" if synthetic else ""))
+            if "{" in what + detail:
+                n = _rows(p, p.stat().st_mtime_ns)
+                what, detail = what.format(n=n), detail.format(n=n, k=short_count(n))
             found[name] = {"title": title, "what": what, "label": f"{title} (synthetic)" if synthetic else title,
+                           "chip": chip, "detail": detail,
                            "path": p, "suffix": suffix, "synthetic": synthetic, "sv": name in SV_EXAMPLES}
     return found
+
+
+def short_count(n):
+    """40 -> '40', 53,917 -> '53k', 209,327 -> '209k', 1,600,000 -> '1.6M': a count on a small button."""
+    return str(n) if n < 1000 else f"{n // 1000}k" if n < 1_000_000 else f"{n / 1e6:.1f}M"
 
 
 @lru_cache(maxsize=64)
@@ -142,14 +160,17 @@ def _rows(path, mtime_ns):
 
 
 def score_page(request, error=None, status=200, tab=None, targets=""):
-    """The Score page, also the home page: one card with the tabs Upload SNPs | Paste positions | Genes or regions |
-    GWAS (?input=, or `tab` after an error, so each form's errors come back on its own tab) and the examples (TRY) under
-    them; beside it this browser's results and the tour."""
+    """The Score page, also the home page: the tabs SNPs (a file or pasted lines) | Genes or regions | Structural
+    variants | GWAS results (?input=, or `tab` after an error, so each form's errors come back on its own tab); beside
+    them this browser's results, its Design panels (projects.listed) and the examples (TRY) with the tour link; the
+    Tier rules mixer (rules.py), opened from Evidence weights."""
     from . import rules as own_rules
     from .explore import FLANK, FLANKS  # the gene/region flank choices (explore.candidate_job reads them)
+    from .projects import listed as panels_listed  # Your panels (G, 2026-11-28)
     tab = tab if tab in INPUTS else request.GET.get("input") if request.GET.get("input") in INPUTS else "file"
     found, listed = examples(), mine(request)
-    return no_store(listed, render(request, "snpportal/score.html", {
+    panels, unsaved = panels_listed(request)
+    return no_store(listed or panels, render(request, "snpportal/score.html", {  # panel names are the user's too
         "nav": "score", "title": "Score SNPs by functional evidence", "error": error, "tabs": INPUTS.items(), "tab": tab, "mine": listed,
         "tries": [dict(found[name], name=name, gwas=name.startswith("gwas_"))  # a release without them: its public sample
                   for name in (TRY if any(n in found for n in TRY) else ("public_50k",)) if name in found],
@@ -159,6 +180,7 @@ def score_page(request, error=None, status=200, tab=None, targets=""):
         "keep_hours": jobs.keep_text(), "local": jobs.local(), "default_name": jobs.default_name(), "mixer": own_rules.mixer(),
         "positions": jobs.position_choices(),
         "results_dir": jobs.results_dir(),
+        "panels": panels, "unsaved_panel": unsaved,
     }, status=status))
 
 
@@ -210,14 +232,17 @@ def start_job(request):
     preset = "all"  # tiers always count all 27 conditions
     example, upload, paste = request.POST.get("example"), request.FILES.get("snps"), request.POST.get("paste", "").strip()
     rules = own_rules.for_job(request)  # this browser's own tier rules (the mixer), else None: the rules in use
+    cuts_auto = own_rules.cuts_left_blank(request)  # their cut-offs left blank: set from the public SNPs (G, 2026-11-27)
+    name = job_name(request)  # the form's Name box, else the file's name or the date
+    positions = request.POST.get("positions") if request.POST.get("positions") in dict(jobs.position_choices()) else None
     if example:
         found = examples().get(example)
         if found is None:
             raise jobs.InputError("That example is not part of this release.")
         return jobs.create(found["path"], found["suffix"], "sv" if found["sv"] else "snps", preset, f"Example: {found['label']}",
-                           synthetic=found["synthetic"], move=False, rules=rules), preset
+                           synthetic=found["synthetic"], move=False, rules=rules, cuts_auto=cuts_auto), preset
     if request.POST.get("kind") == "sv":
-        return start_sv_job(request, preset, rules), preset
+        return start_sv_job(request, preset, rules, cuts_auto), preset
     if upload:
         suffix = accepted_suffix(upload.name)
         if suffix is None:
@@ -225,17 +250,20 @@ def start_job(request):
                                   ".txt, optionally gzipped) or a PLINK .bim/.map file: see Format help.")
         if not upload.size:
             raise jobs.InputError("The uploaded file is empty.")
-        name = jobs.job_name(request.POST.get("name"), Path(upload.name or "").name[:80] or "Uploaded list")  # else the file's
-        positions = request.POST.get("positions") if request.POST.get("positions") in dict(jobs.position_choices()) else None
-        return jobs.create(Path(upload.path), suffix, "snps", preset, name, positions=positions or None, rules=rules), preset
+        name = name or Path(upload.name or "").name[:80] or "Uploaded list"  # else the file's name names the results
+        return jobs.create(Path(upload.path), suffix, "snps", preset, name, positions=positions, rules=rules,
+                           cuts_auto=cuts_auto), preset
     if paste:
-        rows = jobs.parse_paste(paste, PASTE_LINES)
-        return jobs.create_from_rows(rows, jobs.job_name(request.POST.get("name"), f"Pasted {jobs.utc()}"), preset, kind="snps",
-                                     input_format="paste", rules=rules), preset
+        if positions == "flank":
+            raise jobs.InputError("Pasted lines have no flank sequences to place them by: choose the assembly they are on, "
+                                  "or upload a file with the flanks.")
+        rows = jobs.parse_paste(paste, PASTE_LINES)  # converted from another assembly like a file (G, 2026-11-27)
+        return jobs.create_from_rows(rows, name or f"Pasted {jobs.utc()}", preset, kind="snps", input_format="paste",
+                                     rules=rules, positions=positions, cuts_auto=cuts_auto), preset
     raise jobs.InputError("Choose a file, paste some positions or pick an example.")
 
 
-def start_sv_job(request, preset, rules=None):
+def start_sv_job(request, preset, rules=None, cuts_auto=False):
     """Create the job for POSTed structural variants: a file (svs) or pasted regions (sv_paste). Returns the key."""
     upload, paste = request.FILES.get("svs"), request.POST.get("sv_paste", "").strip()
     if upload:
@@ -245,12 +273,41 @@ def start_sv_job(request, preset, rules=None):
                                   "BED file or a table (.tsv, .csv or .txt, optionally gzipped): see Format help.")
         if not upload.size:
             raise jobs.InputError("The uploaded file is empty.")
-        name = jobs.job_name(request.POST.get("name"), Path(upload.name or "").name[:80] or "Uploaded SVs")
-        return jobs.create(Path(upload.path), suffix, "sv", preset, name, rules=rules)
+        name = job_name(request) or Path(upload.name or "").name[:80] or "Uploaded SVs"
+        return jobs.create(Path(upload.path), suffix, "sv", preset, name, rules=rules, cuts_auto=cuts_auto)
     if paste:
         rows = jobs.parse_sv_paste(paste, SV_PASTE_LINES)
-        return jobs.create_from_sv_rows(rows, jobs.job_name(request.POST.get("name"), f"Pasted SVs {jobs.utc()}"), preset, rules=rules)
+        return jobs.create_from_sv_rows(rows, job_name(request) or f"Pasted SVs {jobs.utc()}", preset, rules=rules,
+                                        cuts_auto=cuts_auto)
     raise jobs.InputError("Choose a file of structural variants, or paste some regions.")
+
+
+def job_name(request):
+    """The Score page's Name box (G, 2026-11-27), or '' to name the results by their file or the date."""
+    return jobs.job_name(request.POST.get("label") or request.POST.get("name"), "")
+
+
+@require_POST
+@private
+def rename(request, key):
+    """POST label (or name) and next=score: renames results, from the Score page's list or the results page: the name
+    (job.json label) every page and the list show."""
+    job = jobs.read(key)
+    if job is None:
+        raise Http404("Result not found or expired")
+    name = job_name(request)
+    if name:
+        jobs.update(key, label=name)
+        jobs.log.info("job_renamed job_ref=%s", jobs.job_ref(key))  # never the name: it can be a file's
+    return redirect(reverse("snpportal:upload") if request.POST.get("next") == "score" else reverse("snpportal:results", args=[key]))
+
+
+def weights_context(key, job):
+    """The results pages' note on their tier rules (G, 2026-11-27): '' for the rules in use, else what the job's own
+    rules change (rules.summary) and how their cut-offs were set. The Table's Weights opens the mixer."""
+    from . import rules as own_rules
+    note = "; ".join(x for x in (own_rules.summary(jobs.folder(key), job), jobs.cuts_text(job)) if x)
+    return {"custom": bool(note), "note": f"Tiers from {note}." if note else ""}
 
 
 def finished(key):
@@ -286,11 +343,12 @@ def results(request, key):
     tab = tab if tab in TABS and not ((gwas or sv) and tab == "panel") else "overview"
     synthetic = bool(job.get("synthetic_input") or job.get("synthetic_layers"))
     label = job.get("label") or "Results"
-    context = {"nav": "score", "job": job, "key": key, "tab": tab, "gwas": gwas, "sv": sv,
-               "title": " · ".join(x for x in [label + (" (synthetic data)" if synthetic and "synthetic" not in label.lower() else ""),
-                                               f"{job['n_rows']:,} SNPs" if job.get("n_rows") is not None else None] if x),
-               "meta": f"Deleted after {jobs.utc(jobs.expires(key))}" if jobs.expires(key) else "Kept on this computer until you delete it",
-               "synthetic": synthetic}
+    name = label + (" (synthetic data)" if synthetic and "synthetic" not in label.lower() else "")
+    n_text = f"{job['n_rows']:,} SNPs" if job.get("n_rows") is not None else ""
+    context = {"nav": "score", "job": job, "key": key, "tab": tab, "gwas": gwas, "sv": sv, "name": name, "n_text": n_text,
+               "title": " · ".join(x for x in [name, n_text] if x),
+               "meta": jobs.deleted_after(key),
+               "synthetic": synthetic, "weights": weights_context(key, job)}
     if job["state"] == "done":
         d = jobs.folder(key)
         trait = "all"  # tiers always count all 27 conditions
@@ -305,16 +363,12 @@ def results(request, key):
         else:
             context.update(tools.exports(request, key, job))
         context["table_query"] = result_views.selection(d) or urlencode(settings)  # the Table tab returns to the selection
-        context["actions"] = [{"label": "Report", "url": f"{reverse('snpportal:report', args=[key])}?{context['table_query']}"},
-                              {"label": "Tier rules", "modal": "sp-mixer", "title": "See or change the rules that make these tiers"},
-                              {"label": "Score another list", "url": reverse("snpportal:upload")}]
+        context["report_url"] = f"{reverse('snpportal:report', args=[key])}?{context['table_query']}"  # printed from Export
         from . import rules as own_rules
-        context["mixer"] = own_rules.mixer(d, key)
-        said = own_rules.summary(d, job)
-        context["meta"] = context["meta"] + (f" · Tiers from {said}" if said else "")
-    context.setdefault("actions", []).append(
-        {"label": "Delete", "url": reverse("snpportal:delete", args=[key]), "post": True, "style": "btn-outline-danger",
-         "confirm": "Delete these results now? This can't be undone."})
+        context["mixer"] = own_rules.mixer(d, key)  # the Tier rules mixer: the Table's Weights opens it (G, 2026-11-28)
+    else:  # running or failed: the standard header, with Delete (a finished result is deleted from the Score page's list)
+        context["actions"] = [{"label": "Delete", "url": reverse("snpportal:delete", args=[key]), "post": True,
+                               "style": "btn-outline-danger", "confirm": "Delete these results now? This can't be undone."}]
     response = render(request, "snpportal/results.html", context)
     response.set_cookie(CURRENT, str(key), max_age=24 * 3600, httponly=True, samesite="Lax", path=jobs.cookie_path())
     keep_mine(response, [str(key)] + [k for k in _mine_keys(request) if k != str(key)])  # the Score page lists it
@@ -350,9 +404,12 @@ def download(request, key):
     os.close(fd)
     from .lib.export import front
     first = ", ".join(jobs.ident(c) for c in front(types))  # the variant, then its tier and score (G, 2026-11-26)
+    columns = (f"{first + ', ' if first else ''}* EXCLUDE (file_row_number{', ' + first if first else ''})"
+               if request.GET.get("columns") == "all" else  # every column, else the Table's (G, 2026-11-27, from users)
+               result_views.export_select(types, result_views.table_columns(d, types, job.get("input_kind") == "gwas"),
+                                          [s for s, _ in jobs.score_layers(d)]))
     try:
-        con.execute(f"COPY (SELECT {first + ', ' if first else ''}* EXCLUDE (file_row_number{', ' + first if first else ''}) "
-                    f"FROM v {where} ORDER BY file_row_number) TO '{tmp}' (HEADER, DELIMITER '\t')")
+        con.execute(f"COPY (SELECT {columns} FROM v {where} ORDER BY file_row_number) TO '{tmp}' (HEADER, DELIMITER '\t')")
         f = open(tmp, "rb")
     finally:
         os.unlink(tmp)  # an open handle keeps the data until the response is closed; nothing is left behind
@@ -384,18 +441,6 @@ def delete(request, key):
     return keep_mine(redirect("snpportal:upload"), [k for k in _mine_keys(request) if k != str(key)])
 
 
-@require_POST
-@private
-def rename(request, key):
-    """Rename results from the Score page's list: the name (job.json label) every page and the list show."""
-    job = jobs.read(key)
-    if job is None:
-        raise Http404("Result not found or expired")
-    jobs.update(key, label=jobs.job_name(request.POST.get("name"), job.get("label") or "Results"))
-    jobs.log.info("job_renamed job_ref=%s", jobs.job_ref(key))  # never the name: it can be a file's
-    return redirect("snpportal:upload")
-
-
 def _mine_keys(request):
     return [k for k in request.COOKIES.get(MINE, "").split(",") if k][:MAX_MINE]
 
@@ -407,14 +452,16 @@ def keep_mine(response, keys):
 
 
 def no_store(listed, response):
-    """A page that lists this browser's results (their names can be file names) is never cached."""
+    """A page that lists this browser's results or panels (their names can be file names) is never cached."""
     if listed:
         response["Cache-Control"] = "no-store, private"
     return response
 
 
 def mine(request):
-    """This browser's results that still exist, newest first, for the Score page: [{key, name, n, when, state, url}]."""
+    """This browser's results that still exist, newest first, for the Score page and the Design panel's picker links:
+    [{key, name, species, n, when, state, url, kind}]; species: the name of the species of the job's release (G,
+    2026-11-27: under each result on the Score page), None when that release is no longer installed."""
     out = []
     for key in _mine_keys(request):
         try:
@@ -422,8 +469,10 @@ def mine(request):
         except (ValueError, OSError):
             job = None
         if job:
+            release = jobs.release_for(job.get("release"))
             out.append({"key": key, "name": job.get("label") or "Results", "n": job.get("n_rows"), "when": job.get("created_utc"),
-                        "unit": "SVs" if job.get("input_kind") == "sv" else "SNPs",
+                        "species": jobs.species(release)["name"] if release else None,
+                        "unit": "SVs" if job.get("input_kind") == "sv" else "SNPs", "kind": job.get("input_kind") or "snps",
                         "state": job.get("state"), "url": reverse("snpportal:results", args=[key]),
                         "current": not out})  # the one opened last
     return out

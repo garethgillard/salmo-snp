@@ -1,9 +1,11 @@
-"""A printable design report per panel (ROADMAP I12): the working Design panel (/snp/panel/report/) or a saved project
-version (/snp/projects/<name>/<n>/report/, local installs). One page per panel, like the results report: what it is
-for (sources, note, the designer's settings), markers per chromosome with their spacing in bp and cM, MAF (public and
-the user's population), the assay check, functional content, the chip it is compared with or upgrades, what changed
-since the previous version, and provenance. portal.css /* report */ lays it out for A4; every number comes from the
-panel's own files (panel._open)."""
+"""A printable design report per panel (ROADMAP I12): the working Design panel (/snp/panel/report/) or a saved panel's
+version (/snp/projects/<name>/<n>/report/, local installs). For the lab and whoever orders the assays (G, 2026-11-28:
+"check the design report is actually useful"): a first page with what the panel is (its name, version, sources and
+the release), its key numbers, what to check before ordering (the assay check's failures and warnings by reason,
+SNPs closer than the designer's spacing, low or unknown MAF, probe uniqueness, the chip), its SNPs at a glance and
+along the genome, markers per chromosome, MAF and functional content; then the marker list in genome order (the first
+LIST_MAX; the TSV has them all) and provenance. portal.css /* report */ lays it out for A4; every number comes from
+the panel's own files (panel._open)."""
 from __future__ import annotations
 
 import statistics
@@ -13,12 +15,13 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils.safestring import mark_safe
 
-from . import jobs, panel, tools
+from . import jobs, panel, results, tools
 from .lib import export as snp_export
 from .lib import panel as snp_panel
 from .views import private
 
 MAF_BINS = ((0, 0.01, "< 0.01"), (0.01, 0.05, "0.01–0.05"), (0.05, 0.1, "0.05–0.1"), (0.1, 0.3, "0.1–0.3"), (0.3, 0.51, "0.3–0.5"))
+LIST_MAX = 1000  # markers listed in the report; the TSV has every one
 
 
 def _maf_bins(con, column):
@@ -42,7 +45,45 @@ def _chromosomes(con, types):
             for c, n, md, mx, mc, span in rows]
 
 
-def build(d, title, note=None, previous=None, synthetic=False):
+def _n(k, one, many):
+    """'1 SNP fails', '3 SNPs fail': a count of SNPs with its verb."""
+    return f"{k:,} SNP {one}" if k == 1 else f"{k:,} SNPs {many}"
+
+
+def _checks(con, types, d, cfg, readiness, uniqueness, chip):
+    """What to check before ordering: [(ok, text)], one line per kind of problem, from the panel's own numbers."""
+    out = []
+    counts = (readiness or {}).get("counts") or {}
+    fail, warn = counts.get("fail", 0), counts.get("warn", 0)
+    if readiness:
+        out.append((not fail, _n(fail, "fails", "fail") + " the assay check: vendor files leave them out" if fail else "No SNP fails the assay check"))
+        why = ", ".join(f"{label} {k:,}" for label, k, _ in readiness["reasons"][:6])
+        out.append((not warn, _n(warn, "warns", "warn") + " on the assay check" + (f" ({why})" if why else "") if warn else "No SNP warns on the assay check"))
+    spacing = int(cfg["min_spacing"])
+    close = con.execute(f"""SELECT count(*) FROM (SELECT least(pos - lag(pos) OVER w, lead(pos) OVER w - pos) AS gap FROM p
+                            WINDOW w AS (PARTITION BY chrom ORDER BY pos)) WHERE gap <= {spacing}""").fetchone()[0]
+    out.append((not close, _n(close, "is", "are") + f" within {spacing:,} bp of another panel SNP (the designer's minimum spacing)" if close
+                else f"Every SNP is more than {spacing:,} bp from the next"))
+    own = next((c for c in types if c.startswith("pop_") and c.endswith("_maf")), None)
+    maf = own or ("public_af_maf" if "public_af_maf" in types else None)
+    if maf:
+        low, unknown = con.execute(f"SELECT count(*) FILTER (WHERE {jobs.ident(maf)} < ?), count(*) FILTER (WHERE {jobs.ident(maf)} IS NULL) FROM p",
+                                   [float(cfg["min_maf"])]).fetchone()
+        where = "in your population" if own else "in the public panel"
+        out.append((not low, _n(low, "has", "have") + f" a MAF below {cfg['min_maf']} {where}" if low else f"Every SNP with a MAF {where} has at least {cfg['min_maf']}"))
+        if unknown:
+            out.append((False, _n(unknown, "has", "have") + f" no MAF {where}"))
+    if uniqueness:
+        out.append((not uniqueness["close"], _n(uniqueness["close"], "has", "have") + " a close copy (≥ 89%) of both probe flanks in their Ss4R duplicate"
+                    if uniqueness["close"] else "No SNP has a close copy of both probe flanks in its Ss4R duplicate"))
+    elif "ss4r_ohnolog" in types:
+        out.append((False, "Probe uniqueness was not checked (Design panel, Probe uniqueness)"))
+    if chip:
+        out.append((True, _n(chip["on"], "is", "are") + f" already on {chip['label']}; {chip['new']:,} not"))
+    return out
+
+
+def build(d, title, note=None, previous=None, synthetic=False, sources=()):
     """The report's numbers for the panel in folder d (a working panel or a version folder)."""
     con, rel = panel._open(d)
     if rel is None:
@@ -54,7 +95,8 @@ def build(d, title, note=None, previous=None, synthetic=False):
            "settings": snp_panel.settings(jobs.weights())}
     out["tiers"] = sorted(con.execute("SELECT tier, count(*) FROM p WHERE tier IS NOT NULL GROUP BY 1").fetchall()) if "tier" in types else []
     if "region_class" in types:
-        out["regions"] = con.execute("SELECT coalesce(region_class, 'intergenic'), count(*) FROM p GROUP BY 1 ORDER BY 2 DESC, 1").fetchall()
+        out["regions"] = [(results.CLASS_LABELS.get(c, c.replace("_", " ")), k) for c, k in con.execute(  # 3′ UTR, not three_prime_UTR
+            "SELECT coalesce(region_class, 'intergenic'), count(*) FROM p GROUP BY 1 ORDER BY 2 DESC, 1").fetchall()]
     out["known"] = con.execute("SELECT count(*) FROM p WHERE known_locus IS NOT NULL").fetchone()[0] if "known_locus" in types else None
     out["mafs"] = [("Public panel", _maf_bins(con, "public_af_maf"))] if "public_af_maf" in types else []
     pops = panel.populations(d)
@@ -69,7 +111,7 @@ def build(d, title, note=None, previous=None, synthetic=False):
             out["mafs"].append((x["label"], b))
     out["uniqueness"] = panel.uniqueness_summary(con, d, types)
     readiness = tools.assay_readiness(con, types, synthetic, lambda **_: None)
-    out["readiness"] = {"svg": mark_safe(readiness["svg"]), "line": readiness["line"]} if readiness else None
+    out["glance"] = mark_safe(panel.glance(con, types, dict(out["tiers"]), synthetic))
     chip = jobs.read_json(d / "chip.json") if (d / "chip.parquet").exists() else {}
     res = None
     if chip:
@@ -81,6 +123,12 @@ def build(d, title, note=None, previous=None, synthetic=False):
                        "gaps": res["summary"]["gaps"], "gap": tools._bp(res["summary"]["gap_bp"]),
                        "others": [c["label"] for c in panel.chips(d)]}
     out["fig"] = mark_safe(panel._figure(con, d, chip, res, synthetic))
+    out["checks"] = _checks(con, types, d, out["settings"], readiness, out["uniqueness"], out.get("chip"))
+    every = dict(con.execute("SELECT column_name, column_type FROM (DESCRIBE pa)").fetchall())
+    dropped = con.execute("SELECT count(*) FROM pa WHERE dropped").fetchone()[0]
+    out["markers"] = [r for r in panel._rows(con, every, list(sources), LIST_MAX + dropped, "genome") if not r["dropped"]][:LIST_MAX]
+    out["list_max"] = LIST_MAX
+    out["has_alleles"] = any(m["alleles"] for m in out["markers"])  # most IDs name their alleles already
     con.close()
     out["previous"] = previous
     m, sha = jobs.manifest(), jobs.rules_sha256(d)  # the rules that made the panel's tiers, kept with it
@@ -92,7 +140,7 @@ def build(d, title, note=None, previous=None, synthetic=False):
 
 
 def _render(request, ctx, back):
-    return render(request, "snpportal/panel_report.html", {"nav": "panel", "title": f"Design report · {ctx['title']}", "r": ctx,
+    return render(request, "snpportal/panel_report.html", {"nav": "panel", "title": f"Design report: {ctx['title']}", "r": ctx,
                                                             "actions": [{"label": "Back", "url": back}],
                                                             "meta": f"{ctx['n']:,} SNPs · printed {jobs.utc()}"})
 
@@ -103,10 +151,13 @@ def report(request):
     d = panel._folder(request)
     if d is None:
         raise Http404("No panel")
-    s = jobs.read_json(d / "panel.json")
+    s, me = jobs.read_json(d / "panel.json"), panel.identity(d)
     chip = jobs.read_json(d / "chip.json") if (d / "chip.parquet").exists() else {}
     synthetic = any(x.get("synthetic") for x in s["sources"]) or bool(chip.get("synthetic"))
-    ctx = build(d, "Design panel", note="Sources: " + "; ".join(x["label"] for x in s["sources"]), synthetic=synthetic)
+    state = (f"version {me['version']}, changed since it was saved" if me["unsaved"] else f"version {me['version']}, saved {me['saved_utc']}") \
+        if me["version"] else "not saved"
+    ctx = build(d, me["name"], note=f"{state[0].upper()}{state[1:]} · sources: " + "; ".join(x["label"] for x in s["sources"]),
+                synthetic=synthetic, sources=s["sources"])
     return _render(request, ctx, reverse("snpportal:design_panel"))
 
 

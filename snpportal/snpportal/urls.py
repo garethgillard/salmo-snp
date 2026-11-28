@@ -1,6 +1,7 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
-from . import about, association, browser, explore, health, locus, mytracks, panel, panel_report, predict, projects, report, rules, search, tools, views
+from . import about, association, browser, explore, health, locus, mytracks, panel, panel_report, predict, projects, report, rules, scoring, search, tools, views
 
 app_name = "snpportal"
 urlpatterns = [
@@ -13,11 +14,14 @@ urlpatterns = [
     path("panel/report/", panel_report.report, name="panel_report"),
     path("panel/count/", panel.count, name="panel_count"),
     path("results/<uuid:key>/add-to-panel/", panel.add, name="panel_add"),
+    path("results/<uuid:key>/rename/", views.rename, name="rename"),
     # saved design projects (local installs only): versions, diff, downloads, export and import
     path("panel/save/", projects.save_view, name="panel_save"),
     path("projects/", projects.page, name="projects"),
     path("projects/import/", projects.import_zip, name="project_import"),
     path("projects/<str:name>/export/", projects.export_zip, name="project_export"),
+    path("projects/<str:name>/rename/", projects.rename_view, name="project_rename"),
+    path("projects/<str:name>/delete/", projects.delete_view, name="project_delete"),
     path("projects/<str:name>/<int:n>/open/", projects.open_view, name="project_open"),
     path("projects/<str:name>/<int:n>/download/", projects.download, name="project_download"),
     path("projects/<str:name>/<int:n>/report/", panel_report.project_report, name="project_report"),
@@ -31,13 +35,22 @@ urlpatterns = [
     path("locus/", browser.page, name="locus"),
     path("locus/assay/", browser.assay, name="locus_assay"),
     path("locus/svg/", locus.locus_svg_view, name="locus_svg"),
+    path("locus/pdf/", locus.locus_pdf, name="locus_pdf"),
     path("gene/<str:gene_id>/", explore.gene, name="gene"),
     path("variant/<str:spec>/", locus.variant, name="variant"),
     path("variant/<str:spec>/predict/<slug:name>/", predict.variant, name="predict_variant"),
-    path("about/data/", about.data, name="about_data"),
-    path("about/methods/", about.methods, name="methods"),
+    # Help (G, 2026-11-28: the About pages folded in), its pages in the contents box's order (about.HELP_PAGES)
     path("help/", about.help_page, name="help"),
-    path("run-locally/", about.run_locally, name="run_locally"),
+    path("help/files/", about.help_files, name="help_files"),
+    path("help/scores/", about.methods, name="methods"),
+    path("help/weights/", scoring.scoring, name="scoring"),
+    path("help/data/", about.data, name="about_data"),
+    path("help/run-locally/", about.run_locally, name="run_locally"),
+    # their addresses before (links in reports, downloads and bookmarks)
+    path("about/data/", RedirectView.as_view(pattern_name="snpportal:about_data", query_string=True, permanent=True)),
+    path("about/methods/", RedirectView.as_view(pattern_name="snpportal:methods", query_string=True, permanent=True)),
+    path("about/scoring/", RedirectView.as_view(pattern_name="snpportal:scoring", query_string=True, permanent=True)),
+    path("run-locally/", RedirectView.as_view(pattern_name="snpportal:run_locally", query_string=True, permanent=True)),
     path("releases/", about.releases, name="releases"),
     path("species/", about.choose_species, name="species"),
     path("health/", health.health, name="health"),

@@ -96,8 +96,8 @@ class LocusTest(SimpleTestCase):
         for group in order:  # track groups, closed by default
             self.assertIn(f'class="sp-grp" id="g-{group}"' if group != "assays" else 'class="sp-grp sp-sec" id="g-assays"', page)
         places = [page.index(f'id="g-{group}"') for group in order]
-        self.assertEqual(places, sorted(places))
-        self.assertIn(palette.CENTRE, page)  # the centre position on the ruler
+        self.assertEqual(places, sorted(places))  # TF motifs after the assays (G, 2026-11-26 and 27)
+        self.assertRegex(page, r'<line x1="([\d.]+)" x2="\1" y1="12" y2="30"')  # the centre position's tick on the ruler
         self.assertIn("ENSSSAG00000053708", page)  # the vgll3 gene model, black, with its Ss4R duplicate linked
         self.assertRegex(page, r">(← )?vgll3( →)?</text>")
         self.assertIn("duplicate chr21:33.00 Mb", page)
@@ -123,7 +123,9 @@ class LocusTest(SimpleTestCase):
         self.assertIn("Aligns to northern pike: ", wide)  # the pike lane (releases with the layer)
         self.assertIn("molQTL lead (nf-RASQUAL, 12 fish): Brain ca 25:28963213-28965045", wide)  # the molQTL lane (R4)
         self.assertIn("AQUA-FAANG blacklist", wide)
-        self.assertIn("LORe region", self.get(f"{reverse('snpportal:locus')}?r=26:19.1-19.2Mb"))
+        lore = self.get(f"{reverse('snpportal:locus')}?r=26:19.1-19.2Mb")
+        self.assertIn("LORe region", lore)  # hatched on the chromosome track
+        self.assertNotIn("url(#sp-lore)", lore)  # and nowhere else (G, 2026-11-28)
         self.assertIn('value="25:28,980,000-29,010,000"', self.get(f"{reverse('snpportal:locus')}?r=ssa25:28.98-29.01Mb"))  # aliases, Mb
         self.assertIn("wider than 2 Mb", self.get(f"{reverse('snpportal:locus')}?r=25:20-29Mb"))
         self.assertIn("Unknown chromosome", self.get(f"{reverse('snpportal:locus')}?r=ssa99:1-100"))
@@ -173,6 +175,29 @@ class LocusTest(SimpleTestCase):
         root = ET.fromstring(response.content.decode())  # standalone and valid XML
         self.assertIn("manifest sha256", root.find("{http://www.w3.org/2000/svg}desc").text)
         self.assertNotIn("<a href", response.content.decode())  # no links in a downloaded file
+        svg = response.content.decode()  # the figure (gene pages, downloads): the browser's default gene lane first
+        self.assertLess(svg.index(">NCBI RefSeq</text>"), svg.index(">Ensembl genes</text>"))
+        # the download (G, 2026-11-28): a PDF of the tracks as shown, which portal.js gathers and posts; the figure as a
+        # PDF without JavaScript
+        self.assertIn('data-pdf="/snp/locus/pdf/"', fragment)
+        self.assertRegex(fragment, r'data-snap="\d+( \d+)*"')  # the marker line snaps to the public SNPs and known loci
+        self.assertIn("&amp;download=pdf", fragment)
+        figure = self.client.get(url + "&download=pdf")
+        self.assertEqual(figure["Content-Type"], "application/pdf")
+        self.assertTrue(figure.content.startswith(b"%PDF"))
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        tracks = SimpleUploadedFile("tracks.svg", b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="60"><rect width="10" '
+                                    b'height="10" fill="#0072BC"><title>25:28996360 my SNP</title></rect><text x="5" y="40">Genes</text></svg>')
+        shown = self.client.post(f"{reverse('snpportal:locus_pdf')}?{VGLL3}", {"svg": tracks})
+        self.assertEqual(shown["Content-Type"], "application/pdf")
+        self.assertIn('attachment; filename="locus_25_', shown["Content-Disposition"])
+        import zlib
+        drawn = zlib.decompress(re.search(rb"stream\n(.*?)\nendstream", shown.content, re.S).group(1))
+        self.assertIn(b"(Genes) Tj", drawn)
+        self.assertNotIn(b"my SNP", drawn)  # hover titles are left out
+        self.assertEqual(self.client.get(f"{reverse('snpportal:locus_pdf')}?{VGLL3}").status_code, 405)
+        bad = SimpleUploadedFile("tracks.svg", b"<html>no</html>")
+        self.assertEqual(self.client.post(f"{reverse('snpportal:locus_pdf')}?{VGLL3}", {"svg": bad}).status_code, 400)
 
     def test_tiles_cached_and_never_keyed_by_user_positions(self):
         bbi.clear_caches()
@@ -197,6 +222,11 @@ class LocusTest(SimpleTestCase):
         centred = self.get(f"{reverse('snpportal:locus')}?key={key}&row=1")  # opened from a card: no coordinates in the URL
         self.assertIn('value="25:28,988,410-29,008,409"', centred)
         self.assertIn(">28,998,410</text>", centred)  # the centre: the SNP, in red on the ruler
+        from . import rules as own_rules  # a job tiered with its own cut-offs (the Tier rules mixer)
+        own = jobs.create_from_rows([("25", p, f"snp{i}", "C", "T") for i, p in enumerate(positions)], "Own bands",
+                                    rules=own_rules.text({**own_rules.standard(), "tiers": [9, 7, 2]}))
+        legend = self.get(f"{reverse('snpportal:locus_svg')}?{VGLL3}&key={own}")  # the SVG's legend names the job's own bands
+        self.assertTrue(any(f">{b}</text>" in legend for b in ("9+", "7–8", "2–6", "0–1")), "no band of the job's cut-offs")
         bare = Path(self.tmp.name) / "bare.tsv"  # a list with no id, ref or alt column (e.g. a chip of chrom, pos)
         bare.write_text("chrom\tpos\n25\t28996360\n")
         key = jobs.create(bare, ".tsv", label="Positions only")
@@ -218,7 +248,7 @@ class LocusTest(SimpleTestCase):
         self.assertIn(">missense</text>", blocks)  # as short as a chip
         self.assertNotIn(">score ", card)  # no score chip, and no consequence chip: the block says it
         self.assertNotIn(">missense · ", card)
-        self.assertIn(">T1<title>tier 1: 5 points or more</title>", blocks)  # the cut-offs the blocks reach
+        self.assertIn(">5+<title>Score 5 or more</title>", blocks)  # the bands' cut-offs the blocks reach
         self.assertEqual(card[:card.index("sp-locus-pane")].count('class="sp-badge sp-tier-'), 1)  # the tier once, beside the heading
         self.assertIn('class="sp-fact" title="Known locus vgll3_Met54Thr', card)  # the key facts
         mini = svg_of(card[card.index('id="cs-locus"'):])  # the mini locus browser, inline (no peak: no tiles under it)

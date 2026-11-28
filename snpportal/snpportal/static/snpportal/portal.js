@@ -85,14 +85,14 @@
     input.addEventListener("change", show);
   });
 
-  // The name of the results (the Score page's forms): the chosen file's name replaces the date and time, until the
-  // user types a name of their own.
-  document.querySelectorAll("[data-name-from]").forEach(function (name) {
-    var input = document.getElementById(name.getAttribute("data-name-from"));
-    if (!input) return;
-    name.addEventListener("input", function () { name.setAttribute("data-typed", "1"); });
-    input.addEventListener("change", function () {
-      if (!name.hasAttribute("data-typed") && input.files.length) name.value = input.files[0].name.slice(0, 80);
+  // The Score page's Name boxes (G, 2026-11-27): today's date by this computer's clock, then the chosen file's name,
+  // until the user types a name of their own.
+  document.querySelectorAll("[data-job-name]").forEach(function (box) {
+    var typed = false, d = new Date(), pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    if (!box.value) box.value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    box.addEventListener("input", function () { typed = true; });
+    box.form.querySelectorAll("input[type=file]").forEach(function (file) {
+      file.addEventListener("change", function () { if (!typed && file.files.length) box.value = file.files[0].name.slice(0, 80); });
     });
   });
 
@@ -168,6 +168,45 @@
     dialog.querySelector("p").textContent = form.getAttribute("data-confirm");
     dialog.querySelector("[data-yes]").textContent = form.getAttribute("data-confirm-ok") || "Delete";
     dialog.showModal();
+  }, true);
+})();
+
+/* rename: a form with data-rename asks for the new name in a small dialog, filled in with its label field's value;
+   Save sends it. Without JavaScript the form sends the name unchanged. */
+(function () {
+  "use strict";
+  var dialog, pending;
+  function build() {
+    dialog = document.createElement("dialog");
+    dialog.className = "sp-confirm sp-rename";
+    dialog.innerHTML = '<form method="dialog"><label class="form-label" for="sp-rename-name">Rename these results</label>' +
+      '<input class="form-control form-control-sm" id="sp-rename-name" maxlength="80" autocomplete="off" required>' +
+      '<div class="sp-confirm-btns"><button type="button" class="btn btn-sm btn-outline-secondary" data-no>Cancel</button>' +
+      '<button type="submit" class="btn btn-sm btn-primary">Save</button></div></form>';
+    (document.querySelector(".sp") || document.body).appendChild(dialog);
+    dialog.addEventListener("click", function (e) { if (e.target === dialog || e.target.closest("[data-no]")) dialog.close(); });
+    dialog.querySelector("form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var name = dialog.querySelector("input").value.trim();
+      dialog.close();
+      if (!name) return;
+      pending.querySelector("input[name='label']").value = name;
+      pending.setAttribute("data-renamed", "");
+      pending.requestSubmit();
+    });
+  }
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    if (!form.hasAttribute || !form.hasAttribute("data-rename")) return;
+    if (form.hasAttribute("data-renamed")) { form.removeAttribute("data-renamed"); return; }
+    e.preventDefault();
+    if (!dialog) build();
+    pending = form;
+    var input = dialog.querySelector("input");
+    dialog.querySelector("label").textContent = form.getAttribute("data-rename") || "Rename these results";  // or "Rename this panel"
+    input.value = form.querySelector("input[name='label']").value;
+    dialog.showModal();
+    input.select();
   }, true);
 })();
 
@@ -415,9 +454,10 @@
   });
   document.addEventListener("htmx:pushedIntoHistory", function () { if (document.querySelector("#locus-view [data-group]")) sync(); });
   /* the marker line: follows the mouse over the track column (not the chromosome) and names the base under it on the
-     ruler. A click pins it to that base (blue): it then moves and zooms with the tracks, waits off-screen when its
-     base leaves the window and stays through every move; the next click lets it go. A drag never pins or frees it.
-     The [data-line] button turns the line off (and frees a pinned one). */
+     ruler; near a public SNP or a known locus (the tracks' data-snap, within 5 px) it snaps to its exact base (G,
+     2026-11-28). A click pins it to that base (its tag on the ruler, in ink, then copies chrom:pos): it then moves and
+     zooms with the tracks, waits off-screen when its base leaves the window and stays through every move; the next
+     click lets it go. A drag never pins or frees it. The [data-line] button turns the line off (and frees a pinned one). */
   var cur = null, held = null, off = false, last = null;  // held: {chrom, base} of the pinned line
   try { off = localStorage.getItem("sp-line") === "off"; } catch (e) { /* storage blocked: the line starts on */ }
   function at(e) {  // the tracks under the mouse and its x on the axis, or null
@@ -430,6 +470,18 @@
     var a = +p.box.getAttribute("data-start"), b = +p.box.getAttribute("data-end"), v = seen(p.box);
     return a + 1 + Math.floor((p.x / p.r.width * v.w + v.x) / 1000 * (b - a));
   }
+  function snapped(p) {  // the base under the mouse, or the nearest snap position within 5 px of it
+    var base = baseAt(p), box = p.box;
+    if (box.spSnap === undefined) { var t = box.getAttribute("data-snap"); box.spSnap = t ? t.split(" ").map(Number) : []; }
+    var list = box.spSnap, lo = 0, hi = list.length, best = null;
+    if (!hi) return base;
+    var reach = 5 / p.r.width * seen(box).w / 1000 * (+box.getAttribute("data-end") - +box.getAttribute("data-start"));
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (list[mid] < base) lo = mid + 1; else hi = mid; }
+    [list[lo - 1], list[lo]].forEach(function (q) {
+      if (q !== undefined && Math.abs(q - base) <= reach && (best === null || Math.abs(q - base) < Math.abs(best - base))) best = q;
+    });
+    return best === null ? base : best;
+  }
   function hide() { if (cur) { cur.classList.remove("sp-cur", "sp-held"); cur = null; } }
   function show(box, base) {  // the line at `base`, or none while that base is outside what the tracks show
     var ax = box.querySelector(".sp-ax"), r = ax.getBoundingClientRect(), v = seen(box);
@@ -441,11 +493,18 @@
     box.style.setProperty("--sp-pos", JSON.stringify(base.toLocaleString("en")));
     box.classList.add("sp-cur");
     box.classList.toggle("sp-held", !!held);
+    var tag = held && box.querySelector("[data-mark-tag]");
+    if (tag) {
+      var where = box.getAttribute("data-chrom") + ":" + base;
+      tag.querySelector("span").textContent = base.toLocaleString("en");
+      tag.setAttribute("data-copy", where);
+      tag.title = "Copy " + where;
+    }
     cur = box;
   }
   function follow(e) {
     var p = at(e);
-    if (p) show(p.box, baseAt(p)); else hide();
+    if (p) show(p.box, held ? held.base : snapped(p)); else hide();
   }
   function line(box) {  // after the tracks moved: the pinned line at its base, else the line under the resting mouse
     if (off) return;
@@ -469,7 +528,7 @@
       buttons();
     } else if (!off && at(e) && !e.target.closest("a, button, input")) {  // not a gene link or a group's toggle
       var p = at(e);
-      held = held ? null : {chrom: p.box.getAttribute("data-chrom"), base: baseAt(p)};
+      held = held ? null : {chrom: p.box.getAttribute("data-chrom"), base: snapped(p)};
       follow(e);
     }
   });
@@ -640,6 +699,156 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") tell({sp: "back"}); });
 })();
 
+/* Known loci: the contents mark the part (and the trait) you are reading as you scroll (G, 2026-11-27): the last
+   section whose top has passed just under the top bar. */
+(function () {
+  "use strict";
+  var index = document.querySelector(".sp-kl-index");
+  if (!index) return;
+  var links = Array.prototype.slice.call(index.querySelectorAll('a[href^="#"]'));
+  var targets = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  var queued = false;
+  function mark() {
+    queued = false;
+    var current = -1;
+    targets.forEach(function (t, i) { if (t && t.getBoundingClientRect().top <= 90) current = i; });
+    links.forEach(function (a) { a.classList.remove("on"); });
+    if (current < 0) return;
+    links[current].classList.add("on");
+    var part = links[current].parentElement.parentElement.closest("li");  // a trait's own part (SNPs) stays marked too
+    if (part && part.firstElementChild) part.firstElementChild.classList.add("on");
+  }
+  window.addEventListener("scroll", function () { if (!queued) { queued = true; window.requestAnimationFrame(mark); } }, { passive: true });
+  mark();
+})();
+
+/* help: the contents box marks the open page's section you are reading (G, 2026-11-28): the last whose top has passed
+   a third of the way down the window, the first before that, and the last once the page is scrolled to its end. */
+(function () {
+  "use strict";
+  var links = Array.prototype.slice.call(document.querySelectorAll('.sp-help-nav ol ol a[href^="#"]'));
+  if (!links.length) return;
+  var targets = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  var queued = false;
+  function mark() {
+    queued = false;
+    var line = window.innerHeight / 3, current = 0;
+    targets.forEach(function (t, i) { if (t && t.getBoundingClientRect().top <= line) current = i; });
+    if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = links.length - 1;
+    links.forEach(function (a, i) { a.classList.toggle("sp-here", i === current); });
+  }
+  window.addEventListener("scroll", function () { if (!queued) { queued = true; window.requestAnimationFrame(mark); } }, { passive: true });
+  window.addEventListener("resize", mark);
+  mark();
+})();
+
+/* the Locus browser's download (G, 2026-11-28: "a pdf ... all the tracks that are open and up to date with what we
+   show"): once the open groups have loaded, the tracks as shown become one SVG (each visible row's own SVG where it is,
+   the labels, group titles, notes and legend swatches as text and boxes, the hairlines, the marker line behind the
+   data and a pinned base's tag); the server adds a title and the provenance and returns the PDF (locus.locus_pdf).
+   Hover titles are left out. Without fetch, or when that fails, the link's own address gives the figure as a PDF. */
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+  function n(v) { return (+v).toFixed(1); }
+  function snapshot(box) {
+    var o = box.getBoundingClientRect(), dx = box.scrollLeft - o.left, dy = -o.top, back = [], parts = [], W = 0, H = 0;
+    function rel(r) { return {x: r.left + dx, y: r.top + dy, w: r.width, h: r.height, r: r.right + dx, b: r.bottom + dy}; }
+    function grow(r) { W = Math.max(W, r.r); H = Math.max(H, r.b); }
+    function rect(r, fill, stroke, round) {
+      if (!r.w || !r.h) return;
+      parts.push('<rect x="' + n(r.x) + '" y="' + n(r.y) + '" width="' + n(r.w) + '" height="' + n(r.h) + '" fill="' + fill + '"' +
+        (round ? ' rx="' + round + '"' : "") + (stroke ? ' stroke="' + stroke + '" stroke-width="1"' : "") + "/>");
+      grow(r);
+    }
+    function text(t, x, y, size, weight, colour, anchor) {
+      parts.push('<text x="' + n(x) + '" y="' + n(y) + '" font-size="' + size + '" font-weight="' + weight + '" fill="' + colour +
+        '" text-anchor="' + anchor + '">' + esc(t) + "</text>");
+    }
+    var marker = box.classList.contains("sp-cur"), held = box.classList.contains("sp-held"), mx = parseFloat(box.style.getPropertyValue("--sp-x"));
+    var skip = ".sp-tog, .sp-blegend > a, .sp-grp-note a, .sp-assay-slot, .spinner-border, [data-mark-tag], [data-retry]";
+    var walk = document.createTreeWalker(box, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {acceptNode: function (node) {
+      var el = node.nodeType === 1 ? node : node.parentElement;
+      if (el.closest(skip) || (node.nodeType === 1 && el.namespaceURI === SVGNS && el.tagName !== "svg")) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }});
+    for (var node = walk.nextNode(); node; node = walk.nextNode()) {
+      if (node.nodeType === 3) {  // text where the page shows it: labels right-aligned to the track column, the rest from its left
+        var t = node.textContent.replace(/\s+/g, " ").trim(), el = node.parentElement, range = document.createRange();
+        range.selectNodeContents(node);
+        var rs = range.getClientRects();
+        if (!t || !rs.length || el.closest("svg")) continue;
+        var cs = getComputedStyle(el), size = parseFloat(cs.fontSize), end = !!el.closest(".sp-trk-lab"), a = rel(rs[0]), z = rel(rs[rs.length - 1]);
+        text(t, end ? z.r : a.x, a.y + a.h / 2 + size * 0.35, size, parseInt(cs.fontWeight, 10) >= 600 ? 600 : 400, cs.color, end ? "end" : "start");
+        grow(z);
+        continue;
+      }
+      var e = node;
+      if (!e.getClientRects().length) continue;  // closed groups' rows and anything else not shown
+      var r = rel(e.getBoundingClientRect()), s = getComputedStyle(e);
+      if (e.matches(".sp-grp, .sp-trk-sep") && parseFloat(s.borderTopWidth) > 0) {  // the hairlines between groups and tissues
+        parts.push('<line x1="' + n(r.x) + '" x2="' + n(r.r) + '" y1="' + n(r.y + 0.5) + '" y2="' + n(r.y + 0.5) + '" stroke="' + s.borderTopColor + '"/>');
+      }
+      if (e.matches(".sp-tbar, .sp-blegend i")) rect(r, s.backgroundColor, parseFloat(s.borderTopWidth) > 0 ? s.borderTopColor : null);
+      if (e.matches("svg.sp-trk-svg")) {  // a track: its own SVG at its place, without hover titles
+        var c = e.cloneNode(true);
+        c.querySelectorAll("title").forEach(function (x) { x.remove(); });
+        ["class", "role", "aria-hidden", "focusable", "data-vb"].forEach(function (k) { c.removeAttribute(k); });
+        [["x", r.x], ["y", r.y], ["width", r.w], ["height", r.h]].forEach(function (p) { c.setAttribute(p[0], n(p[1])); });
+        parts.push(new XMLSerializer().serializeToString(c));
+        grow(r);
+        if (marker && e.classList.contains("sp-ax")) {  // the marker line runs through each row on the axis, behind its data
+          var row = rel(e.parentNode.getBoundingClientRect()), line = getComputedStyle(e.parentNode, "::after");
+          back.push('<line x1="' + n(row.x + mx) + '" x2="' + n(row.x + mx) + '" y1="' + n(row.y) + '" y2="' + n(row.b) + '" stroke="' +
+            line.backgroundColor + '" stroke-width="' + (held ? 2 : 1) + '"/>');
+        }
+      }
+    }
+    var tag = held && box.querySelector("[data-mark-tag]");
+    if (tag && tag.getClientRects().length) {  // the pinned base, in its dark tag on the ruler
+      var ts = getComputedStyle(tag), tr = rel(tag.getBoundingClientRect());
+      rect(tr, ts.backgroundColor, null, 3);
+      text(tag.querySelector("span").textContent, tr.x + 5, tr.y + tr.h / 2 + 4, 11, 600, ts.color, "start");
+    }
+    W = Math.ceil(W + 4);
+    H = Math.ceil(H + 4);
+    return '<svg xmlns="' + SVGNS + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' +
+      '<rect width="' + W + '" height="' + H + '" fill="white"/>' + back.join("") + parts.join("") + "</svg>";
+  }
+  function busy() {  // an open group still loading, a move under way
+    return Array.prototype.some.call(document.querySelectorAll("#locus-view .sp-assay-slot, #locus-view .htmx-request, #locus-view .sp-moving"),
+                                     function (el) { return el.getClientRects().length; });
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("#locus-view a[data-pdf]"), box = document.querySelector("#locus-view .sp-tracks");
+    if (!a || !box || !window.fetch || !window.FormData || !window.Blob) return;
+    e.preventDefault();
+    if (a.getAttribute("aria-busy")) return;
+    a.setAttribute("aria-busy", "true");
+    var tries = 0;
+    (function send() {
+      if (busy() && tries++ < 100) { setTimeout(send, 300); return; }  // at most 30 s
+      var fd = new FormData(), name = "locus_" + box.getAttribute("data-chrom") + "_" + (+box.getAttribute("data-start") + 1) + "_" + box.getAttribute("data-end") + ".pdf";
+      fd.append("svg", new Blob([snapshot(box)], {type: "image/svg+xml"}), "tracks.svg");
+      fetch(a.getAttribute("data-pdf") + "?" + box.getAttribute("data-query"), {method: "POST", body: fd, credentials: "same-origin",
+                                                                               headers: {"X-CSRFToken": a.getAttribute("data-csrf")}})
+        .then(function (r) { if (!r.ok) throw new Error("PDF " + r.status); return r.blob(); })
+        .then(function (blob) {
+          var url = URL.createObjectURL(blob), link = document.createElement("a");
+          link.href = url;
+          link.download = name;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        })
+        .catch(function () { window.location.href = a.href; })  // the figure as a PDF
+        .then(function () { a.removeAttribute("aria-busy"); });
+    })();
+  });
+})();
+
 /* tier rules (rules.py, _mixer.html): this browser's own rules are their scoring blocks as JSON in localStorage
    ("snpportal.rules"); every form with data-sp-rules sends them (a hidden 'rules' field), so a new list is scored with
    them. The mixer sets them with a fader and a number box per evidence term and tier cut-off; on a results page it
@@ -654,6 +863,25 @@
   function json(id) { var el = document.getElementById(id); try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; } }
   function copy(r) { return JSON.parse(JSON.stringify(r)); }
   var standard = json("sp-rules-standard"), box = document.getElementById("sp-mixer");
+  var conds = json("sp-focus-conditions") || [];  // the release's conditions: {name, tissue, maturity, sex} (G, 2026-11-28)
+  function bands(c) {  // {1: '5+', 2: '3–4', 3: '1–2', 4: '0'} for cut-offs 5, 3, 1, as figures.bands
+    var out = {}, top = null, less = function (x) { return Math.round((x - 1) * 10) / 10; };
+    c.forEach(function (x, i) { out[i + 1] = top === null ? x + "+" : less(top) > x ? x + "–" + less(top) : String(x); top = x; });
+    out[c.length + 1] = c[c.length - 1] === 1 ? "0" : "0–" + less(c[c.length - 1]);
+    return out;
+  }
+  function choiceOf(focus) {  // {tissues, maturity, sex} a focus chooses: tissue prefixes, or condition names
+    var named = conds.filter(function (c) { return focus.indexOf(c.name) >= 0; }), tissues = [];
+    if (!named.length) {
+      if (box) box.querySelectorAll("[data-tissue]").forEach(function (cb) {
+        if (cb.getAttribute("data-focus").split(",").some(function (p) { return focus.indexOf(p) >= 0; })) tissues.push(cb.getAttribute("data-tissue"));
+      });
+      return {tissues: tissues, maturity: "", sex: ""};
+    }
+    var m = named[0].maturity, s = named[0].sex;
+    named.forEach(function (c) { if (tissues.indexOf(c.tissue) < 0) tissues.push(c.tissue); if (c.maturity !== m) m = ""; if (c.sex !== s) s = ""; });
+    return {tissues: tissues, maturity: m, sex: s};
+  }
 
   function names() {
     var out = {};
@@ -667,7 +895,7 @@
     Object.keys(Object.assign({}, sw, rw)).forEach(function (t) {
       if ((sw[t] || 0) !== (rw[t] || 0)) out.push((label[t] || t.replace(/_/g, " ")) + " " + (sw[t] || 0) + " → " + (rw[t] || 0));
     });
-    if (String(standard.tiers) !== String(r.tiers)) out.push("tier cut-offs " + (r.tiers || []).join("/"));
+    if (r.tiers && String(standard.tiers) !== String(r.tiers)) out.push("score bands from " + r.tiers.join("/"));
     ["active_states", "weak_states"].some(function (k) {
       var differ = String((standard[k] || []).slice().sort()) !== String((r[k] || []).slice().sort());
       if (differ) out.push("chromatin states");
@@ -675,14 +903,28 @@
     });
     return out;
   }
-  function focusNames(prefixes) {  // the tissues a focus ticks, by their labels
+  function focusNames(prefixes) {  // the tissues a focus ticks, by their labels, with its maturity and sex
     if (!prefixes || !prefixes.length) return "every condition";
-    var out = [];
-    if (box) box.querySelectorAll("[data-focus]").forEach(function (cb) {
-      var mine = cb.getAttribute("data-focus").split(",");
-      if (mine.some(function (p) { return prefixes.indexOf(p) >= 0; })) out.push(cb.parentNode.textContent.trim());
+    var c = choiceOf(prefixes), out = [];
+    if (box) box.querySelectorAll("[data-tissue]").forEach(function (cb) {
+      if (c.tissues.indexOf(cb.getAttribute("data-tissue")) >= 0) out.push(cb.nextSibling.textContent.trim());
     });
-    return out.length ? out.join(", ") : prefixes.join(", ");
+    var who = [c.maturity, c.sex].filter(Boolean).join(" ").toLowerCase();
+    return (out.length ? out.join(", ") : "every tissue") + (who ? " (" + who + ")" : "");
+  }
+  function focusRead() {  // the focus the controls choose: [] for every condition, else tissue prefixes or condition names
+    if (!box) return [];
+    var ticked = [], prefixes = [];
+    box.querySelectorAll("[data-tissue]").forEach(function (cb) {
+      if (cb.checked) { ticked.push(cb.getAttribute("data-tissue")); prefixes = prefixes.concat(cb.getAttribute("data-focus").split(",")); }
+    });
+    var m = (box.querySelector("[data-focus-maturity]:checked") || {}).value || "", s = (box.querySelector("[data-focus-sex]:checked") || {}).value || "";
+    var chosen = conds.filter(function (c) { return (!ticked.length || ticked.indexOf(c.tissue) >= 0) && (!m || c.maturity === m) && (!s || c.sex === s); });
+    var n = box.querySelector("[data-focus-n]");
+    if (n) n.textContent = chosen.length;
+    if ((!ticked.length && !m && !s) || chosen.length === conds.length) return [];
+    if (!m && !s) return prefixes;
+    return chosen.length ? chosen.map(function (c) { return c.name; }) : ["(no condition of this release)"];
   }
   function showState() {
     var own = saved(), said = changes(own);
@@ -738,19 +980,21 @@
       if (pct) pct.value = rule.percentile == null ? "" : rule.percentile;
       if (least) least.value = rule.min_score == null ? "" : rule.min_score;
     });
+    var auto = box.querySelector("[data-cuts-auto]");  // cut-offs from the public SNPs: none given, the standard ones, or the job's so set
+    if (auto) auto.checked = r.tiers == null || String(r.tiers) === String(standard.tiers) || (r === current && box.hasAttribute("data-cuts-public"));
     box.querySelectorAll("[data-cut]").forEach(function (ch) {
       var i = +ch.getAttribute("data-cut");
-      set(ch, (r.tiers || [])[i] || 1);
+      set(ch, (r.tiers || standard.tiers || [])[i] || 1);
       ch.querySelector("[data-std]").textContent = (standard.tiers || [])[i];
     });
     box.querySelectorAll("[data-state]").forEach(function (sel) {
       var s = sel.getAttribute("data-state");
       sel.value = (r.active_states || []).indexOf(s) >= 0 ? "active" : (r.weak_states || []).indexOf(s) >= 0 ? "weak" : "";
     });
-    box.querySelectorAll("[data-focus]").forEach(function (cb) {
-      var mine = cb.getAttribute("data-focus").split(",");
-      cb.checked = !r.focus || !r.focus.length || mine.some(function (p) { return r.focus.indexOf(p) >= 0; });
-    });
+    var c = choiceOf(r.focus || []);
+    box.querySelectorAll("[data-tissue]").forEach(function (cb) { cb.checked = c.tissues.indexOf(cb.getAttribute("data-tissue")) >= 0; });
+    box.querySelectorAll("[data-focus-maturity]").forEach(function (rb) { rb.checked = rb.value === c.maturity; });
+    box.querySelectorAll("[data-focus-sex]").forEach(function (rb) { rb.checked = rb.value === c.sex; });
     say(null);
     changed();
   }
@@ -768,10 +1012,10 @@
         r.variant_scores[t] = isNaN(e) ? (isNaN(p) ? 0 : p) : {percentile: isNaN(p) ? null : p, min_score: e};
       } else { delete r.weights[t]; delete r.variant_scores[t]; }
     });
-    r.tiers = [0, 1, 2].map(function (i) { return tenth(box.querySelector('[data-cut="' + i + '"] .sp-ch-box').value) || 1; });
-    var ticks = box.querySelectorAll("[data-focus]"), focus = [];
-    ticks.forEach(function (cb) { if (cb.checked) focus = focus.concat(cb.getAttribute("data-focus").split(",")); });
-    if (focus.length && box.querySelectorAll("[data-focus]:checked").length < ticks.length) r.focus = focus; else delete r.focus;
+    var auto = box.querySelector("[data-cuts-auto]");
+    r.tiers = auto && auto.checked ? null : [0, 1, 2].map(function (i) { return tenth(box.querySelector('[data-cut="' + i + '"] .sp-ch-box').value) || 1; });
+    var focus = focusRead();
+    if (focus.length) r.focus = focus; else delete r.focus;
     var states = box.querySelectorAll("[data-state]");
     if (states.length) {
       var listed = [], active = [], weak = [];
@@ -786,15 +1030,22 @@
     }
     return r;
   }
+  function blank(rules) {  // the checked rules, their cut-offs left to the portal when 'From the public SNPs' is ticked
+    var a = box.querySelector("[data-cuts-auto]");
+    return a && a.checked ? Object.assign({}, rules, {tiers: null}) : rules;
+  }
   function changed() {  // mark the channels off the standard, say how many, and ask what the faders would do
     var r = read(), sw = standard.weights || {};
     box.querySelectorAll("[data-term]").forEach(function (ch) {
       var t = ch.getAttribute("data-term");
       ch.classList.toggle("sp-ch-changed", (r.weights[t] || 0) !== (sw[t] || 0));
     });
+    var cuts = r.tiers || standard.tiers || [5, 3, 1], label = bands(cuts);
     box.querySelectorAll("[data-cut]").forEach(function (ch) {
       var i = +ch.getAttribute("data-cut");
-      ch.classList.toggle("sp-ch-changed", r.tiers[i] !== (standard.tiers || [])[i]);
+      ch.classList.toggle("sp-ch-changed", !!r.tiers && r.tiers[i] !== (standard.tiers || [])[i]);
+      ch.classList.toggle("sp-ch-idle", !r.tiers);
+      ch.querySelector("[data-band]").textContent = label[i + 1];
     });
     var other = box.querySelector('[data-term="active_elsewhere"]');
     if (other) other.classList.toggle("sp-ch-idle", !r.focus);
@@ -812,16 +1063,19 @@
         shown.removeAttribute("aria-busy");
         if (!res.ok) { say(res.problems); shown.textContent = ""; return; }
         say(null);
+        var named = bands(res.cuts || read().tiers || standard.tiers || [5, 3, 1]);
         shown.innerHTML = '<span class="sp-muted">These results, now &rarr; with these rules:</span>' + [1, 2, 3, 4].map(function (t) {
           var now = res.now ? res.now[t] : null, next = res.new[t];
-          return '<span><span class="sp-badge sp-tier-' + t + '">Tier ' + t + "</span> " + (now == null ? "" : now.toLocaleString() + " &rarr; ") +
+          return '<span><span class="sp-badge sp-tier-' + t + '">' + named[t] + "</span> " + (now == null ? "" : now.toLocaleString() + " &rarr; ") +
             (now != null && now !== next ? "<b>" + next.toLocaleString() + "</b>" : next.toLocaleString()) + "</span>";
-        }).join("") + (res.now ? '<span class="sp-muted">' + res.moved.toLocaleString() + (res.moved === 1 ? " SNP changes" : " SNPs change") + " tier</span>" : "");
+        }).join("") + (res.now ? '<span class="sp-muted">' + res.moved.toLocaleString() + (res.moved === 1 ? " SNP changes" : " SNPs change") + " band</span>" : "")
+          + (res.cuts ? '<span class="sp-muted">bands from the public SNPs: ' + res.cuts.join(" / ") + "</span>" : "");
       }).catch(function (e) { if (e.name !== "AbortError") shown.textContent = "Could not count the tiers just now."; });
     }, 300);
   }
   box.addEventListener("input", function (e) {
     var ch = e.target.closest(".sp-ch");
+    if (ch && ch.hasAttribute("data-cut")) { var a = box.querySelector("[data-cuts-auto]"); if (a) a.checked = false; }  // set by hand
     if (ch && e.target.classList.contains("sp-fader")) ch.querySelector(".sp-ch-box").value = e.target.value;
     if (ch && e.target.classList.contains("sp-ch-box")) {  // the fader follows; the box keeps what is typed ("2." on the way to 2.5)
       var f = ch.querySelector(".sp-fader"), v = tenth(e.target.value);
@@ -832,7 +1086,7 @@
   box.addEventListener("change", function (e) {
     var ch = e.target.closest(".sp-ch");
     if (ch && e.target.classList.contains("sp-ch-box")) set(ch, Math.max(+e.target.min || 0, tenth(e.target.value) || 0));  // typed: tidied
-    if (e.target.matches("[data-state], [data-focus], .sp-ch-box")) changed();
+    if (e.target.matches("[data-state], [data-focus], [data-focus-maturity], [data-focus-sex], [data-cuts-auto], .sp-ch-box")) changed();
   });
   box.addEventListener("show.bs.modal", function () { fill(current || saved() || standard); showState(); });
   box.querySelector('[data-mix="standard"]').addEventListener("click", function () { fill(standard); });
@@ -841,7 +1095,7 @@
   box.querySelector('[data-mix="save"]').addEventListener("click", function () {  // checked first, then kept here
     post(box.getAttribute("data-check"), {rules: JSON.stringify(read())}).then(function (res) {
       if (!res.ok) { say(res.problems); return; }
-      keep(res.changes.length ? res.rules : null);
+      keep(res.changes.length ? blank(res.rules) : null);
       showState();
       box.querySelector('[data-bs-dismiss="modal"]').click();
     });
@@ -852,7 +1106,7 @@
     e.preventDefault();
     post(box.getAttribute("data-check"), {rules: JSON.stringify(read())}).then(function (res) {
       if (!res.ok) { say(res.problems); return; }
-      apply.querySelector('input[name="rules"]').value = res.changes.length ? JSON.stringify(res.rules) : "";
+      apply.querySelector('input[name="rules"]').value = res.changes.length ? JSON.stringify(blank(res.rules)) : "";
       apply.setAttribute("data-checked", "");
       apply.querySelector("button").disabled = true;
       apply.querySelector("button").textContent = "Applying…";

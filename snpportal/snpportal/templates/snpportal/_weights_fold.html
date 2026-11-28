@@ -1,0 +1,6 @@
+{% comment %}Evidence weights on the Score page, under each form's name and Score button (G, 2026-11-27; since 2026-11-28
+   the one way to set them is the Tier rules mixer, rules.py): whether this browser's own tier rules are set (portal.js
+   fills the state from its localStorage) and the button that opens the mixer. Forms that start a job carry
+   data-sp-rules, so the rules go with the list.{% endcomment %}
+<p class="sp-weights-line"><span class="sp-weights-h">Evidence weights</span> <span class="sp-muted" data-sp-rules-state>standard</span>
+  <button class="btn btn-link btn-sm p-0 align-baseline" type="button" data-bs-toggle="modal" data-bs-target="#sp-mixer">Adjust or upload your own</button></p>

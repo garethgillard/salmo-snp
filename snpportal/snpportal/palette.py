@@ -7,13 +7,16 @@ from collections.abc import Mapping
 from contextvars import ContextVar
 from functools import lru_cache
 
-ACCENT = "#0072BC"  # salmobase blue
-GREY = {50: "#F8F9FA", 100: "#F1F3F5", 200: "#E3E6EA", 300: "#CED4DA", 500: "#6C757D", 700: "#495057", 900: "#212529"}
+ACCENT = "#0072BC"  # salmobase blue: the one primary action of a view, the current page in the nav, keyboard focus
+LINK = "#005A96"  # links in running text (7.2:1); links inside data tables are ink, with the link colour on hover
+# Warm neutrals, as salmo-cells': 900 ink, 700 secondary text, 500 muted text (4.7:1 on white; not on 100), 300 control
+# borders, 200 hairlines between sections and rows, 100 hover and selected fills, 50 table heads and the footer.
+GREY = {50: "#FAFAF8", 100: "#F3F2EF", 200: "#E4E3DE", 300: "#CFCDC6", 500: "#76746E", 700: "#4D4C48", 900: "#1D1D1B"}
 WHITE, BLACK = "#FFFFFF", "#000000"
 
 # Tier -> (fill, text). Sequential blues, the number is always printed. Tier 2 is darker than the roadmap's #3182BD,
 # which gives white text only 4.1:1.
-TIERS = {1: ("#08519C", WHITE), 2: ("#2171B5", WHITE), 3: ("#C6DBEF", BLACK), 4: ("#F0F0F0", BLACK)}
+TIERS = {1: ("#08306B", WHITE), 2: ("#2171B5", WHITE), 3: ("#C6DBEF", BLACK), 4: ("#F0F0F0", BLACK)}
 
 # ChromHMM state -> (colour, abbreviation shown in every cell and legend). Two palettes (G to choose, PROVISIONAL): the
 # portal's own, and AQUA-FAANG's itemRgb colours (chromatin-state-annotations/annotation_reports/state_annotations.tsv,
@@ -104,7 +107,6 @@ TISSUES = {"Brain": "#0072B2", "Gill": "#56B4E9", "Gonad": "#CC79A7", "Liver": "
 # Genic region (results.REGION_LABELS) -> fill: sequential oranges from the protein outwards, apart from the tier blues
 REGIONS = {"coding": "#A63603", "UTR": "#E6550D", "exon": "#FD8D3C", "intron": "#FDAE6B", "intergenic": "#FEE6CE",
            "other": GREY[300]}
-CENTRE = "#FF1744"  # the locus browser's centre position on its ruler: a fluorescent red that no track uses
 
 SNP_SETS = {  # public SNP datasets in the locus browser: the 504-fish panel keeps the old lane's grey; the others are
     # ColorBrewer Dark2 hues that no tissue uses
@@ -123,6 +125,9 @@ STATUS = {
     "fail": ("#B2182B", "#FDECEE", "#B2182B"),
     "not_checked": ("#495057", "#F1F3F5", "#ADB5BD"),
 }
+# The assay check (Overview bar): pass white, warn a soft yellow-orange, fail a muted red: a warning signal that does
+# not pull the eye from the data (G, 2026-11-27). Black text on each.
+ASSAY = {"pass": WHITE, "warn": "#F2C46D", "fail": "#D9695F", "not_checked": GREY[100]}
 PROVISIONAL = ("#212529", WHITE)  # outlined dark: text/border, fill
 SYNTHETIC = ("#6A3D9A", "#7B4FAB", WHITE)  # stripe 1, stripe 2, text
 
@@ -161,7 +166,7 @@ def css():
 @lru_cache(maxsize=4)
 def _css(active):
     props = {"accent": ACCENT, "accent-text": text_on(ACCENT), "white": WHITE, "black": BLACK,
-             "focus": "#FFBF47", "no-peak-border": NO_PEAK[1], "link": "#005A96",
+             "focus": ACCENT, "no-peak-border": NO_PEAK[1], "link": LINK,
              "prov": PROVISIONAL[0], "syn-1": SYNTHETIC[0], "syn-2": SYNTHETIC[1], "syn-text": SYNTHETIC[2]}
     props.update({f"grey-{k}": v for k, v in GREY.items()})
     for status, (text, bg, border) in STATUS.items():
@@ -183,5 +188,9 @@ def _css(active):
     for name, colour in EFFECTS.items():
         rules.append(f".sp-effect-{name}{{background:{colour}}}")
         rules.append(f".sp-effect-{name}-text{{color:{colour}}}")
+    for name, colour in REGIONS.items():  # the colour key's swatches (Help)
+        rules.append(f".sp-region-{name}{{background:{colour}}}")
+    for name, colour in ASSAY.items():
+        rules.append(f".sp-assay-{name}{{background:{colour}}}")
     root = ":root{" + ";".join(f"--sp-{k}:{v}" for k, v in props.items()) + "}"
     return "\n".join([root] + rules)

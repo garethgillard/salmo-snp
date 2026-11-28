@@ -201,7 +201,8 @@ Pages (under `/snp/`; view state lives in whitelisted URL parameters, so every v
 | `results/<key>/association/` (+ `<name>.svg`, `download/`, `region/`) | GWAS jobs: QC, Manhattan, QQ, loci, fine-mapping, regional plot |
 | `results/<key>/snp/<row>/`, `variant/<chrom>-<pos>[-ref-alt]/`, `locus/?r=[&key=]`, `gene/<id>/` | a job's SNP (opens its card in the Table's drawer, `?snp=`), variant page, locus browser (with a GWAS job's key it draws the association lane; `&embed=1`: without the site's chrome and with no Back steps, as the card drawer shows it), gene page |
 | `tour/?slide=N` | the guided tour: 8 slides (overview, Score, Table, card, locus browser, Design panel, GWAS, browse and help), each a card with a screenshot and numbered callouts, between two large arrows; a click on the slide's right half goes on, on its left half back, and the arrow keys and dots work too (the last arrow is 'Start scoring', and 'Back to Score' sits by the dots) |
-| `gwas/` (POST), `candidates/`, `known-loci/`, `search/`, `about/data/`, `about/methods/`, `help/`, `run-locally/` | the other pages (Run locally gives the `--trait all` command, as the portal's tiers) |
+| `gwas/` (POST), `candidates/`, `known-loci/`, `search/` | the other pages |
+| `help/`, `help/files/`, `help/scores/`, `help/weights/`, `help/data/`, `help/run-locally/` | Help (G, 2026-11-28: the About pages folded in), each page with the contents box (`about.HELP_PAGES`, `_help.html`): Getting started (quick start, the words used and the glossary, the colour key, privacy), Files and search (input formats, positions and names, search, exports), How scores are made (the rules from weights.yaml, reading a score, fine-mapping, every setting), Why these weights (`scoring.py`: the literature and our tests), Data and citing (layers, samples, the Locus browser's tracks, predicted allele effects, how to cite, the methods text for a paper), Run it locally (the `--trait all` command, as the portal's tiers). `about/data/`, `about/methods/`, `about/scoring/` and `run-locally/` redirect to them |
 | `colours/?name=portal\|aquafaang` | the locus browser's chromatin-colour toggle (Display options): sets the `snpportal_palette` cookie, back to the (same-site) referring page |
 
 ### Results tabs
@@ -292,17 +293,23 @@ Search (`search.py`): positions and regions, rs IDs (the catalogue's, else `snps
 table, with the ICSASG_v2 position in the hit), ICSASG_v2 positions (`ICSASG_v2 25:28656101`, `v2 ssa25:...` or a v2
 GenBank accession such as `CM003303.1:28656101`: the Ssal_v3.1 variant of the rs ID at that v2 position in `rsid.parquet`),
 genes by Ensembl id or name, catalogue name, NCBI LOC symbol (only where Ensembl's description cites the NCBI gene id:
-about 1,700 of 59,000 genes), ortholog symbol or description. Help documents rs-ID-only uploads (`#format-rsid`).
+about 1,700 of 59,000 genes), ortholog symbol or description. Help's Files and search documents rs-ID-only uploads (`#format-rsid`).
 
-Locus browser groups, top to bottom: Genes and variants (your SNPs, published loci, molQTL leads, genes), Public SNPs
-(a combined row with a segment per dataset at each site; opened, one row per dataset with height = MAF: the 504-fish
-panel, its 12 AQUA-FAANG fish, the Synchrosmolt parents; colours in `palette.SNP_SETS`), TF motifs (public SNPs in
-robust peaks that change a motif match: ticks, the two largest changes enlarged in wedges below them, and from 150 bp
-every changed motif's logo over the reference sequence; windows go down to 60 bp), Predicted allele effects (in a
-release with score layers, such as the gill ChromBPNet model's: one row per model and a tick per scored SNP, its
-height the score's rank; up and red where the alt allele is predicted more accessible, down and blue where less,
-as the ChromBPNet scorer's own browser track colours them; `palette.EFFECTS`), Regulatory elements, Chromatin
-states, Functional assays and Other annotation. The AQUA-FAANG rows come from the release's tracks.yaml plus
+Locus browser groups, top to bottom: Genes and variants (your SNPs, published loci, genes), Public SNPs (a combined
+row with a segment per dataset at each site; opened, one row per dataset with height = MAF: the 504-fish panel, its 12
+AQUA-FAANG fish, the Synchrosmolt parents; colours in `palette.SNP_SETS`), Predicted allele effects (in a release
+with score layers, such as the gill ChromBPNet model's: one row per model and a tick per scored SNP, its height the
+score's rank; up and red where the alt allele is predicted more accessible, down and blue where less, as the
+ChromBPNet scorer's own browser track colours them; `palette.EFFECTS`), Regulatory elements, Chromatin states,
+Functional assays, TF motifs (public SNPs in robust peaks that change a motif match: ticks, the two largest changes
+enlarged in wedges below them, and from 150 bp every changed motif's logo over the reference sequence; windows go
+down to 60 bp) and Other annotation (Ensembl regulatory, GERP constrained, pike alignment, molQTL leads; G,
+2026-11-27). LORe regions are hatched on the chromosome track only. The marker line runs behind the tracks' data, snaps
+to the public SNPs and known loci within 5 px of the mouse (the tracks' `data-snap`), and once pinned its tag on the
+ruler copies `chrom:pos`. The download button gives a PDF of the tracks as shown (G, 2026-11-28): portal.js gathers
+every visible row's SVG, the labels and the pinned line into one SVG once the open groups have loaded, and
+`POST locus/pdf/` adds a title and the provenance and converts it with `lib/pdf.py` (plain Python: the SVG the portal
+draws, base-14 Helvetica text); without JavaScript the link gives the single-SVG figure as a PDF. The AQUA-FAANG rows come from the release's tracks.yaml plus
 `snpportal/lib/tracks_added.yaml`: tracks published after the release (salmon gill ATAC-seq of 2026, gill states and
 peaks, the ImmunoMap), added to a registry of the same hub that lacks them (`snpdata tracks --added-since
 <release>/tracks.yaml` writes it); `lib/tracks.UNUSED` leaves out the libraries the AQUA-FAANG README says weren't used.
@@ -326,8 +333,8 @@ Public data on the pages (R1, R3-R8 of docs/ROADMAP.md 'Push 2'):
   `cm` columns exist.
 - Vendor checks (`tools.vendor_checks`, through `snpportal.lib.panel.vendor_checks`): each Export-tab vendor row shows its own
   include count and checks (Illumina Infinium bins, markers within 60 bp, alleles unknown), and the zip adds
-  `vendor_checks.txt`; alleles are the list's, else the assay flank's (public) ones, as in the vendor files. Help
-  (`#exports`) explains the `Ssa<chrom>p<pos>` locus names, the bins' error 111 / warning 604 minimums and the
+  `vendor_checks.txt`; alleles are the list's, else the assay flank's (public) ones, as in the vendor files. Help's
+  Files and search (`#exports`) explains the `Ssa<chrom>p<pos>` locus names, the bins' error 111 / warning 604 minimums and the
   `.provenance.txt` and `.lookup.tsv` sidecars.
 - Coding consequences (`coding_*` columns, snpscore's VEP-lite): the Table's and the Panel's Region cell shows the
   consequence (missense, synonymous, stop gained, splice donor, ..., tooltip `p.Thr46Met · <transcript>`; a bare CDS
@@ -340,31 +347,31 @@ Public data on the pages (R1, R3-R8 of docs/ROADMAP.md 'Push 2'):
 - Genomic-prediction priors: the Export tab's closed 'More formats' offers `format=priors` (snpscore's zip of BayesRC
   classes, GFBLUP/MultiBLUP sets, LDAK partitions and an annotation matrix), always for all SNPs (`scope=all`, whatever
   the selected scope: genomic prediction needs a class for every genotyped SNP).
-- Benchmark: with `benchmark_molqtl.tsv` in the release, Methods shows one enrichment figure (log2 axis, 95% intervals)
+- Benchmark: with `benchmark_molqtl.tsv` in the release, How scores are made shows one enrichment figure (log2 axis, 95% intervals)
   for known loci, caQTL and eQTL leads against matched controls, with `?download=benchmark.svg` and
   `benchmark_figure.tsv` (their '#' lines and `<desc>`: provenance, the PROVISIONAL tier rules and the release TSVs'
   own '#' lines), and one line under it: the known loci were partly chosen as missense, so their CDS enrichment is not a
   validation; without it, the one-line 'not yet validated' note stays.
 - Upload QC: chromosome-name warnings (e.g. `HG993277.1`, an older chromosome 18) as alerts; `.2` GenBank names are
   accepted; the Design panel's At a glance labels snpscore's assay reasons.
-- Data page: layer population and licence, the AQUA-FAANG samples (ENA projects, BodyMap fish) and a 'How to cite'
-  block (wording PROVISIONAL). Gene pages, cards and the Known loci page link to SalmoBase gene pages.
+- Data and citing (Help): layer population and licence, the AQUA-FAANG samples (ENA projects, BodyMap fish), a 'How to
+  cite' list (wording PROVISIONAL) and the methods text for a paper. Gene pages, cards and the Known loci page link to SalmoBase gene pages.
 - State colours: `palette.STATE_PALETTES` has the portal palette and AQUA-FAANG's itemRgb colours;
   `SNPPORTAL_STATE_PALETTE = 'aquafaang'` makes AQUA-FAANG's the default for every page and figure (G to choose), and
   the locus browser's Display options switch it per viewer (a cookie read by `palette.middleware`, kept in a
-  `ContextVar` for that request). Methods shows the colours in its chromatin-state table.
+  `ContextVar` for that request). How scores are made shows the colours in its chromatin-state table.
 
 Modules: `views.py` (score page, job status, results shell, downloads, delete), `results.py` (overview, table and
 filters, figures), `locus.py` (locus browser, evidence card, variant page; `locus_svg.py` draws them), `explore.py`
-(gene pages, known loci, candidate jobs, tour), `search.py` (resolver), `about.py` (data, methods, help, run
-locally), `panel.py` (the Design panel: Add to panel, sources, chip, SNP list, downloads), `tools.py` (the unlinked Panel
+(gene pages, known loci, candidate jobs, tour), `search.py` (resolver), `about.py` (the Help pages; `scoring.py`
+has Why these weights), `panel.py` (the Design panel: Add to panel, sources, chip, SNP list, downloads), `tools.py` (the unlinked Panel
 tab's designer and chip comparison; Export tab and every export format, via `snpportal.lib.panel` and `snpportal.lib.export`), `report.py` (printable report), `association.py` (GWAS upload, Association
 page, regional plot), `figures.py` (pure functions data -> SVG), `palette.py` (every colour). Templates extend `base_portal.html` and use the partials `_page_header`,
 `_figure`, `_badges` and `_footer`; styles are in `static/snpportal/portal.css`, small enhancements in `portal.js`.
 
 **Design rules.** Colours come only from `palette.py`: HTML gets CSS custom properties, SVGs embed literal hex (so
 saved files keep their colours). No colours or inline styles in templates (a test checks). No prototype caveat
-line on the pages and no PROVISIONAL or SYNTHETIC badges (a synthetic job's title says so; Methods, the report and every
+line on the pages and no PROVISIONAL or SYNTHETIC badges (a synthetic job's title says so; How scores are made, the report and every
 download say the rules are provisional); figure cards show a title, an (i) and one download menu, with provenance only in the SVG's `<desc>` and the
 downloads. Every SVG has `role="img"`,
 `<title>` and `<desc>`; text colours pass WCAG AA (a test checks); focus is always visible. Checked for colour blindness
@@ -466,7 +473,7 @@ chip SNP on the chromosome), `near_chip` (<= window_bp) and `novel_functional` (
 novel_functional, other (the three add up to total), chip_snps, window_bp, gap_bp, gaps} and `gaps` [{chrom, start,
 end, size, filler: {chrom, pos, id, tier, source: list | pool} or None}] for chip gaps over gap_bp (design
 `chip_window` 10 kb and `chip_gap` 1 Mb). `read_chip(path, release, out, max_snps=CHIP_MAX)` reads any input layout
-through the aliases into chrom, pos, id, and stops with InputError past `max_snps` rows (3,000,000).
+through the aliases into chrom, pos, id, and stops with InputError past `max_snps` rows (5,000,000).
 
 `snpportal.lib.export`: `provenance(manifest, weights, meta)` -> '# ' lines (release, manifest and weights sha256,
 versions, preset, filters, panel, PROVISIONAL rules, SYNTHETIC when synthetic data contributes, the equivalent
