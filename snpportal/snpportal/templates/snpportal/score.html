@@ -4,7 +4,7 @@
    examples (views.TRY) and the tour link; then the inputs, one tab each (SNPs as a file or pasted lines, structural
    variants, GWAS results, genes or regions), each ending with the results' name and the Score button at its right,
    then the evidence weights; beside them, level with the tabs, this browser's results (views.mine, each renamed or
-   deleted here) and where results are kept, then the saved Design panels (G's design notes, 2026-11-27 and 28).{% endcomment %}
+   deleted here), then the saved Design panels; where results are kept at the foot of that column (G's design notes, 2026-11-27 and 28).{% endcomment %}
 {% block page_header %}<div class="row sp-home-head"><div class="col-lg-6">{{ block.super }}</div>
   {% if tries %}<section class="col-lg-5 offset-lg-1 sp-home-try" aria-labelledby="try-h"><h2 id="try-h">Try an example</h2>
   <div class="sp-try" id="try-it">
@@ -103,9 +103,6 @@
     <span class="sp-mine-meta">{% if r.species %}<span>{{ r.species }}</span> &middot; {% endif %}{% if r.state == 'done' %}{{ r.n|thousands }} {{ r.unit }}{% elif r.state == 'failed' %}failed{% else %}scoring&hellip;{% endif %} &middot; {{ r.when }}</span>
   </li>{% endfor %}</ul>
   {% else %}<p class="sp-mine-none">None yet: the lists you score are listed here.</p>{% endif %}
-  {% if local %}<p class="sp-home-note" id="privacy">Running locally: results stay in {{ results_dir }}, until deleted.</p>
-  {% else %}<p class="sp-home-note" id="privacy">Results are kept for {{ keep_hours }} h; anyone with their link can open them.
-    Confidential? <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
 
   <h2 id="panels-h">Your panels</h2>
   {% if panels %}<ul class="sp-mine">{% for p in panels %}<li{% if p.current %} class="sp-mine-current"{% endif %}>
@@ -121,4 +118,7 @@
   {% if not local %}<p class="sp-home-note">A Design panel is kept in this browser for {{ keep_hours }} h; saving panels needs the portal on your own computer: <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
 </section>
 </div>
+{# where results are kept: at the foot of the right column, just above the page's footer (G, 2026-11-28) #}
+<div class="row sp-home-foot"><div class="col-lg-5 offset-lg-7"><p class="sp-home-note" id="privacy">{% if local %}Running locally: results stay in {{ results_dir }}, until deleted.{% else %}Results are kept for {{ keep_hours }} h; anyone with their link can open them.
+  Confidential? <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.{% endif %}</p></div></div>
 {% endblock main %}

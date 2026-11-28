@@ -319,10 +319,16 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 }
 .sp-narrow { max-width: 46rem; }
 
-/* == home: the Score page (score.html; G's notes, 2026-11-27). The title, then one row of examples and the tour link;
-   the inputs, each ending with its name and the page's one primary button at the right; beside them 'Your results'
-   as a plain list and where results are kept. == */
-@media (min-width: 992px) { .sp-home-row, .sp-home-head { --bs-gutter-x: 2.5rem; } }  /* half of it is the page's side padding: no overflow */
+/* == home: the Score page (score.html; G's notes, 2026-11-27 and 28). The title, the examples and the tour link in line
+   with it at the right; the inputs, each ending with its name and the page's one primary button at the right; beside
+   them 'Your results' and 'Your panels' as plain lists, and at the column's foot, over the footer, where results are
+   kept. == */
+@media (min-width: 992px) { .sp-home-row, .sp-home-head, .sp-home-foot { --bs-gutter-x: 2.5rem; } }  /* half of it is the page's side padding: no overflow */
+/* the Score page fills the window, so where results are kept sits at the foot of the right column, over the footer */
+.sp-main:has(.sp-home-foot), .sp-main:has(.sp-home-foot) > .sp-wrap { display: flex; flex-direction: column; }
+.sp-main:has(.sp-home-foot) > .sp-wrap { flex: 1 0 auto; width: 100%; }
+.sp .sp-home-foot { margin-top: auto; padding-top: 1.5rem; }
+.sp-home-foot .sp-home-note { margin: 0; }
 /* the inputs: one underline row of tabs, scrolling sideways on a phone rather than wrapping */
 .sp-inputs .nav-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .sp-inputs .nav-tabs .nav-link { white-space: nowrap; }
