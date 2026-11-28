@@ -159,11 +159,13 @@ def _rows(path, mtime_ns):
 
 def score_page(request, error=None, status=200, tab=None, targets=""):
     """The Score page, also the home page: the tabs SNPs (a file or pasted lines) | Genes or regions | Structural
-    variants | GWAS results (?input=, or `tab` after an error, so each form's errors come back on its own tab), the
-    examples (TRY) and the tour link under them; beside them this browser's results."""
+    variants | GWAS results (?input=, or `tab` after an error, so each form's errors come back on its own tab); beside
+    them this browser's results, its Design panels (projects.listed) and the examples (TRY) with the tour link."""
     from .explore import FLANK, FLANKS  # the gene/region flank choices (explore.candidate_job reads them)
+    from .projects import listed as panels_listed  # Your panels (G, 2026-11-28)
     tab = tab if tab in INPUTS else request.GET.get("input") if request.GET.get("input") in INPUTS else "file"
     found, listed = examples(), mine(request)
+    panels, unsaved = panels_listed(request)
     return no_store(listed, render(request, "snpportal/score.html", {
         "nav": "score", "title": "Score SNPs by functional evidence", "error": error, "tabs": INPUTS.items(), "tab": tab, "mine": listed,
         "tries": [dict(found[name], name=name, gwas=name.startswith("gwas_"))  # a release without them: its public sample
@@ -175,6 +177,7 @@ def score_page(request, error=None, status=200, tab=None, targets=""):
         "positions": jobs.position_choices(),
         "results_dir": jobs.results_dir(),
         "weights": score_weights(request),  # the user's own weights and bands, remembered (G, 2026-11-27)
+        "panels": panels, "unsaved_panel": unsaved,
     }, status=status))
 
 

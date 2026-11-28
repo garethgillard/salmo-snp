@@ -69,6 +69,18 @@ def _new():
     return d
 
 
+UNTITLED = "Untitled panel"
+
+
+def identity(d):
+    """{name, project, version, saved_utc, unsaved, n_sources} of the panel in folder d (None: no panel): its name (G,
+    2026-11-28: the page's title, renamed there), the saved panel it is (projects.py; local installs), and whether it
+    changed since it was saved. A panel from before names: unsaved when it has sources and was never saved."""
+    s = jobs.read_json(d / "panel.json") if d is not None else {}
+    return {"name": s.get("name") or UNTITLED, "project": s.get("project"), "version": s.get("version"), "saved_utc": s.get("saved_utc"),
+            "unsaved": s.get("unsaved", bool(s.get("sources")) and not s.get("project")), "n_sources": len(s.get("sources") or [])}
+
+
 def _cookie(response, d):
     keep = jobs.keep_seconds()
     left = jobs.FOREVER if keep is None else max(0, int(keep - _age(d)))
@@ -163,6 +175,7 @@ def add(request, key):
                          "cuts": list((jobs.weights(jd) or {}).get("tiers") or figures.default_cuts()),  # its own bands, for the page's
                          **({"rules": jobs.rules_text(job)} if jobs.rules_text(job) else {})})
     s["next"] = i + 1
+    s["unsaved"] = True
     jobs._write_json(d / "panel.json", s)
     return _cookie(redirect(f"{back}&added={n}"), d)
 
@@ -257,6 +270,20 @@ def _figure(con, d, chip, res, synthetic):
                           synthetic, gaps, density, counts, legend)
 
 
+def glance(con, types, tiers, synthetic, width=580):
+    """At a glance (G, 2026-11-28): the panel's SNPs per score band and by assay check, as the results' Overview draws
+    them (figures.summary), each legend on one line."""
+    names = figures.bands()
+    groups = [{"title": "Score", "note": "the sum of the evidence weights",
+               "parts": [(names[t], tiers.get(t, 0), figures.palette.TIERS[t][0], None) for t in (1, 2, 3, 4) if tiers.get(t)]}]
+    if "assay_status" in types:
+        counts = dict(con.execute("SELECT coalesce(assay_status, 'not_checked'), count(*) FROM p GROUP BY 1").fetchall())
+        groups.append({"title": "Assay check", "note": "probe flanks for genotyping assays", "outline": True,
+                       "parts": [(k.replace("_", " "), counts[k], figures.palette.ASSAY[k], None) for k in results.ASSAY if counts.get(k)]})
+    return figures.summary([], [g for g in groups if g["parts"]], "At a glance", "The panel's SNPs per score band and by the "
+                           "assay check of their probe flanks", synthetic, width=width, row=True)
+
+
 def _chroms(ends):
     """[(chrom, length)] from the release's chromosome sizes, with the panel's chromosomes in any case."""
     sizes = {k: int(v) for k, v in (jobs.manifest().get("chrom_sizes") or {}).items()}
@@ -272,12 +299,10 @@ def page(request):
     """/snp/panel/: the sources, the panel at a glance, the chip comparison, the assay check, the SNP list and the
     downloads; an empty panel says how to fill it."""
     d = _folder(request)
-    ctx = {"nav": "panel", "title": "Design panel", "error": request.GET.get("error"), "local": jobs.local(),
+    me = identity(d)
+    ctx = {"nav": "panel", "title": me["name"], "me": me, "error": request.GET.get("error"), "local": jobs.local(),
            "pickers": [(r["name"], f"{r['url']}?tab=panel") for r in mine(request)  # the automatic picker, for each SNP list
                        if r["state"] == "done" and r["kind"] not in ("gwas", "sv")][:5]}
-    if jobs.local():  # saved projects (I7): the save form offers their names
-        from . import projects
-        ctx["projects"] = projects.everything()
     if d is None:
         return render(request, "snpportal/panel.html", ctx)
     s = jobs.read_json(d / "panel.json")
@@ -290,8 +315,8 @@ def page(request):
     ctx.update(sources=[{**x, "url": f"{reverse('snpportal:projects')}#{x['project']}" if x.get("project") else
                          f"{reverse('snpportal:results', args=[x['job']])}?{x['selection'] + '&' if x['selection'] else ''}tab={x.get('tab', 'table')}"}
                         for x in s["sources"]],
-               meta=("Only" if jobs.keep_seconds() is None  # a local install keeps it: the page doesn't repeat that
-                     else f"Deleted after {jobs.utc((d / 'created').stat().st_mtime + jobs.keep_seconds())} · only") + " this browser can open it",
+               meta=None if jobs.keep_seconds() is None else  # a local install keeps it, and saves it (Your panels)
+               f"Deleted after {jobs.utc((d / 'created').stat().st_mtime + jobs.keep_seconds())} · only this browser can open it",
                chip=chip, chip_demo=(jobs.release() / "demo" / "chip_demo_SYNTHETIC.tsv").is_file(),
                chip_flank=placement.describe(chip["flank"]) if chip.get("flank") else None,
                chip_error=tools.CHIP_ERRORS.get(request.GET.get("chip_error"), "").format(cap=f"{tools.chip_cap():,}") or None)
@@ -323,9 +348,8 @@ def page(request):
     order = "genome" if request.GET.get("order") == "genome" else "problems"
     new_only = bool(chip) and request.GET.get("chip") == "new"
     dropped = con.execute("SELECT count(*) FROM pa WHERE dropped").fetchone()[0]
-    ctx.update(n=n, several=several, tiers=sorted((t, k) for t, k in tiers.items() if t is not None),
+    ctx.update(n=n, several=several, glance=mark_safe(glance(con, types, tiers, synthetic)),
                fig=mark_safe(_figure(con, d, chip, res, synthetic)),
-               readiness=tools.assay_readiness(con, types, synthetic, lambda **_: None),
                rows=_rows(con, dict(con.execute("SELECT column_name, column_type FROM (DESCRIBE pa)").fetchall()), s["sources"],
                           LISTED if every else SHOWN, order, new_only),
                more=None if every or n + dropped <= SHOWN else "?" + urlencode({k: v for k, v in (("show", "all"), ("order", order),
@@ -445,8 +469,22 @@ def change(request):
 def _change(request):
     d = _folder(request)
     back = redirect(reverse("snpportal:design_panel"))
+    if request.POST.get("new"):  # a new, empty panel (G, 2026-11-28); the page asks first when this one has unsaved changes
+        if d is not None:
+            shutil.rmtree(d, ignore_errors=True)
+        return _cookie(back, _new())
+    if request.POST.get("rename") and request.POST.get("label", "").strip():
+        d = d or _new()
+        s = jobs.read_json(d / "panel.json")
+        s.update(name=request.POST["label"].strip()[:80], unsaved=True)
+        jobs._write_json(d / "panel.json", s)
+        return _cookie(back, d)
     if d is None:
         return back
+    if not request.POST.get("clear"):  # any other change: the panel differs from its saved version
+        s = jobs.read_json(d / "panel.json")
+        if not s.get("unsaved"):
+            jobs._write_json(d / "panel.json", {**s, "unsaved": True})
     if request.POST.get("clear"):
         shutil.rmtree(d, ignore_errors=True)
         back.delete_cookie(COOKIE)

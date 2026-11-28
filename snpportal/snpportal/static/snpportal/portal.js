@@ -213,6 +213,7 @@
     if (!dialog) build();
     pending = form;
     var input = dialog.querySelector("input");
+    dialog.querySelector("label").textContent = form.getAttribute("data-rename") || "Rename these results";  // or "Rename this panel"
     input.value = form.querySelector("input[name='label']").value;
     dialog.showModal();
     input.select();

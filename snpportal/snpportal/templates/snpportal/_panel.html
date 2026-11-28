@@ -79,7 +79,6 @@
 
   {% if readiness %}<section class="sp-card sp-figure" aria-labelledby="ready-h">
     <h2 id="ready-h">Assay readiness</h2>
-    <p class="sp-small mb-1">{{ readiness.line }}</p>
     {{ readiness.svg }}
     {% if readiness.reasons %}<div class="table-responsive"><table class="table table-sm mt-2 mb-0">
       <thead><tr><th scope="col">Why SNPs warn or fail</th><th scope="col" class="sp-num">SNPs</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>

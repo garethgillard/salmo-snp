@@ -3,6 +3,26 @@
 {% comment %}Design panel (panel.py): the sources (Table selections and automatically picked markers, added on a result's Export tab), the comparison with an
    existing chip, the panel at a glance, its SNPs along the genome, the downloads and the SNP list. One browser's only
    (a cookie), deleted 24 hours after it was started. Every change is a POST to panel/change/.{% endcomment %}
+{% block page_header %}
+{% comment %}The panel's name (G, 2026-11-28), its edit icon (renames it), then Save (local installs: the next version
+   of this saved panel; 'Saved' when nothing changed since) and New (a new, empty panel; asks first when this one has
+   unsaved changes). Its saved panels are listed on the Score page (Your panels), which opens them.{% endcomment %}
+<header class="sp-res-head sp-panel-head">
+  <h1 class="sp-res-title">{{ me.name }}</h1>
+  <form class="sp-res-rename" method="post" action="{% url 'snpportal:panel_change' %}" data-rename="Rename this panel">{% csrf_token %}
+    <input type="hidden" name="rename" value="1"><input type="hidden" name="label" value="{{ me.name }}">
+    <button class="sp-iconbtn" type="submit" title="Rename this panel" aria-label="Rename this panel">{% icon 'edit' %}</button></form>
+  <span class="sp-meta sp-panel-state">{% if me.version %}{% if me.unsaved %}Changed since version {{ me.version }}{% else %}Version {{ me.version }}, saved {{ me.saved_utc }}{% endif %}
+    {% if local %}&middot; <a href="{% url 'snpportal:projects' %}#{{ me.project }}">all versions</a>{% endif %}{% elif sources %}Not saved{% endif %}{% if meta %} &middot; {{ meta }}{% endif %}</span>
+  <span class="sp-panel-acts">
+    {% if local and n %}<form method="post" action="{% url 'snpportal:panel_save' %}">{% csrf_token %}
+      {% if me.unsaved %}<button class="btn btn-sm btn-primary" type="submit" title="Save it in Your panels{% if me.version %} as version {{ me.version|add:1 }}{% endif %}">Save</button>
+      {% else %}<button class="btn btn-sm btn-outline-secondary" type="submit" disabled title="Nothing changed since it was saved">Saved</button>{% endif %}</form>{% endif %}
+    {% if sources or me.version %}<form method="post" action="{% url 'snpportal:panel_change' %}"{% if me.unsaved and sources %} data-confirm="Start a new panel? {{ me.name }} has changes that are not saved: they are lost." data-confirm-ok="New panel"{% endif %}>{% csrf_token %}
+      <button class="btn btn-sm btn-outline-secondary" type="submit" name="new" value="1" title="Start a new, empty panel">New</button></form>{% endif %}
+  </span>
+</header>
+{% endblock page_header %}
 {% block main %}
 <div class="sp-stack">
   {% if error %}<div class="sp-status sp-status-warn" role="status">{% icon 'warn' %} {{ error }}</div>{% endif %}
@@ -22,8 +42,18 @@
     <p class="mt-2 mb-0"><a class="btn btn-sm btn-primary" href="{% url 'snpportal:current' %}">Go to your results</a></p>
   </section>
   {% else %}
-  <div class="row g-3 sp-eq">
-    <div class="col-lg-6 d-flex flex-column gap-3">
+  <div class="sp-panel-grid">
+    <div class="sp-panel-col">
+  {% if n %}<section class="sp-card" aria-labelledby="dl-h">
+    <h2 id="dl-h">Download</h2>
+    <form method="get" action="{{ downloads.url }}" class="d-flex flex-wrap gap-2 align-items-center sp-small">
+      {% for value, label in downloads.scopes %}<label class="text-nowrap"><input class="form-check-input" type="radio" name="scope" value="{{ value }}"{% if forloop.last %} checked{% endif %}> {{ label }}</label>{% endfor %}
+      <span class="ms-2">Vendor file:</span>
+      {% for value, label in downloads.formats %}<button class="btn btn-sm btn-outline-primary" type="submit" name="format" value="{{ value }}">{{ label }}</button>{% endfor %}
+    </form>
+    <p class="sp-small mt-2 mb-0"><a href="{% url 'snpportal:panel_report' %}">Design report</a> (printable) &middot; <a href="{{ downloads.tsv }}">Download the panel (TSV)</a>{% if not local %} &middot; score that file again to keep the
+      panel beyond 24 hours{% endif %}. Vendor files leave out SNPs that fail the assay check.</p>
+  </section>{% endif %}
   <section class="sp-card" aria-labelledby="src-h">
     <div class="sp-card-head"><h2 id="src-h">Sources</h2>
       <form class="ms-auto" method="post" action="{% url 'snpportal:panel_change' %}" data-confirm="Remove every source and the chip from your panel?" data-confirm-ok="Clear panel">{% csrf_token %}
@@ -91,23 +121,15 @@
           Thresholds are provisional.</p>{% endif %}
     </section>
     {% endif %}
-  <section class="sp-card" aria-labelledby="dl-h">
-    <h2 id="dl-h">Download</h2>
-    <form method="get" action="{{ downloads.url }}" class="d-flex flex-wrap gap-2 align-items-center sp-small">
-      {% for value, label in downloads.scopes %}<label class="text-nowrap"><input class="form-check-input" type="radio" name="scope" value="{{ value }}"{% if forloop.last %} checked{% endif %}> {{ label }}</label>{% endfor %}
-      <span class="ms-2">Vendor file:</span>
-      {% for value, label in downloads.formats %}<button class="btn btn-sm btn-outline-primary" type="submit" name="format" value="{{ value }}">{{ label }}</button>{% endfor %}
-    </form>
-    <p class="sp-small mt-2 mb-0"><a href="{% url 'snpportal:panel_report' %}">Design report</a> (printable) &middot; <a href="{{ downloads.tsv }}">Download the panel (TSV)</a>{% if not local %} &middot; score that file again to keep the
-      panel beyond 24 hours{% endif %}. Vendor files leave out SNPs that fail the assay check.</p>
-    {% if local %}<form class="d-flex flex-wrap gap-2 align-items-center sp-small mt-2" method="post" action="{% url 'snpportal:panel_save' %}">{% csrf_token %}
-      <label for="save-name">Save as version of</label>
-      <input class="form-control form-control-sm w-auto" id="save-name" name="name" required maxlength="60" placeholder="project name" list="save-projects">
-      <datalist id="save-projects">{% for p in projects %}<option value="{{ p.slug }}">{% endfor %}</datalist>
-      <input class="form-control form-control-sm w-auto" name="note" maxlength="500" placeholder="note (optional)" aria-label="Note">
-      <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
-      <a class="ms-auto" href="{% url 'snpportal:projects' %}">Saved projects</a></form>{% endif %}
-  </section>
+  {% endif %}
+    </div>
+    {% if n %}<div class="sp-panel-col">
+    <section class="sp-card sp-glance" aria-labelledby="glance-h">
+      <h2 id="glance-h">At a glance</h2>
+      <div class="sp-figure">{{ glance }}</div>
+    </section>
+  <figure class="sp-card sp-figure sp-panel-fig" id="fig-panel"><div class="sp-card-head"><h2>Panel SNPs along the genome</h2></div>{{ fig }}</figure>
+    </div>
   {% if local %}
   <section class="sp-card" aria-labelledby="pop-h">
     <h2 id="pop-h">Your population</h2>
@@ -140,15 +162,6 @@
   </section>
   {% endif %}
   {% endif %}
-    </div>
-    {% if n %}<div class="col-lg-6 d-flex flex-column gap-3">
-    <section class="sp-card" aria-labelledby="glance-h">
-      <h2 id="glance-h">At a glance</h2>
-      <p class="sp-small mb-2">{% for tier, k in tiers %}<span class="sp-badge sp-tier-{{ tier }}">{{ tier|band }}: {{ k|thousands }}</span> {% endfor %}</p>
-      {% if readiness %}<div class="sp-figure">{{ readiness.svg }}</div><p class="sp-small sp-muted mb-0">{{ readiness.line }}</p>{% endif %}
-    </section>
-  <figure class="sp-card sp-figure" id="fig-panel"><div class="sp-card-head"><h2>Panel SNPs along the genome</h2></div>{{ fig }}</figure>
-    </div>{% endif %}
   </div>
 
   {% if matrix %}

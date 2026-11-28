@@ -106,6 +106,11 @@
 .sp .sp-res-title { display: inline; margin: 0; font-size: var(--sp-fs-xl); }
 .sp-res-n { margin-left: .35rem; color: var(--sp-muted); font-size: var(--sp-fs-sm); font-weight: 400; }
 .sp-res-rename { display: inline-flex; margin: 0 0 0 -1.2rem; }  /* the edit icon close to the name */
+/* the Design panel's header (G, 2026-11-28): its name and edit icon, its saved state, then Save and New at the right */
+.sp-panel-head { margin-bottom: 1rem; }
+.sp-panel-state { color: var(--sp-muted); font-size: var(--sp-fs-sm); }
+.sp-panel-acts { display: inline-flex; gap: .5rem; margin-left: auto; }
+.sp-panel-acts form { margin: 0; }
 .sp-res-meta { margin-left: auto; }
 .sp-meta { margin: 0; color: var(--sp-muted); font-size: var(--sp-fs-sm); }
 .sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-left: auto; }
@@ -370,6 +375,9 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
   padding: .5rem .5rem .5rem .65rem; border-bottom: 1px solid var(--sp-line); }
 .sp-mine form { margin: 0; }
 .sp .sp-mine-name { overflow: hidden; font-weight: 500; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.sp-mine-open { min-width: 0; }  /* a saved panel's name opens it (a POST) */
+.sp button.sp-mine-name { display: block; max-width: 100%; padding: 0; border: 0; background: none; color: var(--sp-link); text-align: left; }
+.sp button.sp-mine-name:hover { text-decoration: underline; }
 .sp .sp-mine-name:hover { text-decoration: underline; }
 .sp-mine-meta { grid-column: 1 / -1; color: var(--sp-muted); font-size: var(--sp-fs-xs); }
 .sp-mine-current { box-shadow: inset 2px 0 0 var(--sp-ink-2); background: var(--sp-grey-50); }
@@ -731,6 +739,16 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-rfig > svg { display: block; width: 100%; max-width: 46rem; height: auto; }
 .sp-report-text p, .sp-report-text li { max-width: 62rem; }
 .sp-report-side > .sp-rsec + .sp-rsec { margin-top: 1rem; }  /* the panel report's right column */
+/* the design report (G, 2026-11-28): what to check before ordering, ticked or flagged; markers per chromosome beside
+   MAF, gene regions, uniqueness and the chip; then the marker list */
+.sp-rchecks { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; font-size: var(--sp-fs-sm); }
+.sp-rchecks .sp-i { width: 1em; height: 1em; }
+.sp-rcheck-ok .sp-i { color: var(--sp-ok-text); }
+.sp-rcheck-warn .sp-i { color: var(--sp-warn-text); }
+@media (min-width: 992px) { .sp-report-figs, .sp-report-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; align-items: start; } }
+.sp-report-figs > .sp-rfig { margin: 0; }
+.sp-rlist td, .sp-rlist th { white-space: nowrap; }
+.sp-rlist td:nth-child(5), .sp-rlist td:last-child { white-space: normal; }
 .sp-report .sp-kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }  /* one row */
 .sp-report .sp-kpi { padding: 0; border: 0; }
 .sp-report-refs { margin: 0; padding-left: 1.1rem; font-size: var(--sp-fs-xs); }
@@ -746,7 +764,10 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
   .sp-report h2, .sp-report h3, .sp-rsec-h { break-after: avoid; }
   .sp-report .sp-rfig, .sp-report tr, .sp-report .sp-kpis { break-inside: avoid; }
   .sp-report thead { display: table-header-group; }  /* a table that runs on repeats its head */
-  .sp-report-figs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; align-items: start; }  /* one page */
+  .sp-report-figs, .sp-report-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; align-items: start; }  /* one page */
+  .sp-preport .sp-rlist { break-before: page; }  /* the design report: the marker list from page 2 */
+  .sp-preport .sp-rlist table { font-size: 7pt; }
+  .sp-preport .table > :not(caption) > * > * { padding: 0 .3rem; line-height: 1.25; }  /* 29 chromosomes fit page 1 */
   .sp-report-figs > .sp-rfig { margin: 0; }
   .sp-report .sp-rfig > svg { width: 100%; max-width: 100%; height: auto; max-height: 56mm; }
   .sp-report-refs { padding: 0; font-size: 6pt; line-height: 1.35; }  /* one run-on paragraph, the references apart by dots */
@@ -905,9 +926,16 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-gene-form .form-select { width: auto; }
 .sp-gene-bar .sp-actions { margin-left: auto; }
 
-/* == the Design panel page: two columns as tall as each other; each one's last card takes up the slack == */
-.sp-eq > div > :last-child { flex: 1 1 auto; }
-.sp-eq .sp-card, .sp-eq .sp-figure { margin: 0; }
+/* == the Design panel page (G, 2026-11-28): two columns, squared off. On the left Download, Sources, the chip; on the
+   right At a glance and the panel along the genome, whose box reaches down to the next row; then Your population and
+   Probe uniqueness side by side, as tall as each other. Each column's last card takes up the slack. == */
+.sp-panel-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+@media (min-width: 992px) { .sp-panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sp-panel-col { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.sp-panel-col > :last-child { flex: 1 0 auto; }
+.sp-panel-grid .sp-card, .sp-panel-grid .sp-figure { margin: 0; }
+.sp .sp-glance { padding-bottom: .5rem; }
+.sp-glance h2 { margin-bottom: .4rem; }
 .sp button.sp-tick { padding: 0; border: 0; background: none; }  /* the Design panel's Keep box: a form button, as the Table's link */
 .sp-num-in { width: 7rem; }  /* small number fields (the Design panel's Upgrade form) */
 

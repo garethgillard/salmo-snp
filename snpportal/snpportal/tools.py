@@ -622,15 +622,12 @@ def assay_readiness(con, types, synthetic, link):
                     SELECT unnest(string_split(assay_reasons, '; ')) AS x, coalesce(assay_status, 'not_checked') AS status
                     FROM v WHERE assay_reasons IS NOT NULL AND coalesce(assay_status, '') <> 'pass') GROUP BY ALL ORDER BY ALL""").fetchall():
             s["assay_reasons"].setdefault(reason, {})[status] = k
-    n = sum(counts.values())
     statuses = [st for st in ("pass", "warn", "fail", "not_checked") if st in counts or st != "not_checked"]
     parts = [(st.replace("_", " "), counts.get(st, 0), palette.ASSAY[st], link(assay=st)) for st in statuses]  # as the Overview's
-    svg = figures.bar(parts, "Assay readiness", "SNPs per assay status of the probe-flank check", synthetic)
-    line = " · ".join(f"{counts.get(st, 0):,} {st.replace('_', ' ')}" + (f" ({results.pct(counts.get(st, 0), n)})" if st == "pass" else "")
-                      for st in statuses)
+    svg = figures.bar(parts, "Assay readiness", "SNPs per assay status of the probe-flank check", synthetic, outline=True)
     reasons = sorted(((results.REASONS.get(r, r), sum(by.values()), link(hide_reason=r)) for r, by in (s.get("assay_reasons") or {}).items()),
                      key=lambda x: -x[1])
-    return {"svg": mark_safe(svg), "line": line, "reasons": reasons}
+    return {"svg": mark_safe(svg), "reasons": reasons, "counts": counts, "statuses": statuses}
 
 
 def panel(request, key, job):

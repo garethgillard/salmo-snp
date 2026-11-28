@@ -69,15 +69,28 @@ def everything():
     return sorted(out, key=lambda p: max((v["created_utc"] for v in p["versions"]), default=""), reverse=True)
 
 
-def save(panel_dir, name, note=""):
-    """Save the Design panel in `panel_dir` as the next version of project `name` (made if new). Returns (slug, N)."""
-    folder = slug(name)
+def save(panel_dir, name=None, note=""):
+    """Save the Design panel in `panel_dir` as the next version of a saved panel. Returns (slug, N). With `name`, the
+    one of that name (made if new); without, the panel's own (G, 2026-11-28: the Save button): the saved panel it was
+    saved as or opened from, renamed to the panel's name, else a new one named after it (never another panel's)."""
+    s = jobs.read_json(panel_dir / "panel.json")
+    display = str(name or s.get("name") or panel.UNTITLED).strip()[:80]
+    linked = None if name else s.get("project")
+    if linked and (root() / linked / "project.json").is_file():
+        folder = linked
+    elif name:
+        folder = slug(name)
+    else:
+        folder = base = slug(display) or "panel"
+        k = 1
+        while (root() / folder).exists():
+            k += 1
+            folder = f"{base}-{k}"
     if not folder:
-        raise ValueError("Give the project a name (letters and digits).")
+        raise ValueError("Give the panel a name (letters and digits).")
     con, rel = panel._open(panel_dir)
     if rel is None:
         raise ValueError("The Design panel is empty.")
-    s = jobs.read_json(panel_dir / "panel.json")
     columns = [c for c, in con.execute("SELECT column_name FROM (DESCRIBE p)").fetchall()]
     keys = [k for k, in con.execute("SELECT snp_key FROM p ORDER BY snp_key").fetchall()]
     drop = [c for c in DERIVED if c in columns]
@@ -87,7 +100,9 @@ def save(panel_dir, name, note=""):
     d = root() / folder
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not (d / "project.json").exists():
-        jobs._write_json(d / "project.json", {"name": str(name).strip()[:80], "created_utc": jobs.utc()})
+        jobs._write_json(d / "project.json", {"name": display, "created_utc": jobs.utc()})
+    elif jobs.read_json(d / "project.json").get("name") != display:  # renamed on the Design panel since
+        jobs._write_json(d / "project.json", {**jobs.read_json(d / "project.json"), "name": display})
     n = max([m["version"] for m in versions(d)], default=0) + 1
     v = d / f"v{n}"
     v.mkdir(mode=0o700)
@@ -103,6 +118,8 @@ def save(panel_dir, name, note=""):
         "sources": [x.get("label") for x in s.get("sources", [])], "chip": chip.get("label"),
         "release": jobs.manifest().get("version"), "weights_sha256": jobs._file("sha256", snpscore_weights()),
         "cuts": jobs.shared_cuts(s.get("sources", []))})  # the score bands its SNPs' tiers were cut by, when they share them
+    jobs._write_json(panel_dir / "panel.json", {**jobs.read_json(panel_dir / "panel.json"), "name": display, "project": folder,
+                                                "version": n, "saved_utc": jobs.utc(), "unsaved": False})
     return folder, n
 
 
@@ -138,7 +155,9 @@ def open_in_panel(d, n):
                                                        "synthetic": False, "added_utc": jobs.utc(),
                                                        **({"cuts": meta["cuts"]} if meta.get("cuts") else {})}],
                                           "next": 2, "created_utc": jobs.utc(),
-                                          "release": meta.get("release") or jobs.manifest().get("version")})  # I17: its own
+                                          "release": meta.get("release") or jobs.manifest().get("version"),  # I17: its own
+                                          "name": name, "project": d.name, "version": n, "saved_utc": meta.get("created_utc"),
+                                          "unsaved": False})  # it is that saved panel until it changes
     return out
 
 
@@ -163,8 +182,8 @@ def diff(d, a, b):
 
 def _need_local(request):
     return None if jobs.local() else render(request, "snpportal/stub.html", {
-        "nav": "panel", "title": "Projects", "message": "Saved projects are kept only by a copy of the portal on your own "
-                                                       "computer (Run locally), where nobody else can open them."}, status=404)
+        "nav": "panel", "title": "Your panels", "message": "Saved panels are kept only by a copy of the portal on your own "
+                                                          "computer (Run locally), where nobody else can open them."}, status=404)
 
 
 @private
@@ -173,7 +192,7 @@ def page(request):
     stop = _need_local(request)
     if stop:
         return stop
-    ctx = {"nav": "panel", "title": "Projects", "projects": everything(), "error": request.GET.get("error"),
+    ctx = {"nav": "panel", "title": "Your panels", "projects": everything(), "error": request.GET.get("error"),
            "formats": ("tsv", "kasp", "illumina", "axiom")}
     a, b, name = request.GET.get("a"), request.GET.get("b"), request.GET.get("project")
     if name and a and b and a.isdigit() and b.isdigit():
@@ -199,20 +218,52 @@ def save_view(request):
     if d is None:
         return redirect(reverse("snpportal:design_panel"))
     try:
-        name, n = save(d, request.POST.get("name", ""), request.POST.get("note", ""))
+        save(d, request.POST.get("name") or None, request.POST.get("note", ""))
     except ValueError as e:
         return redirect(f"{reverse('snpportal:design_panel')}?error={e}")
-    return redirect(f"{reverse('snpportal:projects')}?saved={name}-v{n}#{name}")
+    return redirect(reverse("snpportal:design_panel"))
 
 
 @private
 @require_POST
 def open_view(request, name, n):
-    """POST: version n of a project becomes this browser's Design panel (the current one is left as it is)."""
+    """POST: version n of a saved panel becomes this browser's Design panel, in place of the one it had (from Your panels
+    on the Score page, which asks first when that one has unsaved changes, and from the versions page)."""
     d = project(name)
     if not (d / f"v{n}" / "meta.json").exists():
         raise Http404("No such version")
+    old = panel._folder(request)
+    if old is not None:
+        shutil.rmtree(old, ignore_errors=True)
     return panel._cookie(redirect(reverse("snpportal:design_panel")), open_in_panel(d, n))
+
+
+def listed(request):
+    """Your panels on the Score page (G, 2026-11-28): this browser's Design panel first when it is not a saved panel as
+    it is, then every saved panel (local installs), the newest saved first: [{name, species, n, version, when, url, open,
+    versions, current, unsaved}]."""
+    d = panel._folder(request)
+    me = panel.identity(d) if d is not None else None
+    out = []
+    if me and me["n_sources"] and not me["project"]:
+        out.append({"name": me["name"], "url": reverse("snpportal:design_panel"), "current": True, "unsaved": True,
+                    "species": _species(jobs.read_json(d / "panel.json").get("release")), "n": None, "when": None})
+    for p in everything() if jobs.local() else []:
+        last = p["versions"][-1] if p["versions"] else None
+        if last is None:
+            continue
+        current = bool(me and me["project"] == p["slug"])
+        out.append({"name": p["name"], "species": _species(last.get("release")), "n": last.get("n"), "version": last["version"],
+                    "when": last.get("created_utc"), "current": current, "unsaved": current and me["unsaved"],
+                    "url": reverse("snpportal:design_panel") if current else None,
+                    "open": reverse("snpportal:project_open", args=[p["slug"], last["version"]]),
+                    "versions": f"{reverse('snpportal:projects')}#{p['slug']}"})
+    return out, (me["name"] if me and me["unsaved"] and me["n_sources"] else None)
+
+
+def _species(version):
+    folder = jobs.release_for(version)
+    return jobs.species(folder)["name"] if folder else None
 
 
 @private
@@ -259,7 +310,7 @@ def import_zip(request):
         return stop
     upload = request.FILES.get("project")
     if not upload:
-        return redirect(f"{reverse('snpportal:projects')}?error=Choose a project zip to import.")
+        return redirect(f"{reverse('snpportal:projects')}?error=Choose a panel zip to import.")
     allowed = re.compile(r"^[^/]+/(project\.json|v\d+/(meta\.json|panel\.parquet|chip\.parquet|chip\.json|populations\.json"
                          r"|populations/[a-z0-9_]+\.parquet|chips\.json|chips/[a-z0-9_]+\.parquet|uniqueness\.(parquet|json)))$")
     try:
@@ -279,5 +330,5 @@ def import_zip(request):
                 target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 target.write_bytes(z.read(i))
     except (zipfile.BadZipFile, ValueError, KeyError):
-        return redirect(f"{reverse('snpportal:projects')}?error=That file is not a project exported from the portal.")
+        return redirect(f"{reverse('snpportal:projects')}?error=That file is not a panel exported from the portal.")
     return redirect(f"{reverse('snpportal:projects')}#{folder}")

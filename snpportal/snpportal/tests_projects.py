@@ -86,7 +86,7 @@ class ProjectsTest(SimpleTestCase):
         self.assertTrue((tmp / "projects" / "Smolt-chip-2027-2" / "v2" / "populations" / "broodstock_2025.parquet").exists())
         bad = io.BytesIO(b"not a zip")
         bad.name = "x.zip"
-        self.assertIn("not a project", self.client.post(reverse("snpportal:project_import"), {"project": bad}, follow=True).content.decode())
+        self.assertIn("not a panel", self.client.post(reverse("snpportal:project_import"), {"project": bad}, follow=True).content.decode())
         self.client.post(reverse("snpportal:project_open", args=["Smolt-chip-2027", 1]))
         panel = self.client.get(reverse("snpportal:design_panel")).content.decode()
         self.assertIn("Smolt chip 2027, version 1", panel)  # the version is the working panel's one source

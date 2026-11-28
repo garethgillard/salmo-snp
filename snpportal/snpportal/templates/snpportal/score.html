@@ -98,6 +98,17 @@
   {% else %}<p class="sp-home-note" id="privacy">Results are kept for {{ keep_hours }} h; anyone with their link can open them.
     Confidential? <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
 
+  <h2 id="panels-h">Your panels</h2>
+  {% if panels %}<ul class="sp-mine">{% for p in panels %}<li{% if p.current %} class="sp-mine-current"{% endif %}>
+    {% if p.url %}<a class="sp-mine-name" href="{{ p.url }}">{{ p.name }}</a>
+    {% else %}<form class="sp-mine-open" method="post" action="{{ p.open }}"{% if unsaved_panel %} data-confirm="Open {{ p.name }}? Your Design panel {{ unsaved_panel }} has changes that are not saved: they are lost." data-confirm-ok="Open {{ p.name }}"{% endif %}>{% csrf_token %}
+      <button class="sp-mine-name" type="submit" title="Open it in the Design panel">{{ p.name }}</button></form>{% endif %}
+    {% if p.versions %}<span class="sp-mine-acts"><a class="sp-mine-act" href="{{ p.versions }}" title="Every saved version: compare, download, export">Versions</a></span>{% endif %}
+    <span class="sp-mine-meta">{% if p.species %}<span>{{ p.species }}</span> &middot; {% endif %}{% if p.n is not None %}{{ p.n|thousands }} SNPs &middot; {% endif %}{% if p.version %}version {{ p.version }}{% if p.when %}, {{ p.when }}{% endif %}{% endif %}{% if p.unsaved %}{% if p.version %} &middot; {% endif %}changes not saved{% endif %}</span>
+  </li>{% endfor %}</ul>
+  {% else %}<p class="sp-mine-none">None yet: {% if local %}panels you save on the <a href="{% url 'snpportal:design_panel' %}">Design panel</a> are listed here.{% else %}your <a href="{% url 'snpportal:design_panel' %}">Design panel</a> is listed here.{% endif %}</p>{% endif %}
+  {% if not local %}<p class="sp-home-note">Saving panels needs the portal on your own computer: <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
+
   {% if tries %}<h2 id="try-h">Try an example</h2>
   <div class="sp-try" id="try-it">
   {% for ex in tries %}<form method="post" action="{% if ex.gwas %}{% url 'snpportal:gwas_score' %}{% else %}{% url 'snpportal:upload' %}{% endif %}">{% csrf_token %}

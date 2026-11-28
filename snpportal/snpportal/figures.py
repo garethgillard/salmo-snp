@@ -131,34 +131,50 @@ def mix(a, b, t):
     return "#" + "".join(f"{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02X}" for i in (1, 3, 5))
 
 
-def bar(parts, title, desc="", synthetic=False, marks=None):
-    """One horizontal bar split into parts [(label, n, fill, href)], with a legend of counts and shares in two columns;
-    marks: short text printed inside each wide enough part (e.g. the tier number). Text has class sp-lg, which
-    portal.css enlarges on phones, where the 640-wide figure is drawn at about half size."""
+def _row_legend(items, y, width, size=12, step=24, stroke=None):
+    """Swatches with labels in one row, wrapping onto another only when the row is full (G, 2026-11-28: legends on one
+    line): items [(fill, label, href)]. Returns (svg, the y under the last row)."""
+    out, x = [], 0.0
+    for fill, label, href in items:
+        w = 18 + size * 0.56 * len(label) + 18
+        if x and x + w - 18 > width:
+            x, y = 0.0, y + step
+        out.append(_a(href, f'<rect x="{x:.0f}" y="{y}" width="12" height="12" fill="{fill}" stroke="{stroke or palette.GREY[500]}"/>'
+                            + _text(x + 18, y + 10.5, label, font_size=size, **{"class": "sp-lg"})))
+        x += w
+    return "".join(out), y + 12
+
+
+def bar(parts, title, desc="", synthetic=False, marks=None, outline=False):
+    """One horizontal bar split into parts [(label, n, fill, href)], with a legend of counts and shares in one row;
+    marks: short text printed inside each wide enough part (e.g. the tier number); outline: a dark rim on its boxes (the
+    assay check's, as the Overview's: its pass part is white). Text has class sp-lg, which portal.css enlarges on
+    phones, where the 640-wide figure is drawn at about half size."""
     total = sum(n for _, n, _, _ in parts) or 1
     width, x, body = 640, 0.0, []
+    edge = f' stroke="{palette.GREY[900]}" stroke-width="0.75"' if outline else None
     for i, (name, n, fill, href) in enumerate(parts):
         w = width * n / total
-        label = f"{name}: {n:,} ({share_label(n, total)})"
-        body.append(_rect(x, 0, w, 28, fill, label, href, f' stroke="{palette.edge(fill) or palette.WHITE}"'))  # white: outlined
+        body.append(_rect(x, 0, w, 28, fill, f"{name}: {n:,} ({share_label(n, total)})", href,
+                          edge or f' stroke="{palette.edge(fill) or palette.WHITE}"'))  # white: outlined
         if marks and w > 24:
             body.append(_text(x + w / 2, 18.5, marks[i], "middle", fill=palette.text_on(fill), font_weight=600,
                               pointer_events="none", **{"class": "sp-lg"}))
-        lx, ly = (i % 2) * 320, 40 + (i // 2) * 24
-        body.append(f'<rect x="{lx}" y="{ly}" width="12" height="12" fill="{fill}" stroke="{palette.GREY[500]}"/>'
-                    + _text(lx + 18, ly + 10.5, label, **{"class": "sp-lg"}))
         x += w
-    return svg(width, 40 + (len(parts) + 1) // 2 * 24, title, desc, "".join(body), synthetic)
+    legend, bottom = _row_legend([(fill, f"{name}: {n:,} ({share_label(n, total)})", href) for name, n, fill, href in parts],
+                                 40, width, 14, 24, palette.GREY[900] if outline else None)
+    return svg(width, bottom + 4, title, desc, "".join(body) + legend, synthetic)
 
 
-def summary(head, groups, title, desc="", synthetic=False, width=580):
+def summary(head, groups, title, desc="", synthetic=False, width=580, row=False):
     """The Overview's summary, drawn to sit beside the ideogram: key numbers, then one stacked bar per way of grouping
     the SNPs, with its title and note above and a two-column legend of counts and shares below. head: [(number,
     label, note, href)], a note's lines split by '\\n'; groups: [{title, note, parts: [(name, n, fill, href)],
     background: [(name, share, fill)] or None, outline: a dark rim on its boxes}]. A background is a thin bar under the SNPs' bar: the same split for
     public sites. Parts with an href link to the table filtered to them. Labels and legends have class sp-ph, which
     portal.css enlarges on phones (the figure is drawn at about half size there), so lines are spaced for that; the
-    notes beside the titles (class sp-fnote) are left out there."""
+    notes beside the titles (class sp-fnote) are left out there. row: each legend in one row (the Design panel's At a
+    glance), not two columns."""
     out, col, line = [], width / max(len(head), 1), 22  # a line holds a phone's enlarged text
     ph = {"class": "sp-ph"}
     bottom = 0
@@ -191,6 +207,12 @@ def summary(head, groups, title, desc="", synthetic=False, width=580):
                                  extra=f' stroke="{palette.WHITE}" stroke-width="0.5"'))
                 x += width * share
             y += 9
+        if row:
+            legend, bottom = _row_legend([(fill, f"{name}: {n:,} ({share_label(n, total)})", href) for name, n, fill, href in g["parts"]],
+                                         y + 12, width, 12, line, palette.GREY[900] if g.get("outline") else None)
+            out.append(legend)
+            y = bottom + 30
+            continue
         for i, (name, n, fill, href) in enumerate(g["parts"]):
             lx, ly = (i % 2) * width / 2, y + 12 + (i // 2) * line
             out.append(_a(href, f'<rect x="{lx:.0f}" y="{ly}" width="12" height="12" fill="{fill}" '
