@@ -5,13 +5,20 @@ sections after it record what was built (ticked when built and tested), and thei
 Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DECISIONS.md) (ask, don't decide).
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
-## Where things stand (2026-11-25)
+## Where things stand (2026-11-28)
+- **Releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26 are named in
+  serve.py** (G, 2026-11-28: "Now we need to add in the latest data that is on salmobase"; built on Orion and
+  published on 2026-11-26: [ORION.md](ORION.md) "The latest build"): G's scoring rules with the `cne` layer, pools with coding consequences, the benchmark's v0.1 check passing (eQTL leads in tiers 1-2:
+  enrichment 1.50, 95% 1.27-1.77) and the release test passing. The card's Predict button runs five ChromBPNet models
+  (gill, liver, brain, ovary, testis); only gill has a score layer. `salmo-snp download` takes the pool published
+  with a release instead of building one without the genome. Not on the NREC demo until G asks for a deploy.
 - **Releases 2026-11-25 and trout-2026-11-25 are on salmobase** (G, 2026-11-25: "plan the next build using the new
   gill salmo-chrombpnet model available, and the new trout immunomap data on salmobase"; planned, built on Orion and
-  published the same day: [ORION.md](ORION.md) "The latest build"; Next, S3f). Salmon has the gill ChromBPNet
+  published the same day: [ORION.md](ORION.md) "The build before"; Next, S3f). Salmon has the gill ChromBPNet
   model's score of 216,586 SNPs in its peaks, shown with the direction of the effect and not counted; trout has
-  the ImmunoMap's head kidney, PBS and Vibrio (19 conditions, 205,722 peaks). The code names both (serve.py), every
-  file checked from a cloud session. The SNP card can also run the gill model for one SNP (Predictions on demand).
+  the ImmunoMap's head kidney, PBS and Vibrio (19 conditions, 205,722 peaks). The code named both until 2026-11-28
+  (serve.py), every file checked from a cloud session. The SNP card can also run the gill model for one SNP
+  (Predictions on demand).
   **The NREC demo runs them since 2026-11-25** (G: "Ok to merge and deploy"; main at bec1664, two deploys, the
   second for the Predict button's packages). Checked on the live site: the health page (release 2026-11-25, the
   model's packages installed), a Known loci run, a scored SNP's page (25:34535148 C>T: ChromBPNet Gill, less
@@ -183,8 +190,9 @@ time, to stay inside the usage allowance). The research is done: [SCORING.md](SC
       synonymous 1, constrained = GERP or a pike CNE), the `cne` layer for both species (snpdata/cne.py; DECISIONS
       #74), pools built with the genome so that they carry coding consequences (#75), the tie-break (#7), the
       benchmark's v0.1 check (4b) in its output and the release build, the mixer's bounds 0-99 with one decimal place
-      (#69), and the NREC demo from the Docker image (#76). The next build (docs/ORION.md) brings the layer and the
-      pools; on release 2026-11-25's pool the rules give tiers 1-4 of 1.09 / 5.75 / 18.42 / 74.74%.
+      (#69), and the NREC demo from the Docker image (#76). Built on Orion on 2026-11-26 as releases
+      atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26, named in serve.py on
+      2026-11-28: salmon's pool, with coding consequences, has tiers 1-4 of 0.98 / 5.03 / 19.25 / 74.74%.
 - [ ] S5 The GWAS prior calibrated per tier, its range shown, with a flat prior and a cap (#51). The slope is G's 0.3
       (2026-11-26), and the uniform prior is shown beside it; the calibration per tier and the cap wait for S6.
 - [ ] S6 Evidence at the base: the ChromBPNet scores and allelic imbalance in the 12 fish (both from the Orion

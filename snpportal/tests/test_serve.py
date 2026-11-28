@@ -24,6 +24,12 @@ def site(tmp_path_factory):
     return tmp / "site"
 
 
+@pytest.fixture(autouse=True)
+def genome_dir(monkeypatch):
+    """download sets SNPSCORE_GENOME_DIR for a pool built here, as serve does: recorded, so it is undone after each test."""
+    monkeypatch.setenv("SNPSCORE_GENOME_DIR", "")
+
+
 @pytest.fixture(scope="module")
 def url(site):
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site))
@@ -68,6 +74,46 @@ def test_an_update_fetches_only_what_changed(site, tmp_path, monkeypatch, capsys
     got = serve.download("2026-01-02", tmp_path / "site", genome=False)
     assert sorted(name for source, name in fetched if source.startswith(str(tmp_path / "site"))) == ["gerp.parquet", "manifest.json"]
     assert not check(got) and "files are unchanged since a release installed here" in capsys.readouterr().out
+
+
+def test_the_published_pool_when_it_fits(site, tmp_path, monkeypatch):
+    """The pool published beside a release (releases/<version>/pool/, built with the genome where the release was
+    built, so with coding consequences) is fetched when it was made with the rules and the snpscore in use and all of
+    it arrived; else it is built here, with the genome the download put in the data folder."""
+    import shutil
+
+    from snpdata.build import write_sums
+    from snpscore.pool import build_pool, stale
+    pub = shutil.copytree(site, tmp_path / "site")
+    release = pub / "releases" / "2026-01-01"
+    m = json.loads((release / "manifest.json").read_text())
+    m["genome"]["path"] = None  # as a published release: the build machine's copy of the genome is not here
+    (release / "manifest.json").write_text(json.dumps(m, indent=2))
+    write_sums(release)
+    monkeypatch.setenv("SNPSCORE_GENOME_DIR", str(pub / "raw"))  # where it is built, the genome is on the disk
+    made = json.loads((build_pool(release) / "background.json").read_text())
+    assert made["assay_checked"]
+    monkeypatch.setenv("SNPSCORE_GENOME_DIR", "")
+    fetched, copy = [], serve.copy
+    monkeypatch.setattr(serve, "copy", lambda source, name, target: (fetched.append(name), copy(source, name, target))[1])
+
+    def install(home, **kw):
+        fetched.clear()
+        monkeypatch.setattr(serve, "HOME", tmp_path / home)
+        got = serve.download("2026-01-01", pub, **kw)
+        assert not stale(got)
+        return json.loads((got / "pool" / "background.json").read_text())
+
+    assert install("fits", genome=False) == made and "pool.parquet" in fetched  # no genome needed for it
+    (release / "pool" / "background.json").write_text(json.dumps({**made, "weights_sha256": "other rules"}))
+    built = install("other rules")  # made with other rules: built here, with the genome just downloaded
+    assert "pool.parquet" not in fetched and built["assay_checked"] and built["weights_sha256"] == made["weights_sha256"]
+    (release / "pool" / "background.json").write_text(json.dumps(made))
+    data = (release / "pool" / "pool.parquet").read_bytes()
+    (release / "pool" / "pool.parquet").write_bytes(data[:len(data) // 2])
+    built = install("cut short", genome=False)  # cut short on the way: built here, and without the genome no sequence step
+    assert "pool.parquet" in fetched and not built["assay_checked"]
+    assert not (tmp_path / "cut short" / "releases" / "2026-01-01" / "pool" / "pool.parquet.part").exists()
 
 
 def test_damaged_files_are_refused(site, tmp_path, monkeypatch):

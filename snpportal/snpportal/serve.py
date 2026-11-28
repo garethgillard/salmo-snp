@@ -23,8 +23,10 @@ import sys
 import urllib.request
 from pathlib import Path
 
-RELEASE = "2026-11-25"  # the data release this version of the code expects (Atlantic salmon, the default species)
-RELEASES = {"atlantic_salmon": RELEASE, "rainbow_trout": "trout-2026-11-25"}  # ... and per species: the species bar's
+# The data releases this version of the code expects: RELEASE, the default species' (Atlantic salmon), and one per
+# species, the species bar's. One line each: deploy/nrec.sh, deploy/species.sh and the deploy workflow read them with sed.
+RELEASE = "atlantic_salmon-Ssal_v3.1-2026-11-26"
+RELEASES = {"atlantic_salmon": RELEASE, "rainbow_trout": "rainbow_trout-USDA_OmykA_1.1-2026-11-26"}
 # where the data is published (salmobase, G 2026-11-24: releases/<version>/ and releases/latest.json); a copy elsewhere
 # (a mirror, a share) with SALMO_SNP_DATA_URL or `salmo-snp download --from`
 DATA_URL = os.environ.get("SALMO_SNP_DATA_URL") or "https://salmobase.org/datafiles/datasets/salmo-snp"
@@ -107,9 +109,10 @@ def get(source, name, target, digest, same=None):
 
 def download(version=None, source=None, genome=True):
     """Release `version` (default: RELEASE; 'latest' reads releases/latest.json) from `source` (a published data folder:
-    URL or path; default DATA_URL) into HOME/releases/<version>, and the genome into HOME/genome. Files already there
-    with the right sha256 are kept, and a file another installed release holds with that sha256 is copied from it
-    (an update fetches only what changed). Returns the release folder."""
+    URL or path; default DATA_URL) into HOME/releases/<version>, the genome into HOME/genome, then the release's public
+    pool (ensure_pool: the published one when it fits). Files already there with the right sha256 are kept, and a file
+    another installed release holds with that sha256 is copied from it (an update fetches only what changed). Returns
+    the release folder."""
     source = source or DATA_URL
     if version == "latest":
         version = json.loads(read(source, "releases/latest.json"))["version"]
@@ -137,18 +140,49 @@ def download(version=None, source=None, genome=True):
         sys.exit("salmo-snp: the downloaded release is damaged:\n  " + "\n  ".join(problems))
     if genome:
         download_genome(folder, source)
-    ensure_pool(folder)
+    ensure_pool(folder, base)
     print("done: start it with `salmo-snp serve`")
     return folder
 
 
-def ensure_pool(release):
+def fetch_pool(release, base):
+    """The pool published beside the release (<base>/pool/: built with the genome where the release was built, so it
+    has the coding consequences and assay checks), taken only when it was made with the rules and the snpscore in use
+    and every one of its sites arrived. True when it is now in place."""
+    import duckdb
+    from snpscore.formats import lit
+    from snpscore.pool import fits
+    try:
+        made = json.loads(read(f"{base}/pool", "background.json"))
+    except (OSError, ValueError):
+        return False  # none published (an older release, or a folder without one): built here
+    if not isinstance(made, dict) or not fits(made, json.loads((release / "manifest.json").read_text())["version"]):
+        return False  # made with other rules (your own weights.yaml) or another snpscore: built here
+    print("  pool/pool.parquet (the public sites, scored with these rules)", flush=True)
+    out = release / "pool"
+    try:
+        copy(f"{base}/pool", "pool.parquet", out / "pool.parquet")
+        rows = duckdb.connect().execute(f"SELECT count(*) FROM read_parquet({lit(out / 'pool.parquet')})").fetchall()[0][0]
+    except (OSError, ValueError, duckdb.Error):
+        rows = None
+    if rows != made.get("n_sites"):  # cut short on the way: built here instead
+        for name in ("pool.parquet", "pool.parquet.part"):
+            (out / name).unlink(missing_ok=True)
+        return False
+    (out / "background.json").write_text(json.dumps(made, indent=2))
+    return True
+
+
+def ensure_pool(release, base=None):
     """The release's public background pool (snpscore pool: the Overview's comparison with public sites, gene-page
-    candidates), built when it is missing or was made for other rules or another snpscore; a minute or two."""
+    candidates) when it is missing or was made for other rules or another snpscore: the one published beside the
+    release (`base`: the release's folder where it is published) when it fits, else built here, with the sequence
+    step when the genome is in the data folder; a few minutes, once per release and rules."""
     from snpscore.pool import build_pool, stale
-    if not stale(release):
+    if not stale(release) or (base and fetch_pool(release, base)):
         return
-    print("salmo-snp: scoring the release's public sites for comparison (a minute or two, once per release and rules)",
+    os.environ["SNPSCORE_GENOME_DIR"] = str(HOME / "genome")  # as serve sets it: the genome download put there
+    print("salmo-snp: scoring the release's public sites for comparison (a few minutes, once per release and rules)",
           flush=True)
     try:
         build_pool(release, threads=max(2, min(8, os.cpu_count() or 2)), memory_limit="4GB")

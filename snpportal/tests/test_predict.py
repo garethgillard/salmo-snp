@@ -25,7 +25,8 @@ def sequence(chrom, start, end):
 
 def test_registry():
     found = {m["name"]: m for m in predict.models("Ssal_v3.1")}
-    assert list(found) == ["chrombpnet_gill", "chrombpnet_liver"]  # the liver model too (G, 2026-11-26)
+    assert list(found) == ["chrombpnet_gill", "chrombpnet_liver",  # the liver model too (G, 2026-11-26)
+                           "chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis"]  # and these (G, 2026-11-28)
     for m in found.values():
         assert m["url"].startswith("https://salmobase.org/") and m["direction"] == ["more accessible", "less accessible"]
     assert predict.models("USDA_OmykA_1.1") == []  # no model for rainbow trout yet: its cards have no button
@@ -117,7 +118,8 @@ def test_the_rules(tmp_path):
 
 @pytest.mark.skipif(not (os.environ.get("SNPPORTAL_MODEL_TEST") and os.environ.get("SNPPORTAL_MODEL_GENOME")),
                     reason="set SNPPORTAL_MODEL_TEST (a folder for the models' files) and SNPPORTAL_MODEL_GENOME (Ssal_v3.1 fa.gz)")
-@pytest.mark.parametrize("name", ["chrombpnet_gill", "chrombpnet_liver"])
+@pytest.mark.parametrize("name", ["chrombpnet_gill", "chrombpnet_liver", "chrombpnet_brain", "chrombpnet_ovary",
+                                  "chrombpnet_testis"])
 def test_the_models_themselves(name):
     """Each ChromBPNet model on 10 of its release's own test SNPs: this module's scores are variant-scorer's."""
     from pathlib import Path

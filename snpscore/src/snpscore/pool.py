@@ -44,6 +44,12 @@ def stamp():
             "sites_rule": f"{SITES}: public MAF >= design.min_maf, at most {MAX_SITES}"}  # a new rule: every pool stale
 
 
+def fits(made, version):
+    """Whether a pool whose background.json says `made` was built for release `version` with the rules, the snpscore
+    version and the site rule in use (salmo-snp download takes a published pool only then)."""
+    return made.get("release") == version and all(made.get(k) == v for k, v in stamp().items())
+
+
 def stale(release_dir):
     """True when the release has no pool, or one built for another release version, with other weights, another
     snpscore version or another site rule."""
@@ -53,8 +59,7 @@ def stale(release_dir):
         version = json.loads((release / "manifest.json").read_text())["version"]
     except (OSError, ValueError, KeyError):
         return True
-    return (not (release / "pool" / "pool.parquet").exists() or made.get("release") != version
-            or any(made.get(k) != v for k, v in stamp().items()))
+    return not (release / "pool" / "pool.parquet").exists() or not fits(made, version)
 
 
 def release_sites(release, work, sites=SITES):

@@ -2,9 +2,10 @@
 
 This brief is for the chat that builds the releases on Orion, NMBU's HPC cluster, over SSH. It starts with the plan
 of the next build and the steps of every build, which is all a build needs. The rest is the record: what G decided,
-what the latest build contains (releases 2026-11-25 and trout-2026-11-25, planned and built on 2026-11-25), how a
-build runs, what the first builds there found and made (releases 2026-11-24 and trout-2026-11-24), how a release
-reaches salmobase and the live app, and what would make all of it faster. Keep it up to date as the work goes on.
+what the latest build contains (releases atlantic_salmon-Ssal_v3.1-2026-11-26 and
+rainbow_trout-USDA_OmykA_1.1-2026-11-26, the first with G's scoring rules), how a build runs, what the first builds
+there found and made (releases 2026-11-24 and trout-2026-11-24), how a release reaches salmobase and the live app,
+and what would make all of it faster. Keep it up to date as the work goes on.
 Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
 
 ## The next build: the plan and the steps
@@ -12,43 +13,25 @@ Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
 G, 2026-11-25: "From now, the builds will run on orion in a separate orion ssh chat, using a build plan it pulls
 from the repo and serve the data by syncing it to salmobase."
 
-**The plan (G, 2026-11-26: the scoring decisions, docs/DECISIONS.md; and "The build run is allowed to do testing and
-changes as it goes too").** The next build, once the pull request with G's scoring answers is merged: releases
-`atlantic_salmon-Ssal_v3.1-<date>` and `rainbow_trout-USDA_OmykA_1.1-<date>`, the first named
-<species>-<assembly>-<date> (G, 2026-11-26: "add salmon genome name to the salmon one ... the genome version ...
-consistant between salmon and trout ... atlantic and rainbow in the name"). Their data is that of 2026-11-25 and
-trout-2026-11-25, with whatever salmobase has changed since, and:
-1. **A new layer, `cne`, in both species** (DECISIONS #74): fetch downloads the paper's pike CNEs from Zenodo (record
-   21415252, `Supplementary_Data_4.txt`, 20.8 MB, md5 68fbe278fe32c3c812c509b7cd5f0341) and projects them through
-   salmobase's `Aqua-Faang/alignments/salmon-trout-pike/maf_ref_Ssal_A/` and `maf_ref_Omyk_A/` (29 files each, about
-   2 GB, read from SNPDATA_SALMOBASE on Orion; snpdata/cne.py, minutes from the disk). zenodo.org has not been tried
-   from Orion: if a job can't reach it, run `snpdata fetch` for both registries once on a login node first (the
-   projection takes about 5 minutes on 4 cores) and the jobs find the files. fetch must say
-   `Ssal_A_pike_cnes.bed: 1,438,398 runs, 33,649,069 bp, 403,884 CNEs` and
-   `Omyk_A_pike_cnes.bed: 1,391,810 runs, 33,143,090 bp, 402,078 CNEs` (the code chat's runs of 2026-11-26; salmon's
-   is also the scoring chat's). `changes since` lists `cne` as new and no other layer, unless salmobase changed an
-   input.
-2. **The pools with G's rules and with the genome** (DECISIONS #75: the sequence step runs whenever the genome is on
-   the disk), so they carry coding consequences and synonymous counts 1 there as in uploads. G's rules on release
-   2026-11-25's pool, before coding consequences, give salmon tiers 1-4 of 1.09 / 5.75 / 18.42 / 74.74%; the
-   synonymous SNPs then move down a little: report the build's numbers. The pool step takes longer than before.
-3. **The benchmark of the salmon release** (DECISIONS 4b): build_release.sh runs `snpscore benchmark --positives
-   molqtl:ca molqtl:e --by-tissue`, writes `benchmark-<version>.tsv` and `.txt` beside the release (not in it, as G
-   asked of snapshots), and stops unless the last line reads `v0.1 check (DECISIONS 4b): ...: pass`.
-4. **The build run may test and change things as it goes** (G, 2026-11-26): fix what fails in the clone, and report
-   every change in the hand-back; the chat on the code takes it into a pull request.
+**The plan.** No build is planned: G says when the next one starts. The plan of 2026-11-26 (G's scoring decisions:
+the `cne` layer, the pools with the genome, the benchmark's check) is built, published and, since 2026-11-28, named in
+serve.py: releases `atlantic_salmon-Ssal_v3.1-2026-11-26` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26` ("The latest
+build", below). What waits for a build, each when G says:
+- **More ChromBPNet score layers.** salmobase has salmon models of liver (2026-11-26), brain, ovary and testis
+  (2026-11-27 and 28) beside gill's, in `datafiles/datasets/chrombpnet/AtlanticSalmon/v1/`, and the card's Predict
+  button runs all five for one SNP (lib/models.yaml). None of the four has a `scores/` file yet, so `chrombpnet_gill`
+  is the only score layer. A layer per model needs its scores of the release's SNPs first (as for gill: the SNPs in
+  the model's own training peaks, "What it needed" under "The build before"), then an entry in layers.yaml, shown and
+  not counted. The ovary model's own card finds its Tn5 bias not fully removed (at most 0.005, where ChromBPNet's test
+  asks below 0.003). A head kidney model (`HeadKidney_invivo_pbs`) was in progress there on 2026-11-28: its folder
+  had no scorer and no benchmark yet.
+- The missense run ([MISSENSE.md](MISSENSE.md)), the ChromBPNet scores of every public site, and allelic imbalance in
+  the 12 fish (the tests that decide DECISIONS #53 and #58).
 
-The checks then: the summary's rows equal those of 2026-11-25 except `cne`, and the release test ends `release test:
-ok`. Publish with G's go-ahead, then hand back the two names, fetch's two `cne` lines, the pools' tiers, the v0.1 line
-and any change made on the way. The liver ChromBPNet model is not a layer yet: its folder on salmobase has the model
-and no `scores/` file, so it runs on demand only (the card's Predict button, from lib/models.yaml). Later, each when G
-says: the missense run ([MISSENSE.md](MISSENSE.md)), the ChromBPNet scores of every public site, and allelic imbalance
-in the 12 fish (the tests that decide DECISIONS #53 and #58).
-
-Tomorrow, the salmobase release: once the code is merged, G tags it (vX.Y.Z), the release workflow builds the wheels
-and the Docker image, this chat publishes the image beside the releases (`snpportal/deploy/publish_image.sh`;
-SALMOBASE.md "Working from Orion") and installs it on the server from there (SALMOBASE.md "Install, once"), each step
-when G says.
+The salmobase release, still to come on 2026-11-28 (no vX.Y.Z tag and no image on salmobase yet): once G tags a
+version, the release workflow builds the wheels and the Docker image, this chat publishes the image beside the
+releases (`snpportal/deploy/publish_image.sh`; SALMOBASE.md "Working from Orion") and installs it on the server from
+there (SALMOBASE.md "Install, once"), each step when G says.
 
 **The steps**, the same for every build (the commands are for `snpdata/` in the clone `~/git/salmo-snp`):
 
@@ -99,7 +82,43 @@ when G says.
   version), so Orion fetches everything fresh, which takes minutes there, and takes from the Mac only what is not
   online: the Synchrosmolt VCF. One command builds a release: `bash prep/build_release.sh <species> <version>`.
 
-## The latest build: releases 2026-11-25 and trout-2026-11-25
+## The latest build: releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26
+
+The plan of 2026-11-26 (G's scoring decisions), built on Orion and published on salmobase that evening
+(`releases/latest.json` names the salmon release; the pools were written at 22:11 and 22:16 GMT). The code names both
+since 2026-11-28 (serve.py; G: "Now we need to add in the latest data that is on salmobase").
+
+**The result**, checked from a cloud session on the published files (2026-11-28):
+
+- **What changed** (`snpscore diff` against 2026-11-25 and trout-2026-11-25): `cne` is new, with 1,438,398 rows in
+  salmon and 1,391,810 in trout, the plan's counts exactly. Every other layer has the rows of the release before:
+  `gene`, `transcripts`, `transcripts_ncbi` and salmon's `chrombpnet_gill` differ only in their order (compared row by
+  row, no row is in one and not the other).
+- **The pools**, built with the genome (`assay_checked`), so with coding consequences. Salmon: 3,436,671 sites in
+  tiers 1-4 of 0.98 / 5.03 / 19.25 / 74.74% (33,849, 172,792, 661,395, 2,568,635). The plan's figures, from release
+  2026-11-25's pool without coding consequences, were 1.09 / 5.75 / 18.42 / 74.74%: with them tiers 1 and 2 are
+  smaller and tier 3 larger, and tier 4 is the same to the hundredth. Trout: 3,372,181 sites in 0.55 / 3.94 / 22.58 /
+  72.92% (18,693, 132,973, 761,426, 2,459,089; trout-2026-11-25 with the rules before G's decisions: 0.28 / 4.98 /
+  5.05 / 89.69%).
+- **The benchmark**, run again in the cloud session against the published pool (`snpscore benchmark --positives
+  molqtl:ca molqtl:e --by-tissue`): `v0.1 check (DECISIONS 4b): tiers 1-2 at 1,475 eQTL lead SNPs, enrichment 1.50
+  (95% 1.27-1.77): pass`.
+- **The release test** (`prep/release_test.sh` on both, in the cloud session): `release test: ok`, with every
+  example of both species scored through the job queue.
+- **The installer**: `salmo-snp download` fetched both releases with every file matching its checksum, but then
+  built each pool itself, without the genome it had just downloaded, so with no coding consequences
+  (`assay_checked` false). Fixed on 2026-11-28: it takes the pool published beside the release
+  (`releases/<version>/pool/`, 239 and 269 MB) when that was made with the rules and the snpscore in use and arrives
+  whole, as the NREC demo's species.sh does, and builds one only otherwise (own rules, another snpscore), with the
+  genome. Built that way in the cloud session, the salmon pool's summary equals the published one's in every field
+  (240 s on 4 cores, at most about 4 GB of memory).
+- **Predictions on demand**: lib/models.yaml names the brain, ovary and testis models as well (G, 2026-11-28), so
+  the card's one button runs five; each model's predictions match its release's own test SNPs
+  (`tests/test_predict.py`). The five take about 3 s for a SNP once their files are here; the first SNP on a
+  chromosome fetches a 25 MB fold model of each (about 130 MB a model in all), which took 90 to 110 s through the
+  cloud session's proxy.
+
+## The build before: releases 2026-11-25 and trout-2026-11-25
 
 G, 2026-11-25: "plan the next build using the new gill salmo-chrombpnet model available, and the new trout immunomap
 data on salmobase". Planned, prepared, built on Orion and published on salmobase the same day
