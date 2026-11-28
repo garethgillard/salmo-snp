@@ -23,6 +23,7 @@ from django.views.decorators.http import require_POST
 
 import snpscore
 from snpscore.formats import lit, q
+from snpscore.pool import local_genome
 
 from . import figures, jobs, palette, results, search, views
 from .lib.locus import MAX_WINDOW
@@ -311,12 +312,13 @@ def public_rows(windows, limit=MAX_CANDIDATES):
 def candidates(windows, trait="all", sort="pos"):
     """Public sites in the windows, annotated and tiered for `trait`, ordered by ?sort (SORTS): (rows as dicts, column
     names, source). Reads the pool's rows when the release has pool/pool.parquet, else annotates the sites of
-    public_af.parquet now (sequence checks off)."""
+    public_af.parquet now: with the sequence step when the genome is on the disk, as the pool is built, so that a
+    synonymous change counts as such on both ways (G, 2026-11-26)."""
     release, w = jobs.release(), jobs.weights()
-    pool = release / "pool" / "pool.parquet"
+    pool = jobs.pool_file()  # its tiers only when the rules in use made them; else the sites are scored now
     with tempfile.TemporaryDirectory(prefix="snpportal-explore-") as tmp:  # public sites only, never user data
         tmp = Path(tmp).resolve()
-        if pool.exists():
+        if pool:
             con, source, path = jobs.connect([release]), "pool", pool
         else:
             rows = public_rows(windows)
@@ -324,7 +326,7 @@ def candidates(windows, trait="all", sort="pos"):
                 return [], [], "public_af"
             with open(tmp / "sites.tsv", "w") as f:
                 f.write("chrom\tpos\tid\tref\talt\n" + "".join("\t".join("" if v is None else str(v) for v in r) + "\n" for r in rows))
-            snpscore.annotate(tmp / "sites.tsv", release, tmp / "sites.parquet", sequence=False)
+            snpscore.annotate(tmp / "sites.tsv", release, tmp / "sites.parquet", sequence=local_genome(release))
             con, source, path = jobs.connect([release, tmp]), "annotated now", tmp / "sites.parquet"
         cols = [c for c, in con.execute(f"SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet({lit(path)}))").fetchall()]
         keep = [c for c in cols if not c.startswith("tier")]  # the pool's stored tiers; recomputed for `trait` below
@@ -350,10 +352,10 @@ def _tsv(header_lines, names, rows):
 
 def provenance(what, trait=None):
     """'#' lines for public downloads: what it is, the release and its hashes, the preset, PROVISIONAL and SYNTHETIC."""
-    info, weights = jobs.release_info(), snpscore.score.WEIGHTS
+    info = jobs.release_info()
     lines = [f"salmobase functional SNP portal: {what}; exported {jobs.utc()}",
              f"release {info['version']} ({info['assembly']}); manifest sha256 {info['sha256']}; "
-             f"weights sha256 {jobs.sha256(weights) if weights.exists() else None}"]
+             f"weights sha256 {jobs.rules_sha256()}"]  # the rules in use, which the pool's tiers fit (jobs.pool_file)
     if trait:
         lines.append(f"preset {trait}; tier rules PROVISIONAL (prototype weights, under review)")
     if info["synthetic"]:
@@ -563,9 +565,9 @@ def candidate_job(request):
         if len(rows) > MAX_CANDIDATES:
             raise jobs.InputError(f"These windows hold more than {MAX_CANDIDATES:,} public variants. Use fewer or shorter intervals.")
         label = views.job_name(request) or "Public variants in " + ", ".join(labels)
-        key = jobs.create_from_rows(rows, label if len(label) <= 120 else label[:117] + "...", trait,
-                                    weights=jobs.parse_weights(request.POST), cuts=jobs.parse_cuts(request.POST),
-                                    conditions=jobs.parse_conditions(request.POST))  # the form's weights, bands and conditions
+        from . import rules as own_rules
+        key = jobs.create_from_rows(rows, label if len(label) <= 120 else label[:117] + "...", trait, rules=own_rules.for_job(request),
+                                    cuts_auto=own_rules.cuts_left_blank(request))  # the browser's own tier rules
     except jobs.InputError as e:
         return score_page(request, str(e), 400, tab="regions", targets=text)
     except jobs.QueueFull:
@@ -574,7 +576,7 @@ def candidate_job(request):
         response["Retry-After"] = "60"
         return response
     url = reverse("snpportal:results", args=[key])
-    return views.remember(redirect(url if trait == "all" else f"{url}?{urlencode({'trait': trait})}"), request)
+    return redirect(url if trait == "all" else f"{url}?{urlencode({'trait': trait})}")
 
 
 # ---- the guided tour: an illustrated slide show ----

@@ -442,7 +442,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-slider output { font-weight: 600; }
 .sp-slider input { grid-column: 1 / -1; }
 .sp-dd-extra { padding-top: .35rem; border-top: 1px solid var(--sp-line); }
-.sp-dd-panel .sp-seg, .sp .sp-conds .sp-seg { display: flex; flex-wrap: wrap; gap: 0; }  /* one choice of a few: segmented buttons over radio inputs */
+.sp-dd-panel .sp-seg, .sp .sp-mix-seg .sp-seg { display: flex; flex-wrap: wrap; gap: 0; }  /* one choice of a few: segmented buttons over radio inputs */
 .sp-seg legend { width: 100%; }
 .sp-seg label { margin: 0; }
 .sp-seg input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -454,7 +454,6 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-dd-row { display: flex; align-items: center; gap: .5rem; }
 .sp-dd-foot { padding-top: .35rem; border-top: 1px solid var(--sp-line); }
 .sp-dd-head { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .3rem; border-bottom: 1px solid var(--sp-line); font-weight: 600; }
-.sp-dd-weights .sp-dd-head { padding-bottom: 0; border-bottom: 0; }  /* the Weights panel: no line under its title (G) */
 .sp-dd-panel { position: absolute; z-index: 7; display: grid; gap: .35rem; min-width: 14rem; margin-top: .25rem; padding: .6rem .75rem;
   border: 1px solid var(--sp-line-2); border-radius: .375rem; background: var(--sp-white); box-shadow: 0 4px 14px var(--sp-line); }
 .sp-dd-right { right: 0; }
@@ -463,31 +462,11 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-dd-note { max-width: 18rem; margin: .2rem 0 0; color: var(--sp-ink-2); font-size: var(--sp-fs-xs); }
 .sp-dd-tip { max-width: 18rem; margin: 0; padding-bottom: .3rem; border-bottom: 1px solid var(--sp-line); color: var(--sp-ink-2); font-size: var(--sp-fs-xs); }
 
-/* the evidence weights (G, 2026-11-27): the Score page's fold and the Table's Weights control; a name, then its number */
-/* the conditions the chromatin states count (G, 2026-11-28), above the weights: tissues, then maturity and sex */
-.sp .sp-conds { margin: 0 0 .9rem; padding-bottom: .75rem; border-bottom: 1px solid var(--sp-line); font-size: var(--sp-fs-sm); }
-.sp-conds > legend { float: none; margin: 0 0 .3rem; font-size: var(--sp-fs-sm); font-weight: 600; }
-.sp-conds > legend .sp-muted { margin-left: .35rem; font-weight: 400; }
-.sp-conds-tissues { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .15rem 1rem; }
-.sp-conds-tissues > label { display: flex; align-items: center; gap: .4rem; margin: 0; }
-.sp-conds-tissues .sp-any { grid-column: 1 / -1; }
-.sp-conds-row { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: .5rem; }
-.sp-conds .sp-seg legend { margin: 0 0 .15rem; color: var(--sp-ink-2); font-size: var(--sp-fs-xs); }
-.sp-dd-weights .sp-conds-tissues { grid-template-columns: 1fr 1fr; }
-.sp-weights { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .3rem 1.75rem; }
-.sp .sp-weight { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0; font-size: var(--sp-fs-sm); }
-.sp-weight input { flex: none; width: 3.75rem; text-align: right; }
-.sp .sp-cuts { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; margin: .9rem 0 0; }
-.sp-cuts legend { float: none; width: auto; margin: 0 .25rem 0 0; font-size: var(--sp-fs-sm); font-weight: 500; }
-.sp .sp-cut { display: inline-flex; align-items: center; margin: 0; font-size: var(--sp-fs-sm); }
-.sp-cut input { width: 3.25rem; text-align: right; }
-.sp-cuts .sp-hint { flex-basis: 100%; margin: 0; }
-.sp-weights-fold { margin-top: .5rem; border-top: 0; }  /* no line above; the chevron beside the title, then 'custom' */
-.sp-weights-fold > summary::after { order: 1; margin-left: 0; }
-.sp-weights-fold > summary .sp-fold-what { order: 2; }
-.sp-weights-fold .sp-hint { margin: .25rem 0 .6rem; }
-.sp-dd-weights { width: 23rem; }
-.sp-dd-weights .sp-weights { grid-template-columns: 1fr; }
+/* evidence weights (G, 2026-11-27; since 2026-11-28 set in the Tier rules mixer): the Score page's line under each form,
+   whether this browser's own rules are set and the button that opens the mixer; a result's note when its rules are
+   the user's */
+.sp-weights-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; margin: .75rem 0 0; font-size: var(--sp-fs-sm); }
+.sp-weights-h { font-weight: 600; }
 .sp-weights-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; margin: .75rem 0 0; color: var(--sp-ink-2);
   font-size: var(--sp-fs-sm); }
 .sp-weights-note .sp-i { position: relative; top: .15em; }
@@ -590,7 +569,6 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
   .sp-res-table .sp-res-head { margin-bottom: .5rem; }
   .sp-res-table .sp-tablebar { flex-wrap: nowrap; }
   .sp-res-table .sp-scroll { flex: 1 1 0; min-height: 0; max-height: none; }
-  .sp-res-table .sp-dd-weights { max-height: calc(100vh - 15rem); overflow-y: auto; }  /* the window does not scroll */
   .sp-res-table > #drawer { flex: 0 0 clamp(30rem, 46%, 44rem); min-height: 0; border: 1px solid var(--sp-line); border-radius: var(--sp-radius); }
 }
 @media (max-width: 991.98px) { #drawer { position: fixed; inset: 0; z-index: 1040; } }
@@ -1079,3 +1057,47 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp .sp-gwas-loci td a, .sp .sp-gwas-loci th a { color: var(--sp-ink); font-weight: 500; text-decoration: none; }  /* as the Table */
 .sp .sp-gwas-loci td a:hover, .sp .sp-gwas-loci th a:hover { color: var(--sp-link); text-decoration: underline; }
 /* end gwas */
+/* the Tier rules mixer (_mixer.html): the sliders in groups by the kind of evidence, then the tier cut-offs */
+.sp-rules-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin: 0 0 .6rem; }
+.sp-rules-line [data-sp-rules-state] { font-weight: 600; }
+.sp-mixer .modal-title { font-size: 1.15rem; }
+.sp-mix { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: .6rem .8rem; align-items: start; }
+.sp-mix-group { min-width: 0; margin: 0; padding: .4rem .6rem .5rem; border: 1px solid var(--sp-grey-300); border-radius: .45rem; background: var(--sp-grey-50); }
+.sp-mix-group legend { float: none; width: auto; margin: 0 0 .15rem; padding: 0; font-size: .85rem; font-weight: 700; }
+.sp-mix-group legend span { font-weight: 400; font-size: .75rem; }
+.sp-mix-focus { grid-column: 1 / -1; }
+.sp-mix-tissues { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .15rem 0 .3rem; font-size: .85rem; font-weight: 600; }
+.sp-mix-tissues label { display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+.sp-mix-tissues input { margin: 0; }
+.sp-mix-seg { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin: .1rem 0 .4rem; font-size: var(--sp-fs-sm); }
+.sp-mix-seg .sp-seg { margin: 0; padding: 0; border: 0; }
+.sp-mix-seg .sp-seg legend { float: none; margin: 0 0 .15rem; color: var(--sp-ink-2); font-size: var(--sp-fs-xs); font-weight: 400; }
+.sp-mix-auto { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; margin: .15rem 0 .35rem; font-size: var(--sp-fs-sm); font-weight: 600; }
+.sp-mix-auto input { margin: 0; align-self: center; }
+.sp-mix-auto .sp-muted { flex-basis: 100%; font-weight: 400; font-size: var(--sp-fs-xs); }
+.sp-ch-cut .sp-badge { min-width: 2.6rem; text-align: center; }
+.sp-ch-idle { opacity: .55; }
+.sp-ch { display: grid; grid-template-columns: 7.6rem minmax(4rem, 1fr) 3.4rem 2.2rem; align-items: center; gap: .45rem;
+  padding: .12rem .3rem; border-radius: .3rem; }
+.sp-ch-changed { background: var(--sp-white); box-shadow: inset 3px 0 0 var(--sp-accent); }
+.sp-ch-name { margin: 0; font-size: .82rem; font-weight: 600; line-height: 1.15; }
+.sp-fader { width: 100%; accent-color: var(--sp-accent); cursor: pointer; }
+.sp-ch-box { text-align: center; padding: .1rem .2rem; }
+.sp-ch-std { font-size: .75rem; color: var(--sp-grey-700); white-space: nowrap; }
+.sp-ch-pct { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .8rem; margin: 0; font-size: .75rem; color: var(--sp-grey-700); }
+.sp-ch-pct label { display: flex; align-items: center; gap: .3rem; margin: 0; }
+.sp-ch-pct input { width: 4rem; padding: .05rem .2rem; }
+.sp-mix-preview { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; min-height: 2.2rem; margin-bottom: .6rem;
+  padding: .35rem .7rem; border: 1px solid var(--sp-grey-300); border-radius: .4rem; background: var(--sp-white);
+  font-size: .85rem; font-variant-numeric: tabular-nums; }
+.sp-mix-preview[aria-busy] { opacity: .6; }
+.sp-mix-states { margin-top: .9rem; }
+.sp-mix-states summary { font-size: .9rem; font-weight: 600; cursor: pointer; }
+.sp-mix-state-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: .25rem .9rem; margin-top: .45rem; }
+.sp-mix-state-list label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .8rem; }
+.sp-mix-state-list select { width: 8.5rem; }
+.sp-mix-files { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: center; }
+.sp-mix-files label { display: flex; align-items: center; gap: .4rem; }
+.sp-mix-files input[type="file"] { max-width: 16rem; }
+.sp-mixer .modal-footer { gap: .4rem; }
+.sp-mix-say { margin-right: auto; }

@@ -304,9 +304,11 @@ def genes_group(request, s, ax, data, open_=()):
             fill = palette.TIERS.get(p.get("tier") or 4, palette.TIERS[4])[0]
             x, h = ax.x(p["pos"] - 0.5), 8 + 26 * (p.get("tier_score") or 0) / top
             dot = (f'<line x1="{x:.1f}" x2="{x:.1f}" y1="40" y2="{40 - h:.1f}" stroke="{G[500]}"/>'
-                   f'<circle cx="{x:.1f}" cy="{40 - h:.1f}" r="4" fill="{fill}" stroke="{G[900]}" stroke-width="0.6"><title>{escape(p["title"])}</title></circle>')
+                   f'<circle cx="{x:.1f}" cy="{40 - h:.1f}" r="4" fill="{fill}" stroke="{G[900]}" stroke-width="0.6"><title>{escape(p["title"])}</title></circle>'
+                   ) if p.get("end") is None else locus_svg.sv_bar(ax, p, 40, h, fill, 7)  # an SV: a bar over its span
             body.append(f'<a href="{escape(p["url"])}">{dot}</a>' if p.get("url") else dot)
-        rows.append(row("Your SNPs", trk(44, "".join(body)), "colour and height = score"))
+        sv = any(p.get("end") is not None for p in snps)
+        rows.append(row("Your SVs" if sv else "Your SNPs", trk(44, "".join(body)), "colour and height = score"))
     if data.get("known"):
         body = []
         h = locus_svg._published(body, ax, data["known"], 0, noop, {})
@@ -688,6 +690,15 @@ def assay_group(s, assay, open_):
 
 # ---- other annotation ----
 
+CNE_AGES = ("Euteleostomi", "Actinopteri", "Neopterygii", "Teleostei", "Clupeocephala", "Euteleosteomorpha",
+            "Protacanthopterygii")  # the clades of the pike CNEs' ages, oldest first (Baudement et al. 2026)
+
+
+def cne_opacity(age):
+    """A CNE's shade on the Locus browser: full for the oldest clade, lighter for younger ones."""
+    return 1 - 0.1 * CNE_AGES.index(age) if age in CNE_AGES else 0.4
+
+
 def other_group(s, ax, data):
     body = []
     for r in data.get("regbuild", []):
@@ -715,6 +726,12 @@ def other_group(s, ax, data):
         rows.append(row("Aligns to pike", trk(14, pike or empty(4, 11)),
                         title="Sequence that aligns to northern pike (AQUA-FAANG salmon-trout-pike alignment, gaps of up to "
                               "50 bp closed)"))
+    if "cne" in data:  # pike CNEs projected onto this genome (G, 2026-11-26): darker the older the clade that shares them
+        cne = "".join(f'<rect x="{ax.x(c["start"]):.1f}" y="2" width="{max(1, ax.x(c["end"]) - ax.x(c["start"])):.1f}" height="9" '
+                      f'fill="{G[700]}" fill-opacity="{cne_opacity(c.get("age")):.2f}"><title>Pike CNE {escape(str(c.get("id") or ""))}, '
+                      f'shared back to {escape(str(c.get("age") or "?"))}: {c["end"] - c["start"]:,} bp</title></rect>' for c in data["cne"])
+        rows.append(row("Pike CNEs", trk(14, cne or empty(4, 11)), title="Conserved non-coding elements of northern pike "
+                        "projected onto this genome (Baudement et al. 2026), darker the older the clade that shares them"))
     if data.get("molqtl"):  # with the other annotation (G, 2026-11-27), not beside the user's SNPs
         body, a, b = [], *s.get("shown", (s["start"], s["end"]))
         for m in data["molqtl"]:
@@ -729,27 +746,34 @@ def other_group(s, ax, data):
     return group("other", "Other annotation", "", rows)
 
 
+EFFECT_FULL = 0.5  # |log2 fold change| at which an effect tick is full height (41% more or less signal), PROVISIONAL
+
+
 def scores_group(s, ax, data):
     """Predicted allele effects: one row per score layer of the release (layers.yaml format variant_scores, such as
-    a ChromBPNet model), one tick per scored variant in the window, its height the score's rank. Where the layer has
-    the signed effect of the alt allele, the tick points up in red when the model's prediction rises with it
-    (ChromBPNet: more accessible) and down in blue when it falls, as the scorer's own browser track colours them;
-    without one it is a grey tick up. None in a release without score layers."""
+    a ChromBPNet model), one tick per scored variant in the window. Where the layer has the signed effect of the alt
+    allele, the tick points up in red when the model's prediction rises with it (ChromBPNet: more accessible) and down
+    in blue when it falls, as the scorer's own browser track colours them, and its height is the effect's size (G,
+    2026-11-26: "make it obvious the size difference in the atac peak, not just p-value significance of it"):
+    square-root scaled, full from EFFECT_FULL. Without a signed effect it is a grey tick up, its height the score's
+    rank. None in a release without score layers."""
     rows, legend, mid, reach = [], [], 17, 15
     for label, layer in (data.get("scores") or {}).items():
         signed = any(e is not None for *_, e in layer["sites"])
         ticks = [f'<line x1="{-W}" x2="{2 * W}" y1="{mid}" y2="{mid}" stroke="{G[300]}" stroke-width="0.6"/>'] if signed else []
         base = mid if signed else 2 * mid - 1
         for pos, ref, alt, score, p, effect in layer["sites"]:
-            h = max(2, reach * p * (1 if signed else 2))
+            h = max(2, reach * min(1, (abs(effect or 0) / EFFECT_FULL) ** 0.5)) if signed else max(2, reach * p * 2)
             down = signed and (effect or 0) < 0
             colour = G[700] if not effect else palette.EFFECTS["down" if down else "up"]
             x, w = ax.x(pos - 1), max(2.2, ax.x(pos) - ax.x(pos - 1))
+            change = abs(100 * (2 ** effect - 1)) if effect and layer.get("log2") else None
             tip = f"{label} {results.score_number(score)} ({ref}>{alt})" + (
-                f": the alt allele is predicted {layer['down'] if down else layer['up']} "
-                f"(effect {results.score_number(effect, sign=True)})" if effect else "")
+                f": the alt allele is predicted {layer['down'] if down else layer['up']}"
+                + (f", {change:.0f}% {'less' if down else 'more'} signal" if change is not None else "")
+                + f" (effect {results.score_number(effect, sign=True)})" if effect else "")
             ticks.append(f'<rect x="{x:.1f}" y="{base if down else base - h:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{colour}">'
-                         f'<title>{escape(tip)}; higher than {100 * p:.1f}% of {escape(layer["reference"])}</title></rect>')
+                         f'<title>{escape(tip)}; larger than at {100 * p:.1f}% of {escape(layer["reference"])}</title></rect>')
         if not layer["sites"]:
             ticks.append(empty(4, mid - 4))
         n = len(layer["sites"])
@@ -760,8 +784,8 @@ def scores_group(s, ax, data):
             legend = [("sp-effect-up", f"up: alt allele {layer['up']}"), ("sp-effect-down", f"down: alt allele {layer['down']}")]
     if not rows:
         return None
-    return group("scores", "Predicted allele effects", "height = rank", rows, legend=legend,
-                 about="Sequence-model predictions for the variants each model scored (a release's score layers)")
+    return group("scores", "Predicted allele effects", "height = the size of the predicted change" if legend else "height = rank",
+                 rows, legend=legend, about="Sequence-model predictions for the variants each model scored (a release's score layers)")
 
 
 # ---- the page ----

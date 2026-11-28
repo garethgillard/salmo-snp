@@ -1,8 +1,6 @@
-{% comment %}The Score page's evidence weights, closed, under each form's name and Score button (prefix: the form's, for
-   the ids): the defaults, or the weights and bands this browser scored with last (views.remembered), marked 'custom'
-   with a way back. The job is scored with them; the Table's Weights control changes them later.{% endcomment %}
-{% if weights.terms %}<details class="sp-more sp-weights-fold"><summary>Evidence weights{% if weights.custom %} <span class="sp-fold-what" data-custom>custom</span>{% endif %}</summary>
-  <p class="sp-hint">A SNP's score adds up the weights of its evidence. <a href="{% url 'snpportal:scoring' %}">How weights were chosen</a>{% if weights.custom %}<span data-defaults-wrap>
-    &middot; <button class="btn btn-link btn-sm p-0 align-baseline" type="button" data-weights-defaults>Back to the defaults</button></span>{% endif %}</p>
-  {% include 'snpportal/_weights.html' with prefix=prefix %}
-</details>{% endif %}
+{% comment %}Evidence weights on the Score page, under each form's name and Score button (G, 2026-11-27; since 2026-11-28
+   the one way to set them is the Tier rules mixer, rules.py): whether this browser's own tier rules are set (portal.js
+   fills the state from its localStorage) and the button that opens the mixer. Forms that start a job carry
+   data-sp-rules, so the rules go with the list.{% endcomment %}
+<p class="sp-weights-line"><span class="sp-weights-h">Evidence weights</span> <span class="sp-muted" data-sp-rules-state>standard</span>
+  <button class="btn btn-link btn-sm p-0 align-baseline" type="button" data-bs-toggle="modal" data-bs-target="#sp-mixer">Adjust or upload your own</button></p>

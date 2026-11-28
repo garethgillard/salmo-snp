@@ -37,10 +37,8 @@
       {% if meta %}<span class="sp-meta sp-res-meta">{{ meta }}</span>{% endif %}
     </div>
 
-    {% if weights.error %}<div class="sp-status sp-status-warn" role="status">{% icon 'warn' %} {{ weights.error }}</div>{% endif %}
-    {% if weights.custom %}{% if tab != 'table' %}<p class="sp-weights-note">{% icon 'info' %} {{ weights.note }}
-      <button class="btn btn-link btn-sm p-0 align-baseline" type="submit" form="weights-reset">Back to the defaults</button></p>{% endif %}{# the Table: in its Weights menu #}
-    <form id="weights-reset" method="post" action="{{ weights.url }}">{% csrf_token %}<input type="hidden" name="reset" value="1"><input type="hidden" name="next" value="{{ tab }}"></form>{% endif %}
+    {% if weights.custom and tab != 'table' %}<p class="sp-weights-note">{% icon 'info' %} {{ weights.note }}
+      <button class="btn btn-link btn-sm p-0 align-baseline" type="button" data-bs-toggle="modal" data-bs-target="#sp-mixer">Change</button></p>{% endif %}{# the Table: on its Weights button #}
     {% if tab == 'table' %}{% include 'snpportal/_table.html' %}
     {% elif tab == 'panel' %}{% include 'snpportal/_panel.html' %}
     {% elif tab == 'export' %}{% include 'snpportal/_exports.html' %}
@@ -48,5 +46,6 @@
    </div>
     {% if drawer %}{% include 'snpportal/_drawer.html' %}{% endif %}
   </div>
+  {% if mixer %}{% include 'snpportal/_mixer.html' %}{% endif %}
 {% endif %}
 {% endblock main %}

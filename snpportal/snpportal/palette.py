@@ -187,6 +187,7 @@ def _css(active):
         rules.append(f".sp-set-{name}{{background:{colour}}}")
     for name, colour in EFFECTS.items():
         rules.append(f".sp-effect-{name}{{background:{colour}}}")
+        rules.append(f".sp-effect-{name}-text{{color:{colour}}}")
     for name, colour in REGIONS.items():  # the colour key's swatches (Help)
         rules.append(f".sp-region-{name}{{background:{colour}}}")
     for name, colour in ASSAY.items():

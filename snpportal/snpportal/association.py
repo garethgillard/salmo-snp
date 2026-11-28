@@ -105,18 +105,18 @@ def score(request):
 @csrf_protect
 @sensitive_post_parameters()
 def _score(request):
+    from . import rules as own_rules
     preset = "all"  # tiers (and the functional prior) always count all 27 conditions
     example, upload = request.POST.get("example"), request.FILES.get("sumstats")
     try:
-        weights = jobs.parse_weights(request.POST)  # the form's evidence weights: the functional prior follows them
-        cuts = jobs.parse_cuts(request.POST)  # and its score bands
-        conditions = jobs.parse_conditions(request.POST)  # and the conditions whose chromatin states count
+        rules = own_rules.for_job(request)  # this browser's own tier rules (the mixer), else the rules in use
+        cuts_auto = own_rules.cuts_left_blank(request)  # their cut-offs left blank: set from the public SNPs
         if example:
             found = views.examples().get(example) if example.startswith("gwas_") else None
             if found is None:
                 raise jobs.InputError("That example is not part of this release.")
             key = jobs.create(found["path"], found["suffix"], "gwas", preset, "Example: synthetic maturation GWAS",
-                              synthetic=found["synthetic"], move=False, weights=weights, cuts=cuts, conditions=conditions)
+                              synthetic=found["synthetic"], move=False, rules=rules, cuts_auto=cuts_auto)
         elif upload:
             suffix = suffix_of(upload.name)
             if suffix is None:
@@ -125,7 +125,7 @@ def _score(request):
             if not upload.size:
                 raise jobs.InputError("The uploaded file is empty.")
             name = views.job_name(request) or Path(upload.name or "").name[:80] or "Uploaded GWAS summary statistics"
-            key = jobs.create(Path(upload.path), suffix, "gwas", preset, name, weights=weights, cuts=cuts, conditions=conditions)
+            key = jobs.create(Path(upload.path), suffix, "gwas", preset, name, rules=rules, cuts_auto=cuts_auto)
         else:
             raise jobs.InputError("Choose a summary-statistics file or the GWAS example.")
     except jobs.InputError as e:
@@ -135,7 +135,7 @@ def _score(request):
                                     503, "gwas")
         response["Retry-After"] = "60"
         return response
-    return views.remember(redirect(f"{reverse('snpportal:association', args=[key])}?{urlencode({'trait': preset})}"), request)
+    return redirect(f"{reverse('snpportal:association', args=[key])}?{urlencode({'trait': preset})}")
 
 
 # ---- settings, data and analysis for one request ----

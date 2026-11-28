@@ -1,7 +1,7 @@
 from django.urls import path
 from django.views.generic import RedirectView
 
-from . import about, association, browser, explore, health, locus, mytracks, panel, panel_report, predict, projects, report, scoring, search, tools, views
+from . import about, association, browser, explore, health, locus, mytracks, panel, panel_report, predict, projects, report, rules, scoring, search, tools, views
 
 app_name = "snpportal"
 urlpatterns = [
@@ -14,7 +14,6 @@ urlpatterns = [
     path("panel/report/", panel_report.report, name="panel_report"),
     path("panel/count/", panel.count, name="panel_count"),
     path("results/<uuid:key>/add-to-panel/", panel.add, name="panel_add"),
-    path("results/<uuid:key>/weights/", views.rescore, name="rescore"),
     path("results/<uuid:key>/rename/", views.rename, name="rename"),
     # saved design projects (local installs only): versions, diff, downloads, export and import
     path("panel/save/", projects.save_view, name="panel_save"),
@@ -65,6 +64,12 @@ urlpatterns = [
     path("results/<uuid:key>/chip/", tools.chip, name="chip"),
     path("results/<uuid:key>/panel/", tools.design, name="panel_design"),
     path("results/<uuid:key>/delete/", views.delete, name="delete"),
+    path("results/<uuid:key>/rename/", views.rename, name="rename"),
+    path("results/<uuid:key>/rules/", rules.apply, name="rules_apply"),
+    path("results/<uuid:key>/rules/preview/", rules.preview, name="rules_preview"),
+    path("rules/weights.yaml", rules.standard_file, name="rules_standard"),
+    path("rules/check/", rules.check, name="rules_check"),
+    path("rules/download/", rules.download, name="rules_download"),
     # the known-loci catalogue page; POST genes or intervals -> a candidate job
     path("known-loci/", explore.known_loci, name="known_loci"),
     path("candidates/", explore.candidate_job, name="candidates"),

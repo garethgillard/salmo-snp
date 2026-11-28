@@ -73,6 +73,12 @@ def setting(name, default):
     return getattr(settings, name, default)
 
 
+def cookie_path():
+    """The path the portal's cookies are sent to: '/', or '/snp/' on a server that shares its host with another site
+    (SNPPORTAL_COOKIE_PATH; deploy/server.sh sets it), so that salmobase's own pages never receive them."""
+    return setting("SNPPORTAL_COOKIE_PATH", "/")
+
+
 _current = contextvars.ContextVar("snpportal_release", default=None)  # I17: the release of this request or job
 
 
@@ -311,6 +317,18 @@ def utc(t=None):
     return datetime.fromtimestamp(time.time() if t is None else t, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
+def job_name(given, fallback):
+    """A job's name (job.json label): the one its user gave, spaces collapsed and at most 80 characters, else
+    `fallback`. Never logged: it can be a file's name."""
+    return " ".join(str(given or "").split())[:80] or fallback
+
+
+def default_name():
+    """The Score page's name for a new list: the date and time where the portal runs (the user's computer, on a local
+    install); choosing a file puts its name there instead (portal.js)."""
+    return datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+
+
 def limits():
     return {"threads": int(setting("SNPPORTAL_DUCKDB_THREADS", 2)), "memory_limit": str(setting("SNPPORTAL_DUCKDB_MEMORY", "2GB"))}
 
@@ -340,8 +358,8 @@ def sha256(path):
 @lru_cache(maxsize=64)
 def _cached(kind, path, mtime):
     p = Path(path)
-    if kind == "weights":
-        w = snpscore.load_weights(p)
+    if kind == "weights":  # unchecked: a job's snapshot was checked when it was scored, the rules in use at start (health)
+        w = snpscore.load_weights(p, check=False)
         if w and "presets" in w:
             w["presets"] = Presets(w["presets"])
         return w
@@ -358,10 +376,160 @@ def manifest(where=None):
     return _file("json", Path(where or release()) / "manifest.json") or {}
 
 
+def rules_file(where=None):
+    """The tier rules of a job's (or panel's) snapshot folder, else the rules in use (snpscore.score.rules_file: the
+    shipped weights.yaml, or the own copy SNPSCORE_WEIGHTS names)."""
+    return Path(where) / "weights.yaml" if where else snpscore.score.rules_file()
+
+
 def weights(where=None):
-    """weights.yaml of a job's snapshot folder, or snpscore's current one (None if missing); its presets also take
+    """weights.yaml of a job's snapshot folder, or the rules in use (None if missing); its presets also take
     Active-in keys (Presets)."""
-    return _file("weights", Path(where) / "weights.yaml" if where else snpscore.score.WEIGHTS)
+    return _file("weights", rules_file(where))
+
+
+def rules_sha256(where=None):
+    """sha256 of the rules of a snapshot folder (None when it kept none: a panel or project from before 2026-11-26),
+    else of the rules in use."""
+    return _file("sha256", rules_file(where))
+
+
+def pool_background(where=None):
+    """The current release's public background (pool/background.json from `snpscore pool`) when its pool was scored
+    with the same rules as the snapshot folder `where` (a job's), else the rules in use: tiers are only ever compared
+    with tiers made by the same rules. {} when there is no pool, or it was made for other rules or another release."""
+    bg = read_json(release() / "pool" / "background.json")
+    if not bg or bg.get("release") != manifest().get("version"):
+        return {}
+    if bg.get("weights_sha256") == rules_sha256(where):
+        return bg
+    own = read_json(own_background_file(rules_sha256(where))) if where else {}  # a job's own rules (rules.py)
+    return own if own.get("release") == bg["release"] and own.get("weights_sha256") == rules_sha256(where) else {}
+
+
+def own_background_file(sha):
+    """Where the public background tiered with the rules of hash `sha` is kept (own_background): in the results
+    folder, shared by every job with those rules."""
+    return results_dir() / ".backgrounds" / f"{manifest().get('version')}-{str(sha)[:16]}.json"
+
+
+def own_background(d, w):
+    """The release's public background with the job's own tiers (its rules are not those the pool was scored with:
+    the Tier rules mixer), so its Overview still compares with public SNPs: the pool's tiers and active states for
+    the job's rules, the rest (gene regions, MAF, flags) as the release's background.json has them. Two passes over
+    the pool, a few seconds; once per release and rules."""
+    pool, bg, sha = release() / "pool" / "pool.parquet", read_json(release() / "pool" / "background.json"), rules_sha256(d)
+    out = own_background_file(sha)
+    if not w or not pool.exists() or not bg or bg.get("release") != manifest().get("version") or bg.get("weights_sha256") == sha \
+            or out.exists():
+        return
+    from snpscore.pool import shares
+    con = connect([pool.parent])
+    try:
+        columns = [c for c, in con.execute(f"SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet({lit(pool)}))").fetchall()]
+        base = [c for c in columns if not c.startswith(("tier__", "tier_score__"))]
+        con.execute(f"CREATE VIEW p AS SELECT {', '.join(map(ident, base))} FROM read_parquet({lit(pool)})")
+        tiers = con.execute(f"SELECT tier, count(*) FROM ({scored_sql('p', w, base, 'all', d)}) GROUP BY 1 ORDER BY 1").fetchall()
+        conditions = [c for c in base if c.startswith("chromatin_") and c not in ("chromatin_id", "chromatin_summary")]
+        states = ", ".join(lit(s) for s in w.get("active_states") or [])
+        active = con.execute("SELECT " + ", ".join(f"avg(coalesce({ident(c)} IN ({states}), false)::INT)" for c in conditions)
+                             + " FROM p").fetchone() if conditions and states else ()
+    finally:
+        con.close()
+    made = {**bg, "tiers": {"all": shares(tiers)}, "weights_sha256": sha, "tiered_for": "own rules (rules.py)"}
+    made["active_by_condition"] = {c[len("chromatin_"):]: round(v, 6) for c, v in zip(conditions, active)} if active else {}
+    out.parent.mkdir(mode=0o700, exist_ok=True)
+    _write_json(out, made)
+
+
+@lru_cache(maxsize=8)
+def _states(path, mtime):
+    con = connect([Path(path).parent])
+    try:
+        columns = [c for c, in con.execute(f"SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet({lit(path)}))").fetchall()]
+        conditions = [c for c in columns if c not in ("chrom", "start", "end", "id", "summary")]
+        found = {s for c in conditions for s, in con.execute(f"SELECT DISTINCT {ident(c)} FROM read_parquet({lit(path)})").fetchall()
+                 if isinstance(s, str) and s}
+    finally:
+        con.close()
+    return [s for s in snpscore.score.STATES if s in found] + sorted(found - set(snpscore.score.STATES))
+
+
+@lru_cache(maxsize=8)
+def _conditions(path, mtime):
+    con = connect([Path(path).parent])
+    try:
+        columns = [c for c, in con.execute(f"SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet({lit(path)}))").fetchall()]
+    finally:
+        con.close()
+    return [c for c in columns if c not in ("chrom", "start", "end", "id", "summary")]
+
+
+def release_tissues(where=None):
+    """[(label, [condition prefixes])] of the tissues the release's chromatin layer has, in the portal's order; the
+    DevMap stages are one, 'Embryo stages'. The Tier rules mixer's Focus offers them."""
+    path = Path(where or release()) / "chromatin.parquet"
+    if not path.exists() and where:
+        path = release() / "chromatin.parquet"
+    try:
+        conditions = _conditions(str(path), path.stat().st_mtime) if path.exists() else []
+    except duckdb.Error:
+        return []
+    found = {c.split("_")[0] for c in conditions if c not in STAGES}
+    out = [(figures.tissue_name(t), [t]) for t in [*TISSUES, *sorted(found)] if t in found]
+    stages = [s for s in STAGES if s in conditions]
+    return list(dict(out).items()) + ([("Embryo stages", stages)] if stages else [])
+
+
+def focus(where=None):
+    """The condition prefixes a job's own rules focus on (its presets.all, the tissues the mixer's Focus ticked), []
+    for every condition (the standard)."""
+    w = weights(where) if where else None
+    return list(((w or {}).get("presets") or {}).get("all") or [])
+
+
+def focus_text(prefixes, where=None):
+    """How a focus reads: 'gill, head kidney', 'embryo stages', or with a maturity or sex too (condition names), 'brain +
+    gonad (mature females): 4 of 27 conditions'."""
+    if any(p not in TISSUES and p not in STAGES for p in prefixes):
+        every = chromatin_conditions(where)
+        chosen = [c for c in every if c.startswith(tuple(prefixes))]
+        tissues, maturity, sex = conditions_choice(chosen, every)
+        return f"{trait_label(selection_key(tissues, maturity, sex))}: {len(chosen)} of {len(every)} conditions"
+    stages = [p for p in prefixes if p in STAGES]
+    names = [figures.tissue_name(p).lower() for p in prefixes if p not in STAGES]
+    return ", ".join(names + (["embryo stages" if len(stages) == len(STAGES) else ", ".join(stages)] if stages else []))
+
+
+def release_states(where=None):
+    """The chromatin state labels the release's chromatin layer uses, in snpscore's order ([] without the layer)."""
+    path = Path(where or release()) / "chromatin.parquet"
+    if not path.exists() and where:
+        path = release() / "chromatin.parquet"
+    try:
+        return _states(str(path), path.stat().st_mtime) if path.exists() else []
+    except duckdb.Error:
+        return []
+
+
+def pool_file(where=None):
+    """pool/pool.parquet of the current release when it fits the rules of `where` (pool_background), else None."""
+    path = release() / "pool" / "pool.parquet"
+    return path if path.exists() and pool_background(where) else None
+
+
+def pool_note(where=None):
+    """Why the public background is left out ('' when it fits or the release has none): its pool was scored with
+    other rules than `where`'s, or than the rules in use."""
+    bg = read_json(release() / "pool" / "background.json")
+    if not bg or pool_background(where):
+        return ""
+    whose = "these results" if where else "the rules in use"
+    fix = ("restart the portal (salmo-snp serve builds it again for the rules in use)" if local()
+           else "rebuild the pool with the rules in use (snpscore pool --release <release> --if-stale)")
+    return (f"The public background is left out: the release's public SNPs were scored with other tier rules than "
+            f"{whose} (rules sha256 {str(bg.get('weights_sha256'))[:12]}, not {str(rules_sha256(where))[:12]}). To compare "
+            f"them, {fix}; results already made keep their own rules.")
 
 
 def score_layers(where=None):
@@ -369,6 +537,13 @@ def score_layers(where=None):
     snapshot or the current release; the label is the layer's `label`, else its name."""
     return [(layer["name"], layer.get("label") or layer["name"]) for layer in manifest(where).get("layers", [])
             if layer.get("format") == "variant_scores"]
+
+
+def score_log2(where=None):
+    """The score layers whose signed effect is a log2 fold change (ChromBPNet's: their description says so), so the
+    pages can say it as a percent change."""
+    return {layer["name"] for layer in manifest(where).get("layers", [])
+            if layer.get("format") == "variant_scores" and "log2" in (layer.get("description") or "")}
 
 
 def score_words(where=None):
@@ -394,10 +569,10 @@ def release_info():
 
 
 def release_changed(job):
-    """True when the current release's manifest or snpscore's weights differ from the job's snapshot (the rules it
-    started from: its own weights and score bands are no change of release)."""
-    return (job.get("manifest_sha256"), job.get("rules_sha256") or job.get("weights_sha256")) != (
-        _file("sha256", release() / "manifest.json"), _file("sha256", snpscore.score.WEIGHTS))
+    """True when the current release's manifest, or the rules in use, differ from those when the job was made (a job
+    with its own rules: the rules in use then, standard_sha256)."""
+    return (job.get("manifest_sha256"), job.get("standard_sha256") or job.get("weights_sha256")) != (
+        _file("sha256", release() / "manifest.json"), rules_sha256())
 
 
 def presets(where=None):
@@ -406,9 +581,12 @@ def presets(where=None):
     return [("all", trait_label("all"))] + [(t, trait_label(t)) for t in TISSUES] if weights(where) else []
 
 
-def trait_label(trait):
-    """The conditions tiers count, as people read them: 'all conditions', 'brain + gonad (mature females)'. A
-    weights.yaml preset name (older links, job.json) reads as its tissues."""
+def trait_label(trait, where=None):
+    """The conditions tiers count, as people read them: 'all conditions', 'brain + gonad (mature females)', or for a
+    job (`where`) whose own rules focus on some tissues, 'your focus: gill'. A weights.yaml preset name (older links,
+    job.json) reads as its tissues."""
+    if trait == "all" and where and focus(where):
+        return "your focus: " + focus_text(focus(where))
     sel = selection(trait if trait == "all" or selection(trait) else _as_key(trait))
     if sel and trait != "all":
         tissues, maturity, sex = sel
@@ -601,9 +779,20 @@ def local():
     return bool(setting("SNPPORTAL_LOCAL", False))
 
 
+KEEP_HOURS = 24 * 30  # results, Design panels and own tracks on a server (G, 2026-11-26: "for now, for a month")
+MIN_FREE_GB = 2  # PROVISIONAL: a server makes no new job with less disk free (SNPPORTAL_MIN_FREE_GB), as results stay a month
+
+
 def keep_seconds():
-    """How long results and Design panels are kept: SNPPORTAL_KEEP_HOURS (24), or None (until deleted) when local()."""
-    return None if local() else 3600 * float(setting("SNPPORTAL_KEEP_HOURS", 24))
+    """How long results and Design panels are kept: SNPPORTAL_KEEP_HOURS (KEEP_HOURS, 30 days), or None (until
+    deleted) when local()."""
+    return None if local() else 3600 * float(setting("SNPPORTAL_KEEP_HOURS", KEEP_HOURS))
+
+
+def keep_text():
+    """How long a server keeps results, in words for the pages: '30 days', '24 hours'."""
+    hours = float(setting("SNPPORTAL_KEEP_HOURS", KEEP_HOURS))
+    return f"{hours / 24:g} days" if hours >= 48 and hours % 24 == 0 else f"{hours:g} hours"
 
 
 def expires(key):
@@ -657,24 +846,31 @@ def position_choices():
 
 
 def create(src, suffix, input_kind="snps", preset="all", label="", input_format=None, synthetic=False, move=True,
-           positions=None, weights=None, cuts=None, conditions=None):
+           positions=None, rules=None, cuts_auto=False):
     """Make a job from the input file `src` (moved into the job folder, or copied if move=False) and queue it.
-    `positions` (a position_choices value): the input's positions are on another assembly. `weights` {term: weight}:
-    the user's own evidence weights (parse_weights) over the release's; `cuts`: their own score-band cut-offs
-    (parse_cuts; None: from the public SNPs, tier_cuts); `conditions`: the chromatin conditions whose states count
-    (parse_conditions; None: all of them). Returns the key. Raises QueueFull before creating anything when MAX_QUEUED
-    jobs are already waiting."""
+    `positions` (a position_choices value): the input's positions are on another assembly. `rules`: the text of the
+    browser's own tier rules (rules.for_job), else the rules in use; `cuts_auto`: their tier cut-offs were left blank,
+    so they are set from the public SNPs (tier_cuts). Returns the key. Raises QueueFull before creating anything when
+    MAX_QUEUED jobs are already waiting."""
     if executor() is not None and len(_queued) >= MAX_QUEUED:
         raise QueueFull()
+    if not local() and shutil.disk_usage(results_dir()).free < float(setting("SNPPORTAL_MIN_FREE_GB", MIN_FREE_GB)) * 1e9:
+        log.warning("job_refused reason=disk_space")  # results are kept a month, so a full disk would fail jobs halfway
+        raise InputError("The server is short of disk space for new results just now. Please try again later, or run "
+                         "the portal on your own computer (Run locally).")
+    from . import health
+    try:  # the rules in use, checked as at start: a mistake made in them while the portal runs is said before a job is made
+        health.rules()
+    except snpscore.RulesError as e:
+        raise InputError(f"Nothing can be scored until the portal's tier rules are corrected. {e}") from None
     key = uuid.uuid4()
     d = folder(key)
     d.mkdir(mode=0o700)
-    for kept in (release() / "manifest.json", snpscore.score.WEIGHTS):  # the job keeps the data and rules it was scored with
-        if kept.exists():
-            shutil.copyfile(kept, d / kept.name)
-    rules = sha256(d / "weights.yaml") if (d / "weights.yaml").exists() else None  # snpscore's, before the user's own
-    if weights or cuts or conditions:
-        set_weights(d, weights or {}, cuts, conditions)
+    for kept, name in ((release() / "manifest.json", "manifest.json"), (rules_file(), "weights.yaml")):
+        if kept.exists():  # the job keeps the data and the rules it was scored with
+            shutil.copyfile(kept, d / name)
+    if rules:  # the browser's own rules (rules.py), checked
+        (d / "weights.yaml").write_text(rules)
     (os.replace if move else shutil.copyfile)(src, d / f"input{suffix}")
     lock_down(d)
     now = time.time()
@@ -686,9 +882,10 @@ def create(src, suffix, input_kind="snps", preset="all", label="", input_format=
         "synthetic_input": bool(synthetic), "synthetic_layers": [x["name"] for x in snapshot.get("layers", []) if x.get("synthetic")],
         "release": snapshot.get("version"), "assembly": snapshot.get("assembly", "Ssal_v3.1"),
         "manifest_sha256": sha256(d / "manifest.json") if (d / "manifest.json").exists() else None,
-        "weights_sha256": sha256(d / "weights.yaml") if (d / "weights.yaml").exists() else None, "rules_sha256": rules,
-        **({"weights_custom": custom_weights(d)} if weights else {}), **({"cuts": {"now": cuts, "source": "own"}} if cuts else {}),
-        **({"conditions": custom_conditions(d)} if conditions else {}),
+        "weights_sha256": sha256(d / "weights.yaml") if (d / "weights.yaml").exists() else None,
+        "standard_sha256": rules_sha256(), "custom_rules": bool(rules),  # the rules in use now; the job's own or those
+        "focus": focus(d),  # the conditions its own rules focus on ([]: every condition)
+        **({"cuts": {"source": "public"}} if rules and cuts_auto else {}),  # cut-offs to set from the public SNPs
         "snpscore_version": _version("snpscore"), "duckdb_version": duckdb.__version__,
         "created": now, "created_utc": utc(now), "started": None, "heartbeat": now, "timings": {},
         "error_code": None, "error": None, **({"positions": positions} if positions and positions in dict(position_choices()) else {}),
@@ -698,30 +895,92 @@ def create(src, suffix, input_kind="snps", preset="all", label="", input_format=
     return key
 
 
-def submit(key, step=None):
-    """Queue a created job on the pool, or run it now when SNPPORTAL_WORKERS = 0. `step`: what to run (_run: score
-    it; _retier: tier it again with new weights)."""
+def submit(key):
+    """Queue a created job on the pool, or run it now when SNPPORTAL_WORKERS = 0."""
     pool = executor()
     if pool is None:
-        run(key, step)
+        run(key)
     else:
         _queued.add(str(key))
-        pool.submit(run, key, step)
+        pool.submit(run, key)
 
 
-def run(key, step=None):
-    """Annotate a job's input, precompute tiers for every preset and write summary.json (or `step`). Runs on the pool
-    (or inline), reading the release the job was created with (I17); never raises: failures end in state 'failed'
-    with an error_code and a message for the user."""
+def run(key, retier=False):
+    """Annotate a job's input, precompute tiers for every preset and write summary.json (with retier: only the
+    tiers, from the result it holds). Runs on the pool (or inline), reading the release the job was created with
+    (I17); never raises: failures end in state 'failed' with an error_code and a message for the user."""
     try:
         own = release_for(read_json(folder(key) / "job.json").get("release"))
     except ValueError:
         own = None
     token = _current.set(own or _current.get())
     try:
-        (step or _run)(key)
+        (_retier if retier else _run)(key)
     finally:
         _current.reset(token)
+
+
+def retier(key, text, cuts_auto=False):
+    """Tier finished results again with other rules (the Tier rules mixer's Apply, rules.py): `text` becomes the
+    job's weights.yaml (with `cuts_auto` its cut-offs then come from the public SNPs: tier_cuts), and its tiers,
+    Overview summary and own background are made again from the evidence its result holds, in the job queue (its
+    pages show the progress meanwhile). Files the old tiers made go (panels/, loci/). QueueFull when the queue is
+    full; InputError when the job is not finished."""
+    key = str(key)
+    d = folder(key)
+    if executor() is not None and len(_queued) >= MAX_QUEUED:
+        raise QueueFull()
+    with _lock:
+        job = read(key)
+        if not job or job.get("state") != "done":
+            raise InputError("These results are not finished yet.")
+        tmp = d / f".weights-{uuid.uuid4().hex}.yaml"
+        tmp.write_text(text)
+        tmp.chmod(0o600)
+        os.replace(tmp, d / "weights.yaml")
+        for cache in ("panels", "loci"):  # the Panel tab's designs, GWAS fine-mapping: made from the old tiers
+            shutil.rmtree(d / cache, ignore_errors=True)
+        now, own = time.time(), sha256(d / "weights.yaml")
+        update(key, state="queued", stage="tiers", heartbeat=now, weights_sha256=own, custom_rules=own != rules_sha256(),
+               standard_sha256=rules_sha256(), retiered_utc=utc(now), focus=focus(d),
+               cuts={"source": "public"} if cuts_auto and own != rules_sha256() else None)
+    log.info("job_retier job_ref=%s", job_ref(key))
+    pool = executor()
+    if pool is None:
+        run(key, retier=True)
+    else:
+        _queued.add(key)
+        pool.submit(run, key, True)
+
+
+def _retier(key):
+    key = str(key)
+    with _lock:
+        _queued.discard(key)
+        _running.add(key)
+    d, t0 = folder(key), time.time()
+    try:
+        if update(key, state="running", stage="tiers", heartbeat=t0) is None:
+            return
+        chip = read_json(d / "chip.json")
+        if chip.pop("results", None) is not None:  # a chip's comparison was made with the old tiers
+            _write_json(d / "chip.json", chip)
+        tier_cuts(key, d)  # own rules whose cut-offs were left blank: those from the public SNPs
+        n = precompute(d)
+        update(key, state="done", stage="done", n_rows=n, heartbeat=time.time())
+        log.info("job_retiered job_ref=%s seconds=%.1f", job_ref(key), time.time() - t0)
+    except Exception as e:  # noqa: BLE001 - as _run: a worker never dies, and only the exception's type is logged
+        update(key, state="failed", error_code="internal",
+               error="Something went wrong while tiering these results again. Please score the list again.")
+        log.error("job_retier_failed job_ref=%s exception=%s", job_ref(key), type(e).__name__)
+    finally:
+        with _lock:
+            _running.discard(key)
+            deleted = key in _deleted
+            _deleted.discard(key)
+        if deleted:
+            gc.collect()
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def _run(key):
@@ -751,10 +1010,8 @@ def _run(key):
         _annotate(src, d, progress)
         src.unlink(missing_ok=True)
         progress("tiers")
-        scores = tier_cuts(key, d)  # the user's own cut-offs, or with their own weights those from the public SNPs
+        tier_cuts(key, d)  # own rules whose cut-offs were left blank: those from the public SNPs
         n = precompute(d)
-        if custom(d):  # scored with the user's own rules: the public background's tiers under them too
-            public_tiers(d, scores)
         validation, extra = read_json(d / "validation.json"), {}
         if gwas:  # gwas.parquet: the statistics with alleles turned to Ssal_v3.1, joined to the result's rows
             progress("association")
@@ -798,15 +1055,16 @@ def _annotate(src, d, progress):
     params = inspect.signature(snpscore.annotate).parameters
     cap = int(setting("SNPPORTAL_MAX_SNPS", MAX_SNPS))
     job = read_json(d / "job.json")
+    rules = {"weights": d / "weights.yaml"} if (d / "weights.yaml").exists() else {}  # the job's own rules, not the file's now
     if job.get("input_kind") == "sv":  # structural variants: each scored by what it overlaps
         try:
-            snpscore.annotate_svs(src, release(), d / "result.parquet", progress=progress, max_svs=cap, **limits())
+            snpscore.annotate_svs(src, release(), d / "result.parquet", progress=progress, max_svs=cap, **limits(), **rules)
         finally:
             for name in ("validation.json", "rejects.tsv"):
                 if (d / f"result.{name}").exists():
                     os.replace(d / f"result.{name}", d / name)
         return
-    kwargs = {k: v for k, v in [("progress", progress), ("max_snps", cap), *limits().items()] if k in params}
+    kwargs = {k: v for k, v in [("progress", progress), ("max_snps", cap), *limits().items(), *rules.items()] if k in params}
     positions = job.get("positions")  # I18, I19: positions on another assembly
     if positions == "flank":
         kwargs["place_by_flank"] = True
@@ -829,7 +1087,7 @@ def precompute(d):
     con.execute(f"CREATE VIEW r AS SELECT * FROM read_parquet('{d / 'result.parquet'}', file_row_number=true)")
     columns = [c for c, in con.execute("SELECT column_name FROM (DESCRIBE r)").fetchall()]
     n = con.execute("SELECT count(*) FROM r").fetchone()[0]
-    w = snpscore.load_weights(d / "weights.yaml")
+    w = snpscore.load_weights(d / "weights.yaml", check=False)  # the job's snapshot, checked when it was scored
     if w and w.get("presets"):
         # A chain of projections, one per preset, each renaming its tier columns to <column>__<preset>: one streaming
         # pass with no joins, so 1.6M SNPs fit the 2 GB DuckDB limit. scored() replaces any tier columns it is given.
@@ -842,11 +1100,15 @@ def precompute(d):
             con.execute(f"CREATE VIEW c{i} AS SELECT * EXCLUDE ({', '.join(picked)}), "
                         + ", ".join(f"{c} AS {ident(r)}" for c, r in zip(picked, renamed)) + f" FROM ({sql})")
             view, cols, stored = f"c{i}", [c for c in cols if c not in TIER_COLUMNS] + renamed, stored + renamed
-        tmp = d / f".tiers-{uuid.uuid4().hex}.parquet"  # replaced in one step: a rescore never shows half a file
-        con.execute(f"COPY (SELECT file_row_number, {', '.join(map(ident, stored))} FROM {view}) "
-                    f"TO '{tmp}' (FORMAT parquet)")
+        tmp = d / f".tiers-{uuid.uuid4().hex}.parquet"  # whole or not at all: a page may read the old one meanwhile
+        con.execute(f"COPY (SELECT file_row_number, {', '.join(map(ident, stored))} FROM {view}) TO '{tmp}' (FORMAT parquet)")
         os.replace(tmp, d / "tiers.parquet")
     _write_json(d / "summary.json", summarise(con, d, columns, w))
+    con.close()
+    try:  # the job's own rules (the mixer): the public background with its tiers; the job never fails for it
+        own_background(d, w)
+    except (duckdb.Error, OSError, KeyError, TypeError) as e:
+        log.warning("own_background_failed job_ref=%s exception=%s", job_ref(d.name), type(e).__name__)
     return n
 
 
@@ -965,7 +1227,7 @@ def refresh_summary(d):
     con = connect([d], d)
     con.execute(f"CREATE VIEW r AS SELECT * FROM read_parquet('{d / 'result.parquet'}', file_row_number=true)")
     columns = [c for c, in con.execute("SELECT column_name FROM (DESCRIBE r)").fetchall()]
-    s = summarise(con, d, columns, snpscore.load_weights(d / "weights.yaml"))
+    s = summarise(con, d, columns, snpscore.load_weights(d / "weights.yaml", check=False))
     _write_json(d / "summary.json", s)
     return s
 
@@ -978,173 +1240,132 @@ def scored_sql(table, w, columns, preset, d):
     return snpscore.scored(table, w, columns, preset)
 
 
-# ---- the user's own weights (G, 2026-11-27): a weight per kind of evidence, 0 = not counted, chosen on the Score page
-# or in the Table; and the cut-offs between the score bands (G, 2026-11-27: users may set them, the default based on the
-# public SNPs). A job keeps the rules it was first scored with as weights.default.yaml and its own in weights.yaml,
-# which every page, download and report reads; the state lists and other rules stay weights.yaml's.
+# ---- cut-offs a user leaves blank (G, 2026-11-27: users may set the score bands' cut-offs, "the default based on the
+# public SNPs"): with tier rules of their own (rules.py, the Tier rules mixer) whose cut-offs they leave to the portal,
+# the cut-offs under which the release's public SNPs fall in the bands in about the shares the standard rules give them,
+# so that a band means the same rarity whatever the weights (DECISIONS #77). Set before the job is tiered
+# (tier_cuts) and written into its weights.yaml, which every page, download and report reads. ----
 
-WEIGHT_TERMS = (  # (weights.yaml term, the release layer it needs, its name on the pages), in the controls' order
-    ("active", "chromatin", "Active in a counted condition"),
-    ("active_elsewhere", "chromatin", "Active only in other conditions"),  # fires only when conditions are chosen
-    ("weak", "chromatin", "Weak state, active in none of them"),
-    ("coding", "region", "CDS: protein change or unknown"),
-    ("synonymous", "region", "CDS: synonymous"),
-    ("splice", "region", "Splice region"),
-    ("utr", "region", "UTR"),
-    ("constrained", "gerp", "GERP constrained"),
-    ("regbuild", "regbuild", "Ensembl regulatory, no peak"),
-    ("motif", "motif", "TF motif change in a peak"),
-    ("summit", "summit", "Near a strong ATAC summit"),
-    ("pike", "pike", "Aligns to pike"),
-    ("molqtl", "molqtl", "molQTL lead"),
-)
-MAX_WEIGHT = 9
-MAX_CUT = 99  # the highest cut-off a user may set
+def share_text(x):
+    """0.0038 -> '0.4%', 0.065 -> '6.5%', 0.15 -> '15%': a share of the public SNPs, to two figures."""
+    pct = 100 * float(x)
+    return f"{pct:.2g}%" if pct < 10 else f"{pct:.0f}%"
 
 
-def weight_terms(where=None):
-    """[(term, name, weight, default)] a user can set for a job folder (else the current release): the weights.yaml
-    terms whose layer the release has. The default is the weight the job was first scored with."""
-    w = (weights(where) or {}).get("weights") or {}
-    first = (_file("weights", Path(where) / "weights.default.yaml") or {}).get("weights") if where else None
-    layers = {layer["name"] for layer in manifest(where).get("layers", [])}
-    return [(t, name, w[t], (first or w).get(t, w[t])) for t, layer, name in WEIGHT_TERMS if t in w and layer in layers]
-
-
-def parse_weights(post, where=None):
-    """{term: weight} from a form's w_<term> fields where they differ from the defaults (weight_terms); blank fields
-    keep the default. Raises InputError unless each is a whole number from 0 to MAX_WEIGHT."""
-    out = {}
-    for term, name, _, default in weight_terms(where):
-        value = str(post.get(f"w_{term}") or "").strip()
-        if not value:
-            continue
-        if not value.isdecimal() or int(value) > MAX_WEIGHT:
-            raise InputError(f"Weight of '{name}': a whole number from 0 to {MAX_WEIGHT}.")
-        if int(value) != default:
-            out[term] = int(value)
-    return out
-
-
-def parse_cuts(post):
-    """The cut-offs [c1, c2, c3] of a form's cut_1, cut_2 and cut_3 fields, or None when all three are blank (they then
-    come from the public SNPs: tier_cuts). Raises InputError unless they are whole numbers, each lower than the one
-    before, from MAX_CUT down to 1."""
-    values = [str(post.get(f"cut_{i}") or "").strip() for i in (1, 2, 3)]
-    if not any(values):
+def public_scores(d=None, rules=None):
+    """{score: public SNPs} of the release's pool (its 3.4M common public sites) under the rules `rules` (else job folder
+    d's), over the conditions they count (2 to 3 s), or None without a pool. Scores have at most one decimal place."""
+    pool = release() / "pool" / "pool.parquet"
+    if not pool.exists():
         return None
-    if not all(v.isdecimal() for v in values) or not MAX_CUT >= int(values[0]) > int(values[1]) > int(values[2]) >= 1:
-        raise InputError(f"Score bands: three whole numbers, each lower than the one before, from {MAX_CUT} down to 1 "
-                         "(or all three blank).")
-    return [int(v) for v in values]
+    con = connect([pool.parent] + ([d] if d else []), d)
+    try:
+        columns = [c for c, in con.execute(f"SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet({lit(str(pool))}))").fetchall()]
+        base = [c for c in columns if not c.startswith(("tier__", "tier_score__"))]
+        sql = scored_sql(f"(SELECT {', '.join(map(ident, base))} FROM read_parquet({lit(str(pool))}))", rules or weights(d), base, "all", d)
+        return {round(float(s), 1): int(n) for s, n in con.execute(f"SELECT tier_score, count(*) FROM ({sql}) GROUP BY 1").fetchall()}
+    finally:
+        con.close()
 
 
-def first_rules(d):
-    """The rules job folder d was first scored with: weights.default.yaml, else (never changed) weights.yaml."""
-    first = d / "weights.default.yaml"
-    return snpscore.load_weights(first if first.exists() else d / "weights.yaml")
+def reference_shares(focus_on=None):
+    """The shares of the release's public SNPs scoring at or above each standard cut-off with the rules in use: over every
+    condition from its pool's background.json (about 1.1%, 6.8% and 25% in release 2026-11-25 with G's rules of
+    2026-11-26), or over the conditions of a focus (a scan of the pool); None without a pool made with those rules."""
+    if focus_on:
+        base = snpscore.load_weights(rules_file(), check=False)
+        rules = {**base, "presets": {**(base.get("presets") or {}), "all": list(focus_on)}}
+        scores = public_scores(None, rules) or {}
+        total = sum(scores.values())
+        shares = [sum(n for s, n in scores.items() if s >= c) / total for c in rules["tiers"]] if total else None
+        return shares if shares and shares[0] else None
+    tiers = (pool_background().get("tiers") or {}).get("all") or {}
+    counts = [int((tiers.get(str(t)) or {}).get("n") or 0) for t in (1, 2, 3, 4)]
+    total = sum(counts)
+    return [sum(counts[:k + 1]) / total for k in range(3)] if total and counts[0] else None
 
 
-def _write_weights(d, w):
-    """Job folder d's weights.yaml becomes the rules `w`: the first ones byte for byte when `w` is them (kept as
-    weights.default.yaml at the first change). True when it changed."""
-    default, now = d / "weights.default.yaml", d / "weights.yaml"
-    if w == snpscore.load_weights(now):
-        return False
-    if not default.exists():
-        shutil.copyfile(now, default)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")  # replaced whole: pages read it meanwhile
-    with os.fdopen(fd, "wb") as f:
-        f.write(default.read_bytes() if w == snpscore.load_weights(default) else
-                ("# The user's own weights or score bands (snpportal), over weights.default.yaml\n"
-                 + yaml.safe_dump(w, sort_keys=False)).encode())
-    os.replace(tmp, now)
-    return True
-
-
-def set_weights(d, chosen, cuts=None, conditions=None):
-    """Job folder d's weights.yaml: the rules it was first scored with, with `chosen` {term: weight} over their weights,
-    `cuts` (else the first ones) as their cut-offs and `conditions` (else all) the chromatin conditions whose states
-    count (G, 2026-11-28; snpscore reads its top-level `conditions` for 'all'); {}, None and None put the first file
-    back byte for byte. True when it changed."""
-    w = first_rules(d)
-    w["weights"].update({t: int(v) for t, v in chosen.items() if t in w["weights"]})
-    if cuts:
-        w["tiers"] = [int(c) for c in cuts]
-    if conditions:
-        w["conditions"] = list(conditions)
-    return _write_weights(d, w)
-
-
-def set_cuts(d, cuts):
-    """Only the cut-offs of job folder d's weights.yaml: `cuts`, or (None) those it was first scored with."""
-    w = snpscore.load_weights(d / "weights.yaml")
-    w["tiers"] = [int(c) for c in cuts] if cuts else first_rules(d)["tiers"]
-    return _write_weights(d, w)
-
-
-def custom_weights(d):
-    """{term: [weight, default]} where job folder d's weights differ from those it was first scored with; {} if none."""
-    if not (d / "weights.default.yaml").exists():
-        return {}
-    now = (snpscore.load_weights(d / "weights.yaml") or {}).get("weights") or {}
-    first = (snpscore.load_weights(d / "weights.default.yaml") or {}).get("weights") or {}
-    return {t: [now[t], first.get(t)] for t in now if now[t] != first.get(t)}
-
-
-def custom_cuts(d):
-    """[cut-offs, the first ones] when job folder d's cut-offs differ from those it was first scored with, else None."""
-    if not (d / "weights.default.yaml").exists():
+def cuts_from_public(scores, shares):
+    """The cut-offs c1 > c2 > c3 > 0 (scores the public SNPs have, or whole numbers up to one above the top) under which
+    their shares scoring at or above each come closest (by ratio) to `shares` (reference_shares): with the standard
+    rules, the standard cut-offs themselves. `scores` {score: public SNPs}; a tie keeps the higher cut-off. None when no
+    public SNP scores above 0."""
+    total, top = sum(scores.values()), max(scores, default=0)
+    if not total or top <= 0:
         return None
-    now, first = (snpscore.load_weights(d / "weights.yaml") or {}).get("tiers"), first_rules(d).get("tiers")
-    return [now, first] if now != first else None
+    values = sorted({s for s in scores if s > 0} | set(range(1, int(top) + 2)), reverse=True)  # the scores, and whole numbers
+    above = {c: sum(n for s, n in scores.items() if s >= c) / total for c in values}  # the share scoring c or more
+    miss = [{c: abs(math.log(above[c] / s)) if above[c] and s else 50.0 for c in above} for s in shares]
+    best = None
+    for i, c1 in enumerate(values):  # from the highest: a tie keeps the higher cut-off
+        for j in range(i + 1, len(values)):
+            for k in range(j + 1, len(values)):
+                cost = miss[0][c1] + miss[1][values[j]] + miss[2][values[k]]
+                if best is None or cost < best[0] - 1e-12:
+                    best = (cost, [c1, values[j], values[k]])
+    return [int(c) if float(c).is_integer() else c for c in best[1]] if best else None
 
 
-def custom_conditions(d):
-    """The chromatin conditions job folder d's states count when the user chose them (G, 2026-11-28), else None (all)."""
-    return list((snpscore.load_weights(d / "weights.yaml") or {}).get("conditions") or []) or None
+def _set_tiers(d, cuts):
+    """Job folder d's weights.yaml with `cuts` as its tier cut-offs: its tiers line rewritten, the rest of the file
+    (and its comments) kept."""
+    path = d / "weights.yaml"
+    line = f"tiers: [{', '.join(str(c) for c in cuts)}]  # set from the public SNPs (the cut-offs were left blank)"
+    text, n = re.subn(r"(?m)^tiers:.*$", line, path.read_text(), count=1)
+    if not n or yaml.safe_load(text).get("tiers") != list(cuts):  # not one line: write the rules as data
+        text = yaml.safe_dump({**yaml.safe_load(path.read_text()), "tiers": list(cuts)}, default_flow_style=None, sort_keys=False)
+    tmp = d / f".weights-{uuid.uuid4().hex}.yaml"
+    tmp.write_text(text)
+    tmp.chmod(0o600)
+    os.replace(tmp, path)
 
 
-def custom(d):
-    """True when job folder d is tiered with rules of the user's (weights, cut-offs or conditions) instead of its first
-    ones."""
-    return bool(custom_weights(d) or custom_cuts(d) or custom_conditions(d))
+def tier_cuts(key, d):
+    """Before job `key` is tiered with tier rules of its user's whose cut-offs were left blank (job.json cuts.source
+    'public'): the cut-offs from the public SNPs (cuts_from_public, aiming at the standard rules' shares over the same
+    focus) written into its weights.yaml, and job.json's cuts saying what they reach. Rules that score as the standard
+    ones (a focus alone) keep the standard cut-offs (DECISIONS #78, PROVISIONAL)."""
+    job = read_json(d / "job.json")
+    if (job.get("cuts") or {}).get("source") != "public":
+        return
+    w, base = weights(d) or {}, snpscore.load_weights(rules_file(), check=False) or {}
+    scoring = ("weights", "active_states", "weak_states", "summit", "variant_scores")
+    if all(w.get(k) == base.get(k) for k in scoring):
+        update(key, cuts={"source": "standard", "now": w.get("tiers")})
+        return
+    scores, shares = public_scores(d), reference_shares(focus(d))
+    picked = cuts_from_public(scores, shares) if scores and shares else None
+    if not picked:
+        update(key, cuts={"source": "none", "now": w.get("tiers")})  # no pool: the cut-offs the rules have
+        return
+    _set_tiers(d, picked)
+    total = sum(scores.values())
+    update(key, weights_sha256=sha256(d / "weights.yaml"),
+           cuts={"source": "public", "now": picked, "target": [round(x, 6) for x in shares],
+                 "shares": [round(sum(n for s, n in scores.items() if s >= c) / total, 6) for c in picked]})
 
 
-# ---- the chromatin conditions whose states count (G, 2026-11-28: "selecting which biological condition we wish to have
-# the function states count ... similar to the column filter of the chromatin column"): tissues, maturity and sex, as
-# the Table's Chromatin filter chooses them; all of them by default. A rule, kept in the job's weights.yaml like the
-# weights, so every page, download and the public SNPs' cut-offs follow it. ----
+def cuts_text(job):
+    """'tier cut-offs 6/4/2, set from the public SNPs (0.4% of them score 6 or more, 6.4% 4 and 15% 2)' for a job whose
+    cut-offs its rules left blank, else ''."""
+    c = job.get("cuts") or {}
+    if c.get("source") != "public" or not c.get("now"):
+        return ""
+    reached = [f"{share_text(x)} {v}" for x, v in zip(c.get("shares") or [], c["now"])]
+    return ("tier cut-offs " + "/".join(map(str, c["now"])) + ", set from the public SNPs"
+            + (f" ({reached[0].replace(' ', ' of them score ', 1)} or more, {reached[1]} and {reached[2]})" if len(reached) == 3 else ""))
+
+
+# ---- the conditions a focus counts (G, 2026-11-28: "selecting which biological condition we wish to have the function
+# states count ... similar to the column filter of the chromatin column"): the mixer's Focus chooses tissues, maturity
+# and sex as the Table's Chromatin filter does; the job's presets.all holds the tissues, or the condition names when a
+# maturity or sex narrows them (snpscore reads them as prefixes). ----
 
 def chromatin_conditions(where=None):
     """The chromatin conditions of a job folder's release (else the current one), in the portal's order."""
     layer = next((x for x in manifest(where).get("layers", []) if x["name"] == "chromatin"), {})
     found = [c for c in layer.get("columns", []) if c not in ("summary", "id")]
     return [c for c in CONDITIONS if c in found] + [c for c in found if c not in CONDITIONS]
-
-
-def _choice_fields(post):
-    get = post.getlist if hasattr(post, "getlist") else (lambda k: (post.get(k) or "").replace(" ", "+").split("+"))
-    tissues = [t for t in get("cond_tissue") if t in TISSUES]
-    maturity = post.get("cond_maturity") if post.get("cond_maturity") in MATURITIES else None
-    sex = post.get("cond_sex") if post.get("cond_sex") in SEXES else None
-    return tissues, maturity, sex
-
-
-def parse_conditions(post, where=None):
-    """The chromatin conditions a form's cond_tissue (repeated, or '+'-joined), cond_maturity and cond_sex choose, in
-    order; None for all of them (nothing chosen, or a choice that covers them all). Raises InputError when the choice
-    leaves no condition of the release."""
-    tissues, maturity, sex = _choice_fields(post)
-    every = chromatin_conditions(where)
-    if not every or not (tissues or maturity or sex):
-        return None
-    prefixes = tuple(selection_prefixes(selection_key(tissues, maturity, sex)))
-    chosen = [c for c in every if c.startswith(prefixes)]
-    if not chosen:
-        raise InputError("Chromatin states count in: no condition of this release is in that choice of tissue, maturity "
-                         "and sex (head kidney and the embryo stages have no maturity or sex).")
-    return None if len(chosen) == len(every) else chosen
 
 
 def conditions_choice(chosen, every):
@@ -1159,232 +1380,23 @@ def conditions_choice(chosen, every):
     return tissues, None, None
 
 
-def conditions_text(chosen, where=None):
-    """'all 27 conditions' or 'brain + gonad (mature females): 4 of 27 conditions', for notes and provenance."""
-    every = chromatin_conditions(where)
-    if not chosen:
-        return f"all {len(every)} conditions"
-    tissues, maturity, sex = conditions_choice(chosen, every)
-    return f"{trait_label(selection_key(tissues, maturity, sex))}: {len(chosen)} of {len(every)} conditions"
-
-
-def conditions_controls(where=None, chosen=None):
-    """The weights' conditions control (_weights.html): the release's tissues (ticked as `chosen` has them), maturity
-    and sex, and how many conditions count; None for a release without chromatin states."""
+def focus_controls(where=None, focus_on=None):
+    """The mixer's Focus (_mixer.html): the release's conditions with their tissue, maturity and sex (portal.js turns a
+    choice into the focus), the tissues (ticked as `focus_on` has them), maturity and sex; None without chromatin
+    states."""
     every = chromatin_conditions(where)
     if not every:
         return None
+    chosen = [c for c in every if c.startswith(tuple(focus_on))] if focus_on else []
     tissues, maturity, sex = conditions_choice(chosen, every) if chosen else ([], None, None)
-    per = {t: sum(1 for c in every if figures.condition_label(c)[0] == t) for t in TISSUES}
-    return {"tissues": [(t, figures.tissue_name(t), t in tissues, per[t]) for t in TISSUES if per[t]],
+    per = {t: [c for c in every if figures.condition_label(c)[0] == t] for t in TISSUES}
+    return {"conditions": [{"name": c, "tissue": figures.condition_label(c)[0],
+                            "maturity": next((m for m in MATURITIES if f"_{m}_" in f"_{c}_"), ""),
+                            "sex": next((x for x in SEXES if c.endswith(f"_{x}")), "")} for c in every],
+            "tissues": [(t, figures.tissue_name(t), t in tissues, len(per[t]), ",".join(per[t] if t == "Embryo" else [t]))
+                        for t in TISSUES if per[t]],
             "maturity": [("", "any", not maturity)] + [(x, x.lower(), x == maturity) for x in MATURITIES],
-            "sex": [("", "any", not sex)] + [(x, x.lower(), x == sex) for x in SEXES],
-            "n": len(chosen or every), "of": len(every), "custom": bool(chosen)}
-
-
-def weights_text(custom):
-    """'Aligns to pike 1 (default 0) · ...' for a job's custom_weights."""
-    names = {t: name for t, _, name in WEIGHT_TERMS}
-    return " · ".join(f"{names.get(t, t)} {v} (default {first})" for t, (v, first) in custom.items())
-
-
-def cuts_text(job):
-    """How a job's score bands were cut, for its note and its downloads: 'your own score bands 6+ · 4–5 · 1–3 · 0
-    (default 5+ · ...)', 'score bands 6+ · ..., set from the public SNPs (0.4% of them score 6+, 6.4% 4+ and 15% 1+)'
-    or 'score bands at the default cut-offs'."""
-    c = job.get("cuts") or {}
-    if not c.get("now"):
-        return "score bands at the default cut-offs"
-    now = " · ".join(figures.bands(c["now"]).values())
-    if c.get("source") == "own":
-        return f"your own score bands {now}" + (f" (default {' · '.join(figures.bands(c['first']).values())})" if c.get("first") else "")
-    if c.get("source") == "public":
-        reached = [f"{share_text(x)} {v}+" for x, v in zip(c.get("shares") or [], c["now"])]
-        return (f"score bands {now}, set from the public SNPs" + (f" ({reached[0].replace(' ', ' of them score ', 1)}, "
-                                                                  f"{reached[1]} and {reached[2]})" if len(reached) == 3 else ""))
-    return f"score bands {now}"
-
-
-def rules_text(job):
-    """'Chromatin states count in liver: 4 of 27 conditions; scored with your own weights: ...; score bands ...' when
-    job.json says the job has rules of the user's, else ''."""
-    custom, conditions = job.get("weights_custom") or {}, job.get("conditions")
-    if not (custom or job.get("cuts") or conditions):
-        return ""
-    parts = [f"chromatin states count in {conditions_text(conditions)}"] if conditions else []  # the page's release: the job's
-    if custom or job.get("cuts"):
-        parts.append(("scored with your own weights: " + weights_text(custom) + "; " if custom else "scored with ") + cuts_text(job))
-    text = "; ".join(parts)
-    return text[0].upper() + text[1:]
-
-
-def share_text(x):
-    """0.0038 -> '0.4%', 0.065 -> '6.5%', 0.15 -> '15%': a share of the public SNPs, to two figures."""
-    pct = 100 * float(x)
-    return f"{pct:.2g}%" if pct < 10 else f"{pct:.0f}%"
-
-
-def reference_shares(d=None):
-    """The shares of the release's public SNPs scoring at or above each default cut-off under the default weights:
-    over all conditions from its pool's background.json (about 0.38%, 6.5% and 15% in release 2026-11-25), or, when
-    job folder d counts conditions of the user's, over those (a scan of the pool); None without a pool."""
-    if d is not None and custom_conditions(d):
-        first = {**first_rules(d), "conditions": custom_conditions(d)}
-        scores = public_scores(d, first)
-        total = sum((scores or {}).values())
-        cuts = first.get("tiers") or figures.default_cuts()
-        shares = [sum(n for s, n in scores.items() if s >= c) / total for c in cuts] if total else None
-        return shares if shares and shares[0] else None
-    tiers = (read_json(release() / "pool" / "background.json").get("tiers") or {}).get("all") or {}
-    counts = [int((tiers.get(str(t)) or {}).get("n") or 0) for t in (1, 2, 3, 4)]
-    total = sum(counts)
-    return [sum(counts[:k + 1]) / total for k in range(3)] if total and counts[0] else None
-
-
-def public_scores(d, rules=None):
-    """{score: public SNPs} of the release's pool (its 3.4M common public sites) under job folder d's rules (or `rules`),
-    over the conditions they count (2 to 3 s), or None without a pool."""
-    pool = release() / "pool" / "pool.parquet"
-    if not pool.exists():
-        return None
-    con = connect([pool.parent, d], d)
-    columns = [c for c, in con.execute(f"SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet({lit(str(pool))}))").fetchall()]
-    sql = scored_sql(f"read_parquet({lit(str(pool))})", rules or weights(d), columns, "all", d)
-    return {int(s): int(n) for s, n in con.execute(f"SELECT tier_score, count(*) FROM ({sql}) GROUP BY 1").fetchall()}
-
-
-def cuts_from_public(scores, shares):
-    """The cut-offs c1 > c2 > c3 >= 1 under which the public SNPs' shares scoring at or above each come closest (by
-    ratio) to `shares`, the defaults' (reference_shares): with the default weights the default cut-offs themselves.
-    `scores` {score: public SNPs}; a tie keeps the higher cut-off. None when no public SNP scores 1 or more."""
-    total = sum(scores.values())
-    top = max(scores, default=0)
-    if not total or top < 1:
-        return None
-    above, n = {}, 0
-    for c in range(top + 1, 0, -1):  # the share of the public SNPs scoring c or more, for every cut-off up to top + 1
-        n += scores.get(c, 0)
-        above[c] = n / total
-    miss = [{c: abs(math.log(above[c] / s)) if above[c] and s else 50.0 for c in above} for s in shares]
-    best = None
-    for c1 in above:  # from the highest: a tie keeps the higher cut-off
-        for c2 in (c for c in above if c < c1):
-            for c3 in (c for c in above if c < c2):
-                cost = miss[0][c1] + miss[1][c2] + miss[2][c3]
-                if best is None or cost < best[0] - 1e-12:
-                    best = (cost, [c1, c2, c3])
-    return best[1] if best else None
-
-
-def tier_cuts(key, d):
-    """Before job `key` is tiered: its cut-offs in weights.yaml, the user's own (job.json cuts.source 'own'), else
-    with weights of the user's those from the public SNPs (cuts_from_public), else the first ones; and job.json's
-    `cuts` saying which. Returns the public SNPs' scores when it read them (public_scores), else None."""
-    job = read_json(d / "job.json")
-    own = (job.get("cuts") or {}).get("source") == "own" and (job.get("cuts") or {}).get("now")
-    scores = shares = picked = None
-    if own:
-        set_cuts(d, own)
-    elif custom_weights(d):  # conditions alone keep the default cut-offs (DECISIONS #70, PROVISIONAL)
-        scores, shares = public_scores(d), reference_shares(d)
-        picked = cuts_from_public(scores, shares) if scores and shares else None
-        set_cuts(d, picked)
-    else:
-        set_cuts(d, None)
-    now, first = (weights(d) or {}).get("tiers"), first_rules(d).get("tiers")
-    if own and (now != first or custom_weights(d)):
-        record = {"now": now, "first": first, "source": "own"}
-    elif picked:
-        total = sum(scores.values())
-        record = {"now": now, "first": first, "source": "public", "target": [round(x, 6) for x in shares],
-                  "shares": [round(sum(n for s, n in scores.items() if s >= c) / total, 6) for c in now]}
-    else:
-        record = None
-    update(key, cuts=record)
-    return scores
-
-
-def rescore(key, chosen, cuts=None, conditions=None):
-    """Tier finished job `key` again with the user's weights {term: weight} ({}: its defaults), cut-offs (`cuts`;
-    None: from the public SNPs) and conditions (None: all), on the pool like a scoring run, so its pages show progress
-    meanwhile. False when the job already has these rules."""
-    d = folder(key)
-    previous, job, own = (d / "weights.yaml").read_bytes(), read(key), list(cuts) if cuts else None
-    was = (job.get("cuts") or {}).get("now") if (job.get("cuts") or {}).get("source") == "own" else None
-    if dict(first_rules(d)["weights"], **chosen) == (weights(d) or {}).get("weights") and own == was \
-            and (list(conditions) if conditions else None) == custom_conditions(d):
-        return False
-    set_weights(d, chosen, own, conditions)
-    (d / ".weights.previous").write_bytes(previous)
-    update(key, state="queued", stage="queued", heartbeat=time.time(),
-           cuts={"now": own, "source": "own"} if own else None, **({"cuts_before": job.get("cuts")} if job.get("cuts") else {}))
-    submit(key, _retier)
-    return True
-
-
-def _retier(key):
-    """rescore()'s run: drops what was made from the old tiers (designed panels, GWAS loci, chip comparisons), settles
-    the cut-offs (tier_cuts), writes tiers.parquet and summary.json again and, for rules other than the first ones, the
-    public background's tiers under them (public_tiers.json). On a failure the job goes back to its earlier rules and
-    says so."""
-    key = str(key)
-    with _lock:
-        _queued.discard(key)
-        _running.add(key)
-    d, t0 = folder(key), time.time()
-    try:
-        if update(key, state="running", stage="tiers", started=t0, heartbeat=t0) is None:
-            return
-        for cache in ("panels", "loci"):
-            shutil.rmtree(d / cache, ignore_errors=True)
-        chip = read_json(d / "chip.json")
-        if chip.pop("results", None) is not None:
-            _write_json(d / "chip.json", chip)
-        (d / "public_tiers.json").unlink(missing_ok=True)
-        try:
-            scores = tier_cuts(key, d)
-            n = precompute(d)
-            if custom(d):
-                public_tiers(d, scores)
-            error = None
-        except Exception as e:  # noqa: BLE001 - the earlier rules and tiers come back; the page says so
-            log.error("rescore_failed job_ref=%s exception=%s", job_ref(key), type(e).__name__)
-            os.replace(d / ".weights.previous", d / "weights.yaml")
-            update(key, cuts=read(key).get("cuts_before"))
-            n = precompute(d)
-            try:
-                if custom(d):
-                    public_tiers(d)
-            except Exception:  # noqa: BLE001 - the Overview then shows no public background for these rules
-                log.error("public_tiers_failed job_ref=%s", job_ref(key))
-            error = "Scoring with these weights failed, so the results keep their earlier weights."
-        (d / ".weights.previous").unlink(missing_ok=True)
-        update(key, state="done", stage="done", n_rows=n, weights_sha256=sha256(d / "weights.yaml"),
-               weights_custom=custom_weights(d), conditions=custom_conditions(d), weights_error=error, cuts_before=None)
-        log.info("job_rescored job_ref=%s n_rows=%s seconds=%.1f", job_ref(key), n, time.time() - t0)
-    finally:
-        with _lock:
-            _running.discard(key)
-        try:
-            lock_down(d)
-        except FileNotFoundError:
-            pass
-
-
-def public_tiers(d, scores=None):
-    """public_tiers.json: the tier counts of the release's public background (its pool) under job folder d's own
-    rules, from `scores` (public_scores, read again when None), so the Overview compares like with like; nothing
-    without a pool."""
-    scores = public_scores(d) if scores is None else scores
-    if not scores:
-        return
-    t1, t2, t3 = weights(d)["tiers"]
-    counts = {1: 0, 2: 0, 3: 0, 4: 0}
-    for s, k in scores.items():
-        counts[1 if s >= t1 else 2 if s >= t2 else 3 if s >= t3 else 4] += k
-    n = sum(counts.values()) or 1
-    _write_json(d / "public_tiers.json", {"weights_sha256": sha256(d / "weights.yaml"), "scores": {str(s): k for s, k in sorted(scores.items())},
-                                          "tiers": {str(t): {"n": k, "share": round(k / n, 6)} for t, k in counts.items() if k}})
+            "sex": [("", "any", not sex)] + [(x, x.lower(), x == sex) for x in SEXES], "of": len(every)}
 
 
 def ident(name):
@@ -1429,8 +1441,8 @@ def _version(package):
         return None
 
 
-def create_from_rows(rows, label, preset="all", kind="from_rows", input_format="rows", synthetic=False, weights=None, cuts=None,
-                     positions=None, conditions=None):
+def create_from_rows(rows, label, preset="all", kind="from_rows", input_format="rows", synthetic=False, rules=None,
+                     positions=None, cuts_auto=False):
     """Make a job from rows of (chrom, pos, id, ref, alt), e.g. a gene or interval candidate list. Returns the key."""
     fd, tmp = tempfile.mkstemp(dir=results_dir(), prefix=".rows-", suffix=".tsv")
     try:
@@ -1438,8 +1450,8 @@ def create_from_rows(rows, label, preset="all", kind="from_rows", input_format="
             f.write("chrom\tpos\tid\tref\talt\n")
             for row in rows:
                 f.write("\t".join("" if v is None else str(v).replace("\t", " ") for v in row) + "\n")
-        return create(Path(tmp), ".tsv", kind, preset, label, input_format, synthetic, weights=weights, cuts=cuts,
-                      positions=positions, conditions=conditions)
+        return create(Path(tmp), ".tsv", kind, preset, label, input_format, synthetic, rules=rules, positions=positions,
+                      cuts_auto=cuts_auto)
     finally:
         Path(tmp).unlink(missing_ok=True)
 
@@ -1505,7 +1517,7 @@ def parse_sv_paste(text, limit):
     return rows
 
 
-def create_from_sv_rows(rows, label, preset="all", input_format="paste", weights=None, cuts=None, conditions=None):
+def create_from_sv_rows(rows, label, preset="all", input_format="paste", rules=None, cuts_auto=False):
     """Make an SV job from rows of (chrom, start, end, svtype, id), 1-based and inclusive. Returns the key."""
     fd, tmp = tempfile.mkstemp(dir=results_dir(), prefix=".rows-", suffix=".tsv")
     try:
@@ -1513,7 +1525,7 @@ def create_from_sv_rows(rows, label, preset="all", input_format="paste", weights
             f.write("chrom\tstart\tend\tsvtype\tid\n")
             for row in rows:
                 f.write("\t".join("" if v is None else str(v).replace("\t", " ") for v in row) + "\n")
-        return create(Path(tmp), ".tsv", "sv", preset, label, input_format, weights=weights, cuts=cuts, conditions=conditions)
+        return create(Path(tmp), ".tsv", "sv", preset, label, input_format, rules=rules, cuts_auto=cuts_auto)
     finally:
         Path(tmp).unlink(missing_ok=True)
 
@@ -1537,7 +1549,7 @@ def delete(key):
 
 
 def cleanup():
-    """Delete job folders whose job.json is older than SNPPORTAL_KEEP_HOURS (default 24), Design panel folders whose
+    """Delete job folders whose job.json is older than SNPPORTAL_KEEP_HOURS (default 30 days), Design panel folders whose
     'created' marker is, and stray upload files; nothing on a local install. Safe to run concurrently: anything already
     gone is skipped. Returns the number of entries removed."""
     if keep_seconds() is None:
@@ -1569,15 +1581,13 @@ def provenance(job, trait=None, filters=None):
     lines = [
         f"salmobase functional SNP portal, exported {utc()}",
         f"release {job.get('release')} ({job.get('assembly', 'Ssal_v3.1')}); manifest sha256 {job.get('manifest_sha256')}; "
-        f"weights sha256 {job.get('weights_sha256')}",
+        f"weights sha256 {job.get('weights_sha256')}" + (" (your own tier rules, set in the portal)" if job.get("custom_rules") else ""),
         f"snpscore {job.get('snpscore_version')}; duckdb {job.get('duckdb_version')}; job created {job.get('created_utc')}",
-        f"conditions {conditions_text(job['conditions']) if job.get('conditions') else trait_label(trait)}; "
-        f"filters: {', '.join(f'{k}={v}' for k, v in (filters or {}).items()) or 'none'}",
+        f"conditions {('your focus: ' + focus_text(job['focus'])) if trait == 'all' and job.get('focus') else trait_label(trait)}; filters: {', '.join(f'{k}={v}' for k, v in (filters or {}).items()) or 'none'}",
         "tier rules PROVISIONAL (prototype weights, under review)",
     ]
-    custom = job.get("weights_custom") or {}
-    if custom or job.get("cuts"):  # the user's own weights and score bands (G, 2026-11-27)
-        lines.insert(-1, ("your own weights: " + weights_text(custom) + "; " if custom else "") + cuts_text(job))
+    if cuts_text(job):  # own rules whose cut-offs were left blank (G, 2026-11-27)
+        lines.insert(-1, cuts_text(job))
     if job.get("synthetic_input") or job.get("synthetic_layers"):
         lines.append("SYNTHETIC: built from synthetic test data, not real results")
     cli = cli_trait(trait)
@@ -1585,6 +1595,6 @@ def provenance(job, trait=None, filters=None):
     if sv:
         lines.insert(-1, "structural variants: each scored by the evidence it overlaps (snpscore sv), the weights as for SNPs")
     lines.append(f"equivalent command: snpscore {'sv' if sv else 'annotate'} <your list> --release <release {job.get('release')}> --trait "
-                 + ("all, with the job's weights.yaml (its own list of conditions)" if job.get("conditions") else
+                 + ("all --weights <the job's weights.yaml: your own tier rules>" if job.get("custom_rules") else
                     cli or f"all (the portal scored tiers for {trait_label(trait)}, which snpscore has no name for)"))
     return ["# " + line for line in lines]

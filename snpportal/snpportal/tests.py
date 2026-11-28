@@ -45,6 +45,10 @@ class PaletteTest(SimpleTestCase):
         self.assertGreaterEqual(palette.contrast(palette.ACCENT, palette.WHITE), 4.5)
         self.assertGreaterEqual(palette.contrast(palette.SYNTHETIC[1], palette.SYNTHETIC[2]), 4.5)
 
+    def test_states_are_snpscores(self):  # one list of chromatin state names: a rules file is checked against it
+        for scheme, colours in palette.STATE_PALETTES.items():
+            self.assertEqual(set(colours), set(snpscore.score.STATES), scheme)
+
     def test_state_palette_switch(self):
         from . import locus_svg
         try:
@@ -330,120 +334,74 @@ class PortalTest(SimpleTestCase):
         self.assertFalse((self.results / old).exists())
         self.assertFalse(stray.exists())
 
-    def test_own_weights(self):
-        """G, 2026-11-27: a list is scored with the Score page's evidence weights; the Table's Weights control rescores
-        the whole result (tiers, summary, a note on every tab, the downloads' provenance); Defaults puts the job's own
-        file back byte for byte; a weight out of range changes nothing."""
-        self.assertIn('name="w_active"', self.client.get(reverse("snpportal:upload")).content.decode())  # the Score page's fold
+    def post_rules(self, rules, **fields):
+        """A list scored with this browser's own tier rules (the mixer's JSON, as portal.js sends it)."""
         with open(FIXTURE / "snps.vcf", "rb") as f:
-            key = self.key(self.client.post(reverse("snpportal:upload"), {"snps": f, "w_active": "0"}))
-        d, url, rescore = self.results / key, reverse("snpportal:results", args=[key]), reverse("snpportal:rescore", args=[key])
-        self.assertEqual(jobs.read(key)["weights_custom"], {"active": [0, 3]})
+            return self.key(self.client.post(reverse("snpportal:upload"), {"snps": f, "rules": json.dumps(rules), **fields}))
 
-        def weights_used():  # the weight of every term that fired, and whether each score is their sum
-            rows = duckdb.sql(f"SELECT tier_score__all, list_transform(tier_terms__all, lambda x: [x.term, x.weight::VARCHAR]) "
-                              f"FROM read_parquet('{d / 'tiers.parquet'}')").fetchall()
-            return ({t: int(w) for _, terms in rows for t, w in terms},
-                    all(s == sum(int(w) for _, w in terms) for s, terms in rows))
-        used, summed = weights_used()
-        self.assertEqual((used.get("active"), summed), (0, True))
-        table = self.client.get(url, {"tab": "table"}).content.decode()
-        self.assertIn("Scored with your own weights: Active in a counted condition 0 (default 3)", table)
-        self.assertIn("Weights: yours", table)
-        original = (d / "weights.default.yaml").read_bytes()
-        self.client.post(rescore, {"reset": "1", "next": "table"})  # Defaults
-        self.assertEqual(((d / "weights.yaml").read_bytes(), jobs.read(key)["weights_custom"]), (original, {}))
-        self.assertEqual(weights_used()[0].get("active"), 3)
-        self.assertNotIn("Scored with your own weights", self.client.get(url, {"tab": "overview"}).content.decode())
-        self.assertIn("weights_error=1", self.client.post(rescore, {"w_pike": "2", "w_motif": "12"}).url)  # 12: out of range
-        self.assertEqual((d / "weights.yaml").read_bytes(), original)
-        self.client.post(rescore, {"w_constrained": "4", "next": "export"})
-        self.assertEqual(weights_used()[0].get("constrained"), 4)
-        tsv = b"".join(self.client.get(reverse("snpportal:download", args=[key]), {"format": "tsv"}).streaming_content).decode()
-        self.assertIn("# your own weights: GERP constrained 4 (default 2)", tsv)
-
-    def test_own_conditions(self):
-        """G, 2026-11-28: the evidence weights choose which conditions the chromatin states count (tissues, maturity,
-        sex, as the Chromatin filter picks them). The job's weights.yaml lists them and every tier follows: liver alone
-        scores as the liver preset does; the note, the Weights menu and the downloads say so; Defaults counts all again
-        byte for byte; a choice with no condition changes nothing."""
+    def test_focus_by_condition(self):
+        """G, 2026-11-28: the mixer's Focus chooses the conditions the chromatin states count by tissue, maturity and sex,
+        as the Chromatin filter does (the job's presets.all: condition names with a maturity or sex, else tissues). Liver
+        alone scores as the liver preset does, and the note, the Weights button and the downloads say so."""
         page = self.client.get(reverse("snpportal:upload")).content.decode()
-        self.assertIn('name="cond_tissue" value="Liver"', page)  # the Score page's fold
-        with open(FIXTURE / "snps.vcf", "rb") as f:
-            key = self.key(self.client.post(reverse("snpportal:upload"), {"snps": f, "cond_tissue": "Liver"}))
-        d, url, rescore = self.results / key, reverse("snpportal:results", args=[key]), reverse("snpportal:rescore", args=[key])
+        self.assertIn('data-focus-maturity', page)  # the mixer's Focus: tissues, then maturity and sex
+        self.assertIn('data-bs-target="#sp-mixer">Adjust or upload your own', page)  # Evidence weights opens it
         liver = [c for c in jobs.CONDITIONS if c.startswith("Liver_")]
-        self.assertEqual((jobs.read(key)["conditions"], jobs.weights(d)["conditions"]), (liver, liver))
-        same = duckdb.sql(f"SELECT bool_and(tier_score__all = tier_score__liver), bool_or(list_contains(list_transform(tier_terms__all, "
-                          f"lambda x: x.term), 'active_elsewhere')) FROM read_parquet('{d / 'tiers.parquet'}')").fetchall()[0]
-        self.assertEqual(same, (True, True))  # liver alone = the liver preset; active only elsewhere fires now
+        key = self.post_rules({"focus": liver})
+        d, url = self.results / key, reverse("snpportal:results", args=[key])
+        self.assertEqual((jobs.read(key)["focus"], jobs.focus(d)), (liver, liver))
+        same = duckdb.sql(f"SELECT bool_and(tier_score__all = tier_score__liver) FROM read_parquet('{d / 'tiers.parquet'}')").fetchall()[0][0]
+        self.assertTrue(same)  # liver alone = the liver preset
         table = self.client.get(url, {"tab": "table"}).content.decode()
-        self.assertIn("Chromatin states count in liver: 4 of", table)
-        self.assertIn('name="cond_tissue" value="Liver" checked', table)  # the Weights menu has the choice
-        self.assertNotIn("The release has changed", table)
+        self.assertIn("Weights: yours", table)
+        self.assertIn("focus: liver: 4 of", table)
         tsv = b"".join(self.client.get(reverse("snpportal:download", args=[key]), {"format": "tsv"}).streaming_content).decode()
-        self.assertIn("# conditions liver: 4 of", tsv)
-        self.assertIn("weights_error=1", self.client.post(rescore, {"cond_tissue": "HeadKidney", "cond_maturity": "Mature"}).url)
-        self.assertEqual(jobs.weights(d)["conditions"], liver)  # nothing changed
-        self.client.post(rescore, {"cond_tissue": ["Brain", "Gonad"], "cond_sex": "Female", "next": "table"})
-        self.assertEqual(jobs.read(key)["conditions"], [c for c in jobs.CONDITIONS if c.startswith(("Brain_", "Gonad_")) and c.endswith("_Female")])
-        self.client.post(rescore, {"reset": "1", "next": "table"})  # Defaults: every condition, the first file back
-        self.assertEqual(((d / "weights.yaml").read_bytes(), jobs.read(key).get("conditions")), ((d / "weights.default.yaml").read_bytes(), None))
+        self.assertIn("# conditions your focus: liver: 4 of", tsv)
+        mature = [c for c in jobs.CONDITIONS if c.startswith(("Brain_", "Gonad_")) and "_Mature_" in c]
+        self.assertEqual(jobs.focus_text(mature), "brain + gonad (mature): 4 of 27 conditions")
+        self.assertEqual(jobs.focus_text(["Gill", "HeadKidney"]), "gill, head kidney")
 
-    def test_own_score_bands(self):
-        """G, 2026-11-27: users set the cut-offs between the score bands (Score page, Table); left blank with weights of
-        their own, the cut-offs come from the public SNPs (the shares the default bands hold of them); a bad set
-        changes nothing."""
-        self.assertIn('name="cut_1"', self.client.get(reverse("snpportal:upload")).content.decode())
-        with open(FIXTURE / "snps.vcf", "rb") as f:
-            key = self.key(self.client.post(reverse("snpportal:upload"), {"snps": f, "cut_1": "4", "cut_2": "2", "cut_3": "1"}))
-        d, url, rescore = self.results / key, reverse("snpportal:results", args=[key]), reverse("snpportal:rescore", args=[key])
-        self.assertEqual((jobs.weights(d)["tiers"], jobs.read(key)["cuts"]["source"]), ([4, 2, 1], "own"))
-        tiers = duckdb.sql(f"SELECT DISTINCT tier__all, tier_score__all >= 4, tier_score__all >= 2 FROM read_parquet('{d / 'tiers.parquet'}')").fetchall()
-        self.assertTrue(all((t == 1) == four and (t <= 2) == two for t, four, two in tiers))
-        table = self.client.get(url, {"tab": "table"}).content.decode()
-        self.assertIn("Scored with your own score bands 4+ · 2–3 · 1 · 0 (default 5+ · 3–4 · 1–2 · 0).", table)
-        self.assertIn('name="cut_1" value="4"', table)  # the user's own stay in the fields
-        self.assertNotIn("The release has changed", table)  # rules of the user's are no change of release
-        self.assertIn("Score 4+", self.client.get(url).content.decode())  # the Overview's bands are the job's
-        self.assertIn("weights_error=1", self.client.post(rescore, {"cut_1": "2", "cut_2": "3", "cut_3": "1"}).url)
-        self.assertEqual(jobs.weights(d)["tiers"], [4, 2, 1])
-        original = (d / "weights.default.yaml").read_bytes()
-        self.client.post(rescore, {"next": "table"})  # all blank, with the default weights: the first rules again
-        self.assertEqual(((d / "weights.yaml").read_bytes(), jobs.read(key).get("cuts")), (original, None))
+    def test_cut_offs_left_blank(self):
+        """G, 2026-11-27 (DECISIONS #77): rules of a user's with their cut-offs left blank (tiers: null) take those from
+        the public SNPs, the shares the rules in use give them; rules that score as the rules in use keep the standard
+        cut-offs (#78). Apply does the same to finished results."""
+        standard = jobs.weights()["tiers"]
+        key = self.post_rules({"tiers": None})  # no other change: the standard rules
+        self.assertEqual((jobs.weights(self.results / key)["tiers"], jobs.read(key).get("cuts")), (standard, None))
         pool = self.release / "pool"
         pool.mkdir(exist_ok=True)
-        try:  # SYNTHETIC public pool: the fixture's own SNPs, its background's tiers under the default rules
-            shutil.copyfile(d / "result.parquet", pool / "pool.parquet")
-            counts = dict(duckdb.sql(f"SELECT tier__all, count(*) FROM read_parquet('{d / 'tiers.parquet'}') GROUP BY 1").fetchall())
-            (pool / "background.json").write_text(json.dumps({"tiers": {"all": {str(t): {"n": n} for t, n in counts.items()}}}))
-            self.client.post(rescore, {"w_constrained": "4"})
+        try:  # SYNTHETIC public pool: the fixture's own SNPs, its background's tiers under the rules in use
+            d0 = self.results / key
+            shutil.copyfile(d0 / "result.parquet", pool / "pool.parquet")
+            counts = dict(duckdb.sql(f"SELECT tier__all, count(*) FROM read_parquet('{d0 / 'tiers.parquet'}') GROUP BY 1").fetchall())
+            (pool / "background.json").write_text(json.dumps({"release": jobs.manifest().get("version"), "weights_sha256": jobs.rules_sha256(),
+                                                              "tiers": {"all": {str(t): {"n": n} for t, n in counts.items()}}}))
+            weights = {**jobs.weights()["weights"], "constrained": 4}
+            key = self.post_rules({"weights": weights, "tiers": None})
+            d = self.results / key
             cuts, picked = jobs.read(key)["cuts"], jobs.cuts_from_public(jobs.public_scores(d), jobs.reference_shares())
             self.assertEqual((cuts["source"], cuts["now"], jobs.weights(d)["tiers"]), ("public", picked, picked))
-            self.assertIn(", set from the public SNPs (", self.client.get(url).content.decode())
+            self.assertIn("set from the public SNPs", self.client.get(reverse("snpportal:results", args=[key])).content.decode())
+            focus_only = self.post_rules({"focus": ["Liver"], "tiers": None})
+            self.assertEqual(jobs.read(focus_only)["cuts"]["source"], "standard")
+            back = self.client.post(reverse("snpportal:rules_apply", args=[key]), {"rules": json.dumps({"tiers": None}), "tab": "table"})
+            self.assertEqual(back.status_code, 302)  # the standard rules again, cut-offs left blank: the standard ones
+            self.assertEqual((jobs.weights(d)["tiers"], (jobs.read(key).get("cuts") or {}).get("source")), (standard, None))
         finally:
             shutil.rmtree(pool)
+            shutil.rmtree(self.results / ".backgrounds", ignore_errors=True)  # the public background under these rules
 
-    def test_score_page_names_and_remembers(self):
+    def test_score_page_names(self):
         """G, 2026-11-27: a list takes the Name box's name (blank: its file or the date), and is renamed from the Score
-        page's list; the weights and bands a browser scored with fill its next form, marked custom; pasted positions
-        convert from another assembly as a file's do; the regions form keeps its bands."""
+        page's list; pasted positions convert from another assembly as a file's do."""
         upload = reverse("snpportal:upload")
-        response = self.client.post(upload, {"paste": "25 28996360 C T", "label": "  My   list ", "w_pike": "1", "cut_1": "6",
-                                              "cut_2": "3", "cut_3": "2"})
+        response = self.client.post(upload, {"paste": "25 28996360 C T", "label": "  My   list "})
         key = self.key(response)
         self.client.get(response.url)  # opened: on this browser's list
         self.assertEqual(jobs.read(key)["label"], "My list")
-        self.assertEqual(response.cookies["snp_weights"].value, "w_pike:1,cut_1:6,cut_2:3,cut_3:2")
-        page = self.client.get(upload).content.decode()
-        self.assertIn('Evidence weights <span class="sp-fold-what" data-custom>custom</span>', page)
-        self.assertIn('name="w_pike" value="1"', page)
-        self.assertIn('name="cut_1" value="6"', page)
         self.assertEqual(self.client.post(reverse("snpportal:rename", args=[key]), {"label": "Renamed", "next": "score"}).url, upload)
         self.assertEqual(jobs.read(key)["label"], "Renamed")
         self.assertIn(">Renamed</a>", self.client.get(upload).content.decode())
-        self.client.post(upload, {"paste": "25 28996360 C T"})  # the default weights again: forgotten
-        self.assertNotIn("data-custom", self.client.get(upload).content.decode())
         lifted = dict(jobs.position_choices())
         other = next((v for v in lifted if v not in ("", "flank")), None)
         if other:
@@ -451,24 +409,17 @@ class PortalTest(SimpleTestCase):
             self.assertEqual((job["positions"], job["label"][:7]), (other, "Pasted "))
         if "flank" in lifted:
             self.assertEqual(self.client.post(upload, {"paste": "25 28996360", "positions": "flank"}).status_code, 400)
-        regions = self.client.post(reverse("snpportal:candidates"), {"targets": "25:28990000-29000000", "cut_1": "6", "cut_2": "3",
-                                                                     "cut_3": "1"})
-        self.assertEqual(jobs.read(self.key(regions))["cuts"]["now"], [6, 3, 1])
 
     def test_cuts_from_public(self):
-        """The cut-offs from the public SNPs: the default bands' shares give the default cut-offs back, doubled weights
-        doubled cut-offs; a tie keeps the higher cut-off; fields are three falling whole numbers or all blank."""
+        """The cut-offs from the public SNPs: the standard bands' shares give the standard cut-offs back, doubled weights
+        doubled cut-offs, decimal scores decimal cut-offs; a tie keeps the higher cut-off."""
         public = {0: 850, 1: 85, 2: 20, 3: 30, 4: 10, 5: 3, 6: 2}
         shares = [5 / 1000, 45 / 1000, 150 / 1000]  # scoring 5+, 3+ and 1+
         self.assertEqual(jobs.cuts_from_public(public, shares), [5, 3, 1])
         self.assertEqual(jobs.cuts_from_public({2 * s: n for s, n in public.items()}, shares), [10, 6, 2])
+        self.assertEqual(jobs.cuts_from_public({round(1.5 * s, 1): n for s, n in public.items()}, shares), [7.5, 4.5, 1.5])
         self.assertEqual(jobs.cuts_from_public({0: 90, 3: 10}, shares), [3, 2, 1])
         self.assertIsNone(jobs.cuts_from_public({0: 100}, shares))
-        self.assertEqual((jobs.parse_cuts({"cut_1": "6", "cut_2": "3", "cut_3": "1"}), jobs.parse_cuts({})), ([6, 3, 1], None))
-        for bad in ({"cut_1": "6"}, {"cut_1": "3", "cut_2": "3", "cut_3": "1"}, {"cut_1": "6", "cut_2": "3", "cut_3": "0"},
-                    {"cut_1": "100", "cut_2": "3", "cut_3": "1"}, {"cut_1": "6", "cut_2": "x", "cut_3": "1"}):
-            with self.assertRaises(jobs.InputError):
-                jobs.parse_cuts(bad)
 
     def test_local_install_keeps_results(self):
         """salmo-snp serve (SNPPORTAL_LOCAL): the Score page says once that the results stay on this computer (the
@@ -485,7 +436,19 @@ class PortalTest(SimpleTestCase):
             os.utime(self.results / key / "job.json", (old, old))
             self.assertEqual(jobs.cleanup(), 0)
             self.assertTrue((self.results / key).exists())
-        self.assertIsNotNone(jobs.expires(key))  # the public site still deletes after 24 h
+        self.assertIsNotNone(jobs.expires(key))  # a server still deletes, after 30 days (KEEP_HOURS)
+
+    def test_a_month_on_a_server(self):
+        """Results stay 30 days on a server (G, 2026-11-26) and the pages say so from the setting; a server short of
+        disk space makes no new job, and says why."""
+        self.assertEqual(jobs.keep_text(), "30 days")
+        self.assertContains(self.client.get(reverse("snpportal:upload")), "Results are kept for 30 days")
+        key = jobs.create_from_rows([("25", 28996360, "vgll3", "C", "T")], "Kept")
+        self.assertAlmostEqual(jobs.expires(key) - time.time(), 30 * 86400, delta=60)
+        with override_settings(SNPPORTAL_KEEP_HOURS=24):
+            self.assertEqual(jobs.keep_text(), "24 hours")
+        with mock.patch.object(jobs.shutil, "disk_usage", return_value=mock.Mock(free=10 ** 9)):
+            self.assertContains(self.paste("25 28996360 C T"), "short of disk space", status_code=400)
 
     def test_release_edit_keeps_job_tiers_and_shows_banner(self):
         key = self.key(self.upload())
@@ -498,6 +461,97 @@ class PortalTest(SimpleTestCase):
             tiers = dict((t, n) for t, n in results.open_result(mock.Mock(GET=QueryDict()), key)[0].execute(
                 "SELECT tier, count(*) FROM v GROUP BY 1").fetchall())
             self.assertEqual({str(t): n for t, n in tiers.items()}, before["all"])
+
+    def test_own_tier_rules(self):
+        """Your own tier rules (G, 2026-11-26): the standard file to download, a file or the mixer's values checked
+        (each mistake named), a list scored with them, its tiers previewed and applied again on the fly."""
+        import yaml
+        page = self.client.get(reverse("snpportal:upload")).content.decode()
+        for part in ('id="sp-mixer"', 'id="sp-rules-standard"', 'data-term="active"', "data-sp-rules", "Adjust or upload your own"):
+            self.assertIn(part, page)
+        standard = snpscore.score.WEIGHTS.read_text()
+        got = self.client.get(reverse("snpportal:rules_standard"))
+        self.assertEqual(got.content.decode(), standard)
+        self.assertIn("attachment", got["Content-Disposition"])
+        check = lambda **post: self.client.post(reverse("snpportal:rules_check"), post).json()  # noqa: E731
+        ok = check(text=standard.replace("  active: 3", "  active: 5"))
+        self.assertEqual((ok["ok"], ok["rules"]["weights"]["active"], ok["changes"]), (True, 5, ["Active state 3 → 5"]))
+        self.assertIn("assay", ok["unused"])  # a whole weights.yaml: only its scoring blocks (and the focus) are used
+        self.assertNotIn("presets", ok["unused"])  # its presets.all is the focus; the others are the standard's
+        for text, said in ((standard.replace("  splice: 3", "  splice: three"), "'splice' is 'three'"),
+                           ("weights: &w {active: 3}\ntiers: *w\n", "anchors"), ("presetz: {}\n", "unknown block 'presetz'"),
+                           (standard.replace("  active: 3", "  active: 1000"), "at most 99"),  # G, 2026-11-26: below 100
+                           (standard.replace("  active: 3", "  active: 2.25"), "one decimal place")):
+            bad = check(text=text)
+            self.assertFalse(bad["ok"], said)
+            self.assertIn(said, " ".join(bad["problems"]))
+        tenth = check(text=standard.replace("  active: 3", "  active: 2.5").replace("tiers: [5, 3, 1]", "tiers: [5, 3, 0.5]"))
+        self.assertEqual((tenth["ok"], tenth["rules"]["weights"]["active"], tenth["rules"]["tiers"]), (True, 2.5, [5, 3, 0.5]))
+        mine = {**yaml.safe_load(standard), "weights": {**yaml.safe_load(standard)["weights"], "coding": 7}}
+        mine = {k: mine[k] for k in ("weights", "tiers", "active_states", "weak_states", "summit", "variant_scores")}
+        refused = self.client.post(reverse("snpportal:upload"), {"paste": "25 28996360 C T", "rules": json.dumps({**mine, "tiers": [1, 3, 5]})})
+        self.assertContains(refused, "Your tier rules can&#x27;t be used: tiers: [1, 3, 5]", status_code=400)
+        key = self.key(self.client.post(reverse("snpportal:upload"), {"paste": "25 28996360 C T\n26 19138923 A G",
+                                                                       "rules": json.dumps(mine)}))
+        d, job = self.results / key, jobs.read(key)
+        own = (d / "weights.yaml").read_text()
+        self.assertIn("  coding: 7            # CDS change to the protein", own)  # the standard file's comments kept
+        self.assertEqual(yaml.safe_load(own)["weights"]["coding"], 7)
+        self.assertTrue(job["custom_rules"])
+        page = self.client.get(reverse("snpportal:results", args=[key])).content.decode()
+        self.assertIn("Tiers from your own tier rules (Coding 3 → 7)", page)
+        self.assertNotIn("The release has changed since", page)  # own rules are not a changed release
+        self.assertIn('data-preview="', page)
+        preview = self.client.post(reverse("snpportal:rules_preview", args=[key]), {"rules": json.dumps(
+            {**mine, "weights": {**mine["weights"], "coding": 3}})}).json()
+        self.assertTrue(preview["ok"])
+        self.assertEqual(sum(preview["new"].values()), sum(preview["now"].values()))
+        before = jobs.read_json(d / "summary.json")["tiers"]["all"]
+        self.assertEqual(self.client.post(reverse("snpportal:rules_apply", args=[key]), {"rules": ""}).status_code, 302)  # the standard
+        self.assertEqual((d / "weights.yaml").read_text(), standard)
+        self.assertFalse(jobs.read(key)["custom_rules"])
+        after = jobs.read_json(d / "summary.json")["tiers"]["all"]
+        self.assertEqual({str(t): n for t, n in after.items() if n}, {t: n for t, n in preview["new"].items() if n})
+        self.assertNotEqual(before, after)  # coding 7 made a tier 1 of the vgll3 missense SNP
+        self.assertEqual(preview["moved"], 1)
+        focused = {**mine, "focus": ["Brain"], "weights": {**mine["weights"], "active_elsewhere": 0}}  # one tissue only
+        got = check(rules=json.dumps(focused))
+        self.assertEqual((got["ok"], got["rules"]["focus"]), (True, ["Brain"]))
+        self.assertEqual(got["changes"][0], "focus: brain")
+        self.assertIn("Brian", " ".join(check(rules=json.dumps({**focused, "focus": ["Brian"]}))["problems"]))
+        key = self.key(self.client.post(reverse("snpportal:upload"), {"paste": "25 28996360 C T", "rules": json.dumps(focused)}))
+        self.assertEqual(yaml.safe_load((self.results / key / "weights.yaml").read_text())["presets"]["all"], ["Brain"])
+        self.assertEqual(jobs.read(key)["focus"], ["Brain"])
+        page = self.client.get(reverse("snpportal:results", args=[key])).content.decode()
+        self.assertIn("focus: brain", page)  # the note on the job's own rules
+        self.assertIn('data-focus="Brain"', page)  # the mixer's Focus
+        download = self.client.post(reverse("snpportal:rules_download"), {"rules": json.dumps(mine)})
+        self.assertEqual(yaml.safe_load(download.content)["weights"]["coding"], 7)
+        self.assertTrue(download.content.decode().startswith("# Your own tier rules"))
+
+    def test_names_and_renaming(self):
+        """The Score page's forms name the results: the date and time, or the file's name (G, 2026-11-26); and the list
+        of this browser's results renames them."""
+        page = self.client.get(reverse("snpportal:upload")).content.decode()
+        self.assertIn(f'value="{jobs.default_name()[:13]}', page)  # the date and the hour, preset
+        self.assertIn('data-job-name', page)  # a chosen file's name replaces it (portal.js)
+        key = self.key(self.client.post(reverse("snpportal:upload"), {"paste": "25 28996360 C T", "name": "  Smolt   chip  "}))
+        self.assertEqual(jobs.read(key)["label"], "Smolt chip")
+        blank = self.key(self.client.post(reverse("snpportal:upload"), {"paste": "25 28996360 C T", "name": ""}))
+        self.assertTrue(jobs.read(blank)["label"].startswith("Pasted "))  # no name given: as before
+        with open(FIXTURE / "snps.vcf", "rb") as f:
+            named = self.key(self.client.post(reverse("snpportal:upload"), {"snps": f, "name": "x" * 200}))
+        self.assertEqual(jobs.read(named)["label"], "x" * 80)
+        listed = self.client.get(reverse("snpportal:results", args=[key]))  # opening results lists them
+        self.assertEqual(self.client.post(reverse("snpportal:rename", args=[key]), {"name": "Smolt chip v2", "next": "score"}).url,
+                         reverse("snpportal:upload"))  # from the Score page's list; the results page's edit icon returns there
+        self.assertEqual(jobs.read(key)["label"], "Smolt chip v2")
+        self.assertContains(self.client.get(reverse("snpportal:upload")), "Smolt chip v2")
+        self.client.post(reverse("snpportal:rename", args=[key]), {"name": "   "})  # a blank name changes nothing
+        self.assertEqual(jobs.read(key)["label"], "Smolt chip v2")
+        self.assertEqual(self.client.get(reverse("snpportal:rename", args=[key])).status_code, 405)
+        self.assertEqual(self.client.post(reverse("snpportal:rename", args=[uuid.uuid4()]), {"name": "x"}).status_code, 404)
+        self.assertEqual(listed.status_code, 200)
 
     def test_score_page_lists_this_browsers_results(self):
         a = jobs.create_from_rows([("25", 28996360, "vgll3", "C", "T")], "First list")

@@ -4,5 +4,5 @@
    turns on hover. Blank: the server names it. Context: prefix.{% endcomment %}
 <div class="sp-go-row"><label for="{{ prefix }}-name">Name</label>
   <input class="form-control form-control-sm" id="{{ prefix }}-name" name="label" maxlength="80" autocomplete="off"
-         {% if prefix == 'regions' %}placeholder="Named after the genes or regions"{% else %}data-job-name placeholder="Today's date, or the file's name"{% endif %}>
+         {% if prefix == 'regions' %}placeholder="Named after the genes or regions"{% else %}value="{{ default_name }}" data-job-name placeholder="Today's date, or the file's name"{% endif %}>
   <button class="btn btn-primary sp-go" type="submit">Score</button></div>

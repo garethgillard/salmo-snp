@@ -22,7 +22,7 @@
          data-bs-target="#pane-{{ value }}" role="tab" aria-controls="pane-{{ value }}" aria-selected="{% if tab == value %}true{% else %}false{% endif %}">{{ label }}</a></li>{% endfor %}
   </ul>
   <div class="tab-content">
-    <form class="tab-pane{% if tab == 'file' %} active{% endif %}" id="pane-file" role="tabpanel" aria-labelledby="tab-file" method="post" action="{% url 'snpportal:upload' %}" enctype="multipart/form-data">
+    <form class="tab-pane{% if tab == 'file' %} active{% endif %}" id="pane-file" role="tabpanel" aria-labelledby="tab-file" method="post" action="{% url 'snpportal:upload' %}" enctype="multipart/form-data" data-sp-rules>
       {% csrf_token %}
       <div class="sp-drop" data-drop-for="snps-file">
         {% icon 'upload' %}
@@ -39,7 +39,7 @@
       {% include 'snpportal/_score_button.html' with prefix='file' %}
       {% include 'snpportal/_weights_fold.html' with prefix='file' %}
     </form>
-    <form class="tab-pane{% if tab == 'sv' %} active{% endif %}" id="pane-sv" role="tabpanel" aria-labelledby="tab-sv" method="post" action="{% url 'snpportal:upload' %}" enctype="multipart/form-data">
+    <form class="tab-pane{% if tab == 'sv' %} active{% endif %}" id="pane-sv" role="tabpanel" aria-labelledby="tab-sv" method="post" action="{% url 'snpportal:upload' %}" enctype="multipart/form-data" data-sp-rules>
       {% csrf_token %}<input type="hidden" name="kind" value="sv">
       <div class="sp-drop" data-drop-for="sv-file">
         {% icon 'upload' %}
@@ -56,7 +56,7 @@
       {% include 'snpportal/_score_button.html' with prefix='sv' %}
       {% include 'snpportal/_weights_fold.html' with prefix='sv' %}
     </form>
-    <form class="tab-pane{% if tab == 'gwas' %} active{% endif %}" id="pane-gwas" role="tabpanel" aria-labelledby="tab-gwas" method="post" action="{% url 'snpportal:gwas_score' %}" enctype="multipart/form-data">
+    <form class="tab-pane{% if tab == 'gwas' %} active{% endif %}" id="pane-gwas" role="tabpanel" aria-labelledby="tab-gwas" method="post" action="{% url 'snpportal:gwas_score' %}" enctype="multipart/form-data" data-sp-rules>
       {% csrf_token %}
       <div class="sp-drop" data-drop-for="gwas-file">
         {% icon 'upload' %}
@@ -68,7 +68,7 @@
       {% include 'snpportal/_score_button.html' with prefix='gwas' %}
       {% include 'snpportal/_weights_fold.html' with prefix='gwas' %}
     </form>
-    <form class="tab-pane{% if tab == 'regions' %} active{% endif %}" id="pane-regions" role="tabpanel" aria-labelledby="tab-regions" method="post" action="{% url 'snpportal:candidates' %}">
+    <form class="tab-pane{% if tab == 'regions' %} active{% endif %}" id="pane-regions" role="tabpanel" aria-labelledby="tab-regions" method="post" action="{% url 'snpportal:candidates' %}" data-sp-rules>
       {% csrf_token %}
       <label class="sp-or" for="targets">Genes, positions or intervals, one per line</label>
       <textarea class="form-control sp-paste" id="targets" name="targets" rows="4" required aria-describedby="targets-help"
@@ -89,7 +89,7 @@
 <aside class="sp-home-side sp-mine-box" aria-label="Examples, your results and panels">
   {% if tries %}<section class="sp-home-try" aria-labelledby="try-h"><h2 id="try-h">Try an example</h2>
   <div class="sp-try" id="try-it">
-  {% for ex in tries %}<form method="post" action="{% if ex.gwas %}{% url 'snpportal:gwas_score' %}{% else %}{% url 'snpportal:upload' %}{% endif %}">{% csrf_token %}
+  {% for ex in tries %}<form method="post" action="{% if ex.gwas %}{% url 'snpportal:gwas_score' %}{% else %}{% url 'snpportal:upload' %}{% endif %}" data-sp-rules>{% csrf_token %}
     {% if ex.gwas %}<input type="hidden" name="trait" value="all">{% endif %}{% if ex.sv %}<input type="hidden" name="kind" value="sv">{% endif %}
     <button class="btn btn-sm btn-outline-secondary" type="submit" name="example" value="{{ ex.name }}" title="{{ ex.title }}: {{ ex.what }}">{{ ex.chip }}{% if ex.detail %} <span>{{ ex.detail }}</span>{% endif %}</button>
   </form>{% endfor %}
@@ -120,9 +120,10 @@
     <span class="sp-mine-meta">{% if p.species %}<span>{{ p.species }}</span> &middot; {% endif %}{% if p.n is not None %}{{ p.n|thousands }} SNPs &middot; {% endif %}{% if p.version %}version {{ p.version }}{% if p.when %}, {{ p.when }}{% endif %}{% endif %}{% if p.unsaved %}{% if p.version %} &middot; {% endif %}changes not saved{% endif %}</span>
   </li>{% endfor %}</ul>
   {% else %}<p class="sp-mine-none">None yet: {% if local %}panels you save on the <a href="{% url 'snpportal:design_panel' %}">Design panel</a> are listed here.{% else %}your <a href="{% url 'snpportal:design_panel' %}">Design panel</a> is listed here.{% endif %}</p>{% endif %}
-  {% if not local %}<p class="sp-home-note">A Design panel is kept in this browser for {{ keep_hours }} h; saving panels needs the portal on your own computer: <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
+  {% if not local %}<p class="sp-home-note">A Design panel is kept in this browser for {{ keep_hours }}; saving panels needs the portal on your own computer: <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.</p>{% endif %}
 </aside>
-  <p class="sp-home-note sp-home-foot" id="privacy">{% if local %}Running locally: results stay in {{ results_dir }}, until deleted.{% else %}Results are kept for {{ keep_hours }} h; anyone with their link can open them.
+  <p class="sp-home-note sp-home-foot" id="privacy">{% if local %}Running locally: results stay in {{ results_dir }}, until deleted.{% else %}Results are kept for {{ keep_hours }}; anyone with their link can open them.
   Confidential? <a href="{% url 'snpportal:run_locally' %}">Run it locally</a>.{% endif %}</p>
 </div>
+{% include 'snpportal/_mixer.html' %}
 {% endblock main %}

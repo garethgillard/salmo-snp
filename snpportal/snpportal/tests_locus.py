@@ -92,9 +92,11 @@ class LocusTest(SimpleTestCase):
 
     def test_locus_page_groups(self):
         page = self.get(f"{reverse('snpportal:locus')}?{VGLL3}")
-        for group in ("genes", "public", "motifs", "peaks", "hmm", "assays", "other"):  # track groups, closed by default
+        order = ("genes", "public", "peaks", "hmm", "assays", "motifs", "other")  # TF motifs second to last (G, 2026-11-26)
+        for group in order:  # track groups, closed by default
             self.assertIn(f'class="sp-grp" id="g-{group}"' if group != "assays" else 'class="sp-grp sp-sec" id="g-assays"', page)
-        self.assertLess(page.index('id="g-assays"'), page.index('id="g-motifs"'))  # TF motifs after the assays (G, 2026-11-27)
+        places = [page.index(f'id="g-{group}"') for group in order]
+        self.assertEqual(places, sorted(places))  # TF motifs after the assays (G, 2026-11-26 and 27)
         self.assertRegex(page, r'<line x1="([\d.]+)" x2="\1" y1="12" y2="30"')  # the centre position's tick on the ruler
         self.assertIn("ENSSSAG00000053708", page)  # the vgll3 gene model, black, with its Ss4R duplicate linked
         self.assertRegex(page, r">(← )?vgll3( →)?</text>")
@@ -220,7 +222,9 @@ class LocusTest(SimpleTestCase):
         centred = self.get(f"{reverse('snpportal:locus')}?key={key}&row=1")  # opened from a card: no coordinates in the URL
         self.assertIn('value="25:28,988,410-29,008,409"', centred)
         self.assertIn(">28,998,410</text>", centred)  # the centre: the SNP, in red on the ruler
-        own = jobs.create_from_rows([("25", p, f"snp{i}", "C", "T") for i, p in enumerate(positions)], "Own bands", cuts=[9, 7, 2])
+        from . import rules as own_rules  # a job tiered with its own cut-offs (the Tier rules mixer)
+        own = jobs.create_from_rows([("25", p, f"snp{i}", "C", "T") for i, p in enumerate(positions)], "Own bands",
+                                    rules=own_rules.text({**own_rules.standard(), "tiers": [9, 7, 2]}))
         legend = self.get(f"{reverse('snpportal:locus_svg')}?{VGLL3}&key={own}")  # the SVG's legend names the job's own bands
         self.assertTrue(any(f">{b}</text>" in legend for b in ("9+", "7–8", "2–6", "0–1")), "no band of the job's cut-offs")
         bare = Path(self.tmp.name) / "bare.tsv"  # a list with no id, ref or alt column (e.g. a chip of chrom, pos)
@@ -233,7 +237,7 @@ class LocusTest(SimpleTestCase):
                                      ("25", 28964518, "mq", None, None)], "Card rows")
         page = self.get(reverse("snpportal:results", args=[key]) + "?tab=table&trait=brain&snp=0")  # the card, in the drawer (trait: ignored)
         self.assertNotIn("sp-caveat", page)  # no prototype line on the pages (Methods, the report and downloads keep it)
-        card = page[page.index('id="drawer"'):]
+        card = page[page.index('id="drawer"'):].split('id="sp-rules-standard"')[0]  # the drawer, not the Tier rules mixer after it
         d = jobs.folder(key)
         scores = dict(jobs.connect([d]).execute(f"SELECT file_row_number, tier_score__all FROM read_parquet('{d / 'tiers.parquet'}')").fetchall())
         blocks = svg_of(card[card.index('id="card-body"'):])  # the score, first: blocks and = score

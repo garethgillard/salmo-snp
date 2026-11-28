@@ -96,18 +96,6 @@
     });
   });
 
-  // The weights fold's 'Back to the defaults': each weight to its default, the band fields blank (sent with Score).
-  document.addEventListener("click", function (e) {
-    var back = e.target.closest && e.target.closest("[data-weights-defaults]");
-    if (!back) return;
-    var fold = back.closest("details");
-    fold.querySelectorAll("input[data-default]").forEach(function (i) { i.value = i.getAttribute("data-default"); });
-    fold.querySelectorAll("input[name^='cut_']").forEach(function (i) { i.value = ""; });
-    fold.querySelectorAll("input[name='cond_tissue']").forEach(function (i) { i.checked = false; });  // every condition again
-    fold.querySelectorAll(".sp-conds [data-any], .sp-conds input[type=radio][value='']").forEach(function (i) { i.checked = true; });
-    fold.querySelectorAll("[data-custom], [data-defaults-wrap]").forEach(function (el) { el.hidden = true; });
-  });
-
   // j/k move between table rows that open a card (rows with [data-card]); Enter opens it. With a card open they step
   // to the next or previous row's card instead, and x takes the card's SNP out of the selection (or puts it back).
   document.addEventListener("keydown", function (e) {
@@ -858,5 +846,283 @@
         .catch(function () { window.location.href = a.href; })  // the figure as a PDF
         .then(function () { a.removeAttribute("aria-busy"); });
     })();
+  });
+})();
+
+/* tier rules (rules.py, _mixer.html): this browser's own rules are their scoring blocks as JSON in localStorage
+   ("snpportal.rules"); every form with data-sp-rules sends them (a hidden 'rules' field), so a new list is scored with
+   them. The mixer sets them with a fader and a number box per evidence term and tier cut-off; on a results page it
+   starts from the rules that made those tiers, shows what the faders would change, and applies them there. */
+(function () {
+  "use strict";
+  var KEY = "snpportal.rules";
+  function saved() {
+    try { var r = JSON.parse(localStorage.getItem(KEY) || "null"); return r && typeof r === "object" ? r : null; } catch (e) { return null; }
+  }
+  function keep(r) { try { if (r) localStorage.setItem(KEY, JSON.stringify(r)); else localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
+  function json(id) { var el = document.getElementById(id); try { return el ? JSON.parse(el.textContent) : null; } catch (e) { return null; } }
+  function copy(r) { return JSON.parse(JSON.stringify(r)); }
+  var standard = json("sp-rules-standard"), box = document.getElementById("sp-mixer");
+  var conds = json("sp-focus-conditions") || [];  // the release's conditions: {name, tissue, maturity, sex} (G, 2026-11-28)
+  function bands(c) {  // {1: '5+', 2: '3–4', 3: '1–2', 4: '0'} for cut-offs 5, 3, 1, as figures.bands
+    var out = {}, top = null, less = function (x) { return Math.round((x - 1) * 10) / 10; };
+    c.forEach(function (x, i) { out[i + 1] = top === null ? x + "+" : less(top) > x ? x + "–" + less(top) : String(x); top = x; });
+    out[c.length + 1] = c[c.length - 1] === 1 ? "0" : "0–" + less(c[c.length - 1]);
+    return out;
+  }
+  function choiceOf(focus) {  // {tissues, maturity, sex} a focus chooses: tissue prefixes, or condition names
+    var named = conds.filter(function (c) { return focus.indexOf(c.name) >= 0; }), tissues = [];
+    if (!named.length) {
+      if (box) box.querySelectorAll("[data-tissue]").forEach(function (cb) {
+        if (cb.getAttribute("data-focus").split(",").some(function (p) { return focus.indexOf(p) >= 0; })) tissues.push(cb.getAttribute("data-tissue"));
+      });
+      return {tissues: tissues, maturity: "", sex: ""};
+    }
+    var m = named[0].maturity, s = named[0].sex;
+    named.forEach(function (c) { if (tissues.indexOf(c.tissue) < 0) tissues.push(c.tissue); if (c.maturity !== m) m = ""; if (c.sex !== s) s = ""; });
+    return {tissues: tissues, maturity: m, sex: s};
+  }
+
+  function names() {
+    var out = {};
+    if (box) box.querySelectorAll("[data-term]").forEach(function (ch) { out[ch.getAttribute("data-term")] = ch.querySelector(".sp-ch-name").textContent; });
+    return out;
+  }
+  function changes(r) {  // how r differs from the standard, in words (as rules.changes says it)
+    if (!r || !standard) return [];
+    var out = [], sw = standard.weights || {}, rw = r.weights || {}, label = names();
+    if (String(standard.focus || []) !== String(r.focus || [])) out.push("focus: " + focusNames(r.focus));
+    Object.keys(Object.assign({}, sw, rw)).forEach(function (t) {
+      if ((sw[t] || 0) !== (rw[t] || 0)) out.push((label[t] || t.replace(/_/g, " ")) + " " + (sw[t] || 0) + " → " + (rw[t] || 0));
+    });
+    if (r.tiers && String(standard.tiers) !== String(r.tiers)) out.push("score bands from " + r.tiers.join("/"));
+    ["active_states", "weak_states"].some(function (k) {
+      var differ = String((standard[k] || []).slice().sort()) !== String((r[k] || []).slice().sort());
+      if (differ) out.push("chromatin states");
+      return differ;
+    });
+    return out;
+  }
+  function focusNames(prefixes) {  // the tissues a focus ticks, by their labels, with its maturity and sex
+    if (!prefixes || !prefixes.length) return "every condition";
+    var c = choiceOf(prefixes), out = [];
+    if (box) box.querySelectorAll("[data-tissue]").forEach(function (cb) {
+      if (c.tissues.indexOf(cb.getAttribute("data-tissue")) >= 0) out.push(cb.nextSibling.textContent.trim());
+    });
+    var who = [c.maturity, c.sex].filter(Boolean).join(" ").toLowerCase();
+    return (out.length ? out.join(", ") : "every tissue") + (who ? " (" + who + ")" : "");
+  }
+  function focusRead() {  // the focus the controls choose: [] for every condition, else tissue prefixes or condition names
+    if (!box) return [];
+    var ticked = [], prefixes = [];
+    box.querySelectorAll("[data-tissue]").forEach(function (cb) {
+      if (cb.checked) { ticked.push(cb.getAttribute("data-tissue")); prefixes = prefixes.concat(cb.getAttribute("data-focus").split(",")); }
+    });
+    var m = (box.querySelector("[data-focus-maturity]:checked") || {}).value || "", s = (box.querySelector("[data-focus-sex]:checked") || {}).value || "";
+    var chosen = conds.filter(function (c) { return (!ticked.length || ticked.indexOf(c.tissue) >= 0) && (!m || c.maturity === m) && (!s || c.sex === s); });
+    var n = box.querySelector("[data-focus-n]");
+    if (n) n.textContent = chosen.length;
+    if ((!ticked.length && !m && !s) || chosen.length === conds.length) return [];
+    if (!m && !s) return prefixes;
+    return chosen.length ? chosen.map(function (c) { return c.name; }) : ["(no condition of this release)"];
+  }
+  function showState() {
+    var own = saved(), said = changes(own);
+    document.querySelectorAll("[data-sp-rules-state]").forEach(function (el) {
+      el.textContent = own && said.length ? "your own (" + said.slice(0, 3).join("; ") + (said.length > 3 ? "; …" : "") + ")" : "standard";
+    });
+    var mine = box && box.querySelector('[data-mix="mine"]');
+    if (mine) mine.hidden = !own;
+  }
+  document.addEventListener("submit", function (e) {  // a new list goes with this browser's own rules
+    var form = e.target, own = saved();
+    if (!form.hasAttribute || !form.hasAttribute("data-sp-rules")) return;
+    var input = form.querySelector('input[name="rules"]');
+    if (!own) { if (input) input.remove(); return; }
+    if (!input) { input = document.createElement("input"); input.type = "hidden"; input.name = "rules"; form.appendChild(input); }
+    input.value = JSON.stringify(own);
+  }, true);
+  showState();
+  if (!box || !standard) return;
+
+  var current = json("sp-rules-current"), base = null, timer = null, asking = null;
+  var token = box.querySelector('input[name="csrfmiddlewaretoken"]');
+  var shown = box.querySelector("#sp-mix-preview"), problems = box.querySelector("[data-mix-problems]");
+  function post(url, fields) {
+    var body = new FormData();
+    Object.keys(fields).forEach(function (k) { body.append(k, fields[k]); });
+    if (token) body.append("csrfmiddlewaretoken", token.value);
+    return fetch(url, {method: "POST", body: body, credentials: "same-origin", signal: fields.signal}).then(function (r) { return r.json(); });
+  }
+  function say(list, note) {  // the mistakes the server named (or a note), or nothing
+    problems.className = "sp-status mt-2 " + (note ? "sp-status-warn" : "sp-status-fail");
+    problems.hidden = !list || !list.length;
+    problems.textContent = "";
+    (list || []).forEach(function (p) { var li = document.createElement("div"); li.textContent = p; problems.appendChild(li); });
+  }
+  function tenth(text) {  // a weight or cut-off: one decimal place at most (G, 2026-11-26)
+    var x = parseFloat(text);
+    return isNaN(x) ? NaN : Math.round(x * 10) / 10;
+  }
+  function set(ch, value) {
+    var fader = ch.querySelector(".sp-fader"), number = ch.querySelector(".sp-ch-box");
+    number.value = value;
+    fader.value = Math.min(+fader.max, Math.max(+fader.min, value));
+  }
+  function fill(r) {  // the faders and boxes from a set of rules
+    base = copy(r);
+    box.querySelectorAll("[data-term]").forEach(function (ch) {
+      var t = ch.getAttribute("data-term"), pct = ch.querySelector("[data-percentile]"), std = ch.querySelector("[data-std]");
+      set(ch, (r.weights || {})[t] || 0);
+      if (std) std.textContent = (standard.weights || {})[t] || 0;
+      var rule = (r.variant_scores || {})[t], least = ch.querySelector("[data-min-score]");
+      rule = rule == null ? {percentile: 0.99} : typeof rule === "object" ? rule : {percentile: rule};
+      if (pct) pct.value = rule.percentile == null ? "" : rule.percentile;
+      if (least) least.value = rule.min_score == null ? "" : rule.min_score;
+    });
+    var auto = box.querySelector("[data-cuts-auto]");  // cut-offs from the public SNPs: none given, the standard ones, or the job's so set
+    if (auto) auto.checked = r.tiers == null || String(r.tiers) === String(standard.tiers) || (r === current && box.hasAttribute("data-cuts-public"));
+    box.querySelectorAll("[data-cut]").forEach(function (ch) {
+      var i = +ch.getAttribute("data-cut");
+      set(ch, (r.tiers || standard.tiers || [])[i] || 1);
+      ch.querySelector("[data-std]").textContent = (standard.tiers || [])[i];
+    });
+    box.querySelectorAll("[data-state]").forEach(function (sel) {
+      var s = sel.getAttribute("data-state");
+      sel.value = (r.active_states || []).indexOf(s) >= 0 ? "active" : (r.weak_states || []).indexOf(s) >= 0 ? "weak" : "";
+    });
+    var c = choiceOf(r.focus || []);
+    box.querySelectorAll("[data-tissue]").forEach(function (cb) { cb.checked = c.tissues.indexOf(cb.getAttribute("data-tissue")) >= 0; });
+    box.querySelectorAll("[data-focus-maturity]").forEach(function (rb) { rb.checked = rb.value === c.maturity; });
+    box.querySelectorAll("[data-focus-sex]").forEach(function (rb) { rb.checked = rb.value === c.sex; });
+    say(null);
+    changed();
+  }
+  function read() {  // the rules the faders say, over the blocks they don't show (the summit rule, states not listed)
+    var r = copy(base || standard);
+    r.weights = Object.assign({}, r.weights);
+    box.querySelectorAll("[data-term]").forEach(function (ch) {
+      var t = ch.getAttribute("data-term"), v = Math.max(0, tenth(ch.querySelector(".sp-ch-box").value) || 0);
+      var pct = ch.querySelector("[data-percentile]");
+      if (!pct) { r.weights[t] = v; return; }
+      r.variant_scores = Object.assign({}, r.variant_scores);  // a score layer counts only with a weight, from a rank and/or a size
+      var least = ch.querySelector("[data-min-score]"), p = parseFloat(pct.value), e = least ? parseFloat(least.value) : NaN;
+      if (v > 0) {
+        r.weights[t] = v;
+        r.variant_scores[t] = isNaN(e) ? (isNaN(p) ? 0 : p) : {percentile: isNaN(p) ? null : p, min_score: e};
+      } else { delete r.weights[t]; delete r.variant_scores[t]; }
+    });
+    var auto = box.querySelector("[data-cuts-auto]");
+    r.tiers = auto && auto.checked ? null : [0, 1, 2].map(function (i) { return tenth(box.querySelector('[data-cut="' + i + '"] .sp-ch-box').value) || 1; });
+    var focus = focusRead();
+    if (focus.length) r.focus = focus; else delete r.focus;
+    var states = box.querySelectorAll("[data-state]");
+    if (states.length) {
+      var listed = [], active = [], weak = [];
+      states.forEach(function (sel) {
+        var s = sel.getAttribute("data-state");
+        listed.push(s);
+        if (sel.value === "active") active.push(s); else if (sel.value === "weak") weak.push(s);
+      });
+      var keepOthers = function (list) { return (list || []).filter(function (s) { return listed.indexOf(s) < 0; }); };
+      r.active_states = keepOthers(r.active_states).concat(active);
+      r.weak_states = keepOthers(r.weak_states).concat(weak);
+    }
+    return r;
+  }
+  function blank(rules) {  // the checked rules, their cut-offs left to the portal when 'From the public SNPs' is ticked
+    var a = box.querySelector("[data-cuts-auto]");
+    return a && a.checked ? Object.assign({}, rules, {tiers: null}) : rules;
+  }
+  function changed() {  // mark the channels off the standard, say how many, and ask what the faders would do
+    var r = read(), sw = standard.weights || {};
+    box.querySelectorAll("[data-term]").forEach(function (ch) {
+      var t = ch.getAttribute("data-term");
+      ch.classList.toggle("sp-ch-changed", (r.weights[t] || 0) !== (sw[t] || 0));
+    });
+    var cuts = r.tiers || standard.tiers || [5, 3, 1], label = bands(cuts);
+    box.querySelectorAll("[data-cut]").forEach(function (ch) {
+      var i = +ch.getAttribute("data-cut");
+      ch.classList.toggle("sp-ch-changed", !!r.tiers && r.tiers[i] !== (standard.tiers || [])[i]);
+      ch.classList.toggle("sp-ch-idle", !r.tiers);
+      ch.querySelector("[data-band]").textContent = label[i + 1];
+    });
+    var other = box.querySelector('[data-term="active_elsewhere"]');
+    if (other) other.classList.toggle("sp-ch-idle", !r.focus);
+    var focusBox = box.querySelector(".sp-mix-focus");
+    if (focusBox) focusBox.classList.toggle("sp-ch-changed", !!r.focus);
+    var n = changes(r).length;
+    box.querySelector("[data-mix-state]").textContent = n ? n + (n === 1 ? " change" : " changes") + " from the standard" : "the standard rules";
+    if (!box.hasAttribute("data-preview")) return;
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      if (asking) asking.abort();
+      asking = new AbortController();
+      shown.setAttribute("aria-busy", "true");
+      post(box.getAttribute("data-preview"), {rules: JSON.stringify(read()), signal: asking.signal}).then(function (res) {
+        shown.removeAttribute("aria-busy");
+        if (!res.ok) { say(res.problems); shown.textContent = ""; return; }
+        say(null);
+        var named = bands(res.cuts || read().tiers || standard.tiers || [5, 3, 1]);
+        shown.innerHTML = '<span class="sp-muted">These results, now &rarr; with these rules:</span>' + [1, 2, 3, 4].map(function (t) {
+          var now = res.now ? res.now[t] : null, next = res.new[t];
+          return '<span><span class="sp-badge sp-tier-' + t + '">' + named[t] + "</span> " + (now == null ? "" : now.toLocaleString() + " &rarr; ") +
+            (now != null && now !== next ? "<b>" + next.toLocaleString() + "</b>" : next.toLocaleString()) + "</span>";
+        }).join("") + (res.now ? '<span class="sp-muted">' + res.moved.toLocaleString() + (res.moved === 1 ? " SNP changes" : " SNPs change") + " band</span>" : "")
+          + (res.cuts ? '<span class="sp-muted">bands from the public SNPs: ' + res.cuts.join(" / ") + "</span>" : "");
+      }).catch(function (e) { if (e.name !== "AbortError") shown.textContent = "Could not count the tiers just now."; });
+    }, 300);
+  }
+  box.addEventListener("input", function (e) {
+    var ch = e.target.closest(".sp-ch");
+    if (ch && ch.hasAttribute("data-cut")) { var a = box.querySelector("[data-cuts-auto]"); if (a) a.checked = false; }  // set by hand
+    if (ch && e.target.classList.contains("sp-fader")) ch.querySelector(".sp-ch-box").value = e.target.value;
+    if (ch && e.target.classList.contains("sp-ch-box")) {  // the fader follows; the box keeps what is typed ("2." on the way to 2.5)
+      var f = ch.querySelector(".sp-fader"), v = tenth(e.target.value);
+      if (!isNaN(v)) f.value = Math.min(+f.max, Math.max(+f.min, v));
+    }
+    if (ch || e.target.matches("[data-percentile], [data-min-score]")) changed();
+  });
+  box.addEventListener("change", function (e) {
+    var ch = e.target.closest(".sp-ch");
+    if (ch && e.target.classList.contains("sp-ch-box")) set(ch, Math.max(+e.target.min || 0, tenth(e.target.value) || 0));  // typed: tidied
+    if (e.target.matches("[data-state], [data-focus], [data-focus-maturity], [data-focus-sex], [data-cuts-auto], .sp-ch-box")) changed();
+  });
+  box.addEventListener("show.bs.modal", function () { fill(current || saved() || standard); showState(); });
+  box.querySelector('[data-mix="standard"]').addEventListener("click", function () { fill(standard); });
+  var mine = box.querySelector('[data-mix="mine"]');
+  if (mine) mine.addEventListener("click", function () { if (saved()) fill(saved()); });
+  box.querySelector('[data-mix="save"]').addEventListener("click", function () {  // checked first, then kept here
+    post(box.getAttribute("data-check"), {rules: JSON.stringify(read())}).then(function (res) {
+      if (!res.ok) { say(res.problems); return; }
+      keep(res.changes.length ? blank(res.rules) : null);
+      showState();
+      box.querySelector('[data-bs-dismiss="modal"]').click();
+    });
+  });
+  var apply = box.querySelector("[data-mix-apply]");
+  if (apply) apply.addEventListener("submit", function (e) {  // checked first; the server tiers the results again
+    if (apply.hasAttribute("data-checked")) return;
+    e.preventDefault();
+    post(box.getAttribute("data-check"), {rules: JSON.stringify(read())}).then(function (res) {
+      if (!res.ok) { say(res.problems); return; }
+      apply.querySelector('input[name="rules"]').value = res.changes.length ? JSON.stringify(blank(res.rules)) : "";
+      apply.setAttribute("data-checked", "");
+      apply.querySelector("button").disabled = true;
+      apply.querySelector("button").textContent = "Applying…";
+      apply.submit();
+    });
+  });
+  var download = document.getElementById("sp-mix-download");
+  download.addEventListener("submit", function () { download.querySelector('input[name="rules"]').value = JSON.stringify(read()); });
+  box.querySelector("[data-mix-upload]").addEventListener("change", function (e) {  // a rules file into the faders
+    var file = e.target.files[0];
+    if (!file) return;
+    file.text().then(function (text) { return post(box.getAttribute("data-check"), {text: text}); }).then(function (res) {
+      e.target.value = "";
+      if (!res.ok) { say(res.problems); return; }
+      fill(res.rules);
+      if (res.unused && res.unused.length) say(["Used from the file: its scoring blocks. Left to the portal: " + res.unused.join(", ") + "."], true);
+    });
   });
 })();

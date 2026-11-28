@@ -2,7 +2,7 @@
 {% load snpportal_tags %}
 {% comment %}Design panel (panel.py): the sources (Table selections and automatically picked markers, added on a result's Export tab), the comparison with an
    existing chip, the panel at a glance, its SNPs along the genome, the downloads and the SNP list. One browser's only
-   (a cookie), deleted 24 hours after it was started. Every change is a POST to panel/change/.{% endcomment %}
+   (a cookie), deleted SNPPORTAL_KEEP_HOURS after it was started. Every change is a POST to panel/change/.{% endcomment %}
 {% block page_header %}
 {% comment %}The panel's name (G, 2026-11-28), its edit icon (renames it), then beside it Save (local installs: the next
    version of this saved panel; 'Saved' when nothing changed since) and New (a new, empty panel; asks first when this
@@ -38,7 +38,7 @@
     </ul>
     {% if pickers %}<p class="sp-small mb-2">Pick markers from {% for name, url in pickers %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %} &middot; {% endif %}{% endfor %}</p>{% endif %}
     <p class="sp-small mb-2">Then, here: compare the panel with the chip you use, check the assays and download the vendor files.</p>
-    <p class="sp-small sp-muted mb-0">{% if local %}The panel is kept in this browser only, until you clear it.{% else %}The panel is kept in this browser only and is deleted 24 hours after you start it. To keep
+    <p class="sp-small sp-muted mb-0">{% if local %}The panel is kept in this browser only, until you clear it.{% else %}The panel is kept in this browser only and is deleted {{ keep_hours }} after you start it. To keep
       it longer, download its TSV and score that file again later.{% endif %}</p>
     <p class="mt-2 mb-0"><a class="btn btn-sm btn-primary" href="{% url 'snpportal:current' %}">Go to your results</a></p>
   </section>

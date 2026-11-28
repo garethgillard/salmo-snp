@@ -73,10 +73,10 @@
   <dl class="sp-terms">
     <dt>Stored</dt><dd>An uploaded file is deleted once scored; from a VCF only CHROM, POS, ID, REF and ALT are read, so
       genotypes are never stored. Results, with a SNP table's other columns and GWAS statistics, are kept for
-      {{ keep_hours }} hours, or until you delete them. The server never logs SNPs or file names.</dd>
+      {{ keep_hours }}, or until you delete them. The server never logs SNPs or file names.</dd>
     <dt>Who sees it</dt><dd>Anyone with a results link can open those results; the Score page lists the ones this
       browser opened. Your Design panel is this browser's only (a cookie names it, never a link) and is deleted
-      {{ keep_hours }} hours after you start it: download its TSV to keep it.</dd>
+      {{ keep_hours }} after you start it: download its TSV to keep it.</dd>
     <dt>Cookies</dt><dd>Besides the form-protection cookie, the portal's own remember the results this browser opened,
       your Design panel, <a href="{% url 'snpportal:tracks' %}">your own tracks</a> and, if you switch them, the
       chromatin colours.</dd>

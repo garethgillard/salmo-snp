@@ -1,6 +1,6 @@
 {% load snpportal_tags %}
 {% comment %}Table tab. One toolbar line (the count; a chip per score band, each switching its SNPs on or off; Clear filters;
-   the TSV, Weights (the evidence weights: a POST form after the table, which rescores the whole result) and Columns;
+   the TSV, Weights (opens the Tier rules mixer, which can tier the whole result again) and Columns;
    G, 2026-11-27), then the table; the Chromatin colours and ~NAME are explained by (i) icons in their column titles. Each filter sits on its column: a funnel
    button in the header (_dd.html), its choice under the column's name; a hidden column has no filter (show it with
    Columns), and a filtered column always shows. The form #tf holds them all and applies them on change; sort links and
@@ -23,14 +23,8 @@
   </span>
   <span class="sp-tablebar-end">
     {% if download and matching %}<a href="{{ download }}">Download these {{ n_selected|thousands }} (TSV)</a>{% endif %}
-    {% if weights.terms %}<details class="sp-dd" id="dd-weights"><summary class="btn btn-sm btn-outline-secondary">Weights{% if weights.custom %}: yours{% endif %}</summary>
-      <div class="sp-dd-panel sp-dd-right sp-dd-weights"><div class="sp-dd-head"><span>Evidence weights and score bands</span>{% if weights.custom %}<button class="btn btn-link btn-sm p-0" type="submit" form="weights-form" name="reset" value="1">Defaults</button>{% endif %}</div>
-        {% if weights.custom %}<p class="sp-dd-note">{{ weights.note }}</p>{% endif %}
-        <p class="sp-dd-note">A SNP's score adds up the weights of its evidence. Rescoring changes the whole result. <a href="{% url 'snpportal:scoring' %}">Why these weights?</a></p>
-        {% include 'snpportal/_weights.html' with prefix='t' form='weights-form' %}
-        <button class="btn btn-sm btn-primary mt-2" type="submit" form="weights-form">Rescore</button>
-      </div>
-    </details>{% endif %}
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="modal" data-bs-target="#sp-mixer"
+            title="{% if weights.custom %}{{ weights.note }} {% endif %}See or change the tier rules that score these SNPs">Weights{% if weights.custom %}: yours{% endif %}</button>
     <details class="sp-dd" id="dd-cols"><summary class="btn btn-sm btn-outline-secondary">Columns</summary>
       <div class="sp-dd-panel sp-dd-right"><div class="sp-dd-head"><span>Columns to show</span>{% if columns_default %}<a href="{{ columns_default }}" hx-boost="true">Default</a>{% endif %}</div>
         <fieldset class="sp-dd-list"><legend class="visually-hidden">Columns to show</legend><input type="hidden" name="cols" value="1">
@@ -76,6 +70,7 @@
         {% elif col == 'cm' %}<td class="sp-num">{{ r.cm }}</td>
         {% elif col == 'gerp' %}<td class="sp-num">{{ r.gerp }}</td>
         {% elif col == 'pike' %}<td>{{ r.pike }}</td>
+        {% elif col == 'cne' %}<td>{{ r.cne }}</td>
         {% elif col == 'summit' %}<td class="sp-nowrap"{% if r.summit %} title="{{ r.summit.1 }}"{% endif %}>{{ r.summit.0 }}</td>
         {% elif col == 'regbuild' %}<td>{{ r.regbuild }}</td>
         {% elif col == 'scores' %}<td>{% for label, text, tip in r.scores %}<span class="sp-nowrap" title="{{ tip }}">{{ label }} {{ text }}</span>{% if not forloop.last %} &middot; {% endif %}{% endfor %}</td>
@@ -98,4 +93,3 @@
 {% endif %}
 </form>
 
-{% if weights.terms %}<form id="weights-form" method="post" action="{{ weights.url }}">{% csrf_token %}<input type="hidden" name="next" value="table"></form>{% endif %}

@@ -15,7 +15,7 @@ import duckdb
 from django.core.files.uploadedfile import UploadedFile
 from django.core.files.uploadhandler import FileUploadHandler
 from django.core.handlers.exception import response_for_exception
-from django.http import FileResponse, Http404, HttpResponseNotAllowed, StreamingHttpResponse
+from django.http import FileResponse, Http404, StreamingHttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.datastructures import MultiValueDict
@@ -24,7 +24,7 @@ from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 
-from . import figures, jobs, results as result_views, tools
+from . import jobs, results as result_views, tools
 
 SUFFIXES = (".vcf.gz", ".vcf", ".tsv.gz", ".tsv", ".csv.gz", ".csv", ".txt.gz", ".txt", ".bim", ".map")
 SV_SUFFIXES = (".vcf.gz", ".vcf", ".bed.gz", ".bed", ".tsv.gz", ".tsv", ".csv.gz", ".csv", ".txt.gz", ".txt")  # structural variants
@@ -70,7 +70,8 @@ class PrivateReports(SafeExceptionReporterFilter):
 
 
 def private(view):
-    """no-store caching, same-origin referrers and content-free error reports for a view that shows a user's SNPs."""
+    """no-store caching, same-origin referrers, no indexing and content-free error reports for a view that shows a
+    user's SNPs."""
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         request.exception_reporter_filter = PrivateReports()
@@ -82,6 +83,7 @@ def private(view):
             raise RuntimeError(f"{type(e).__name__} in a portal query (message withheld)").with_traceback(e.__traceback__) from None
         response["Cache-Control"] = "no-store, private"
         response["Referrer-Policy"] = "same-origin"
+        response["X-Robots-Tag"] = "noindex"  # a result's address is a secret; if one leaks, no search engine lists it
         return response
     return wrapped
 
@@ -160,7 +162,9 @@ def _rows(path, mtime_ns):
 def score_page(request, error=None, status=200, tab=None, targets=""):
     """The Score page, also the home page: the tabs SNPs (a file or pasted lines) | Genes or regions | Structural
     variants | GWAS results (?input=, or `tab` after an error, so each form's errors come back on its own tab); beside
-    them this browser's results, its Design panels (projects.listed) and the examples (TRY) with the tour link."""
+    them this browser's results, its Design panels (projects.listed) and the examples (TRY) with the tour link; the
+    Tier rules mixer (rules.py), opened from Evidence weights."""
+    from . import rules as own_rules
     from .explore import FLANK, FLANKS  # the gene/region flank choices (explore.candidate_job reads them)
     from .projects import listed as panels_listed  # Your panels (G, 2026-11-28)
     tab = tab if tab in INPUTS else request.GET.get("input") if request.GET.get("input") in INPUTS else "file"
@@ -173,10 +177,9 @@ def score_page(request, error=None, status=200, tab=None, targets=""):
         "sv_lines": SV_PASTE_LINES,
         "targets": targets, "flanks": FLANKS, "flank": FLANK, "paste_lines": PASTE_LINES,
         "max_mb": f"{float(jobs.setting('SNPPORTAL_MAX_UPLOAD_MB', 300)):g}",
-        "keep_hours": f"{float(jobs.setting('SNPPORTAL_KEEP_HOURS', 24)):g}", "local": jobs.local(),
+        "keep_hours": jobs.keep_text(), "local": jobs.local(), "default_name": jobs.default_name(), "mixer": own_rules.mixer(),
         "positions": jobs.position_choices(),
         "results_dir": jobs.results_dir(),
-        "weights": score_weights(request),  # the user's own weights and bands, remembered (G, 2026-11-27)
         "panels": panels, "unsaved_panel": unsaved,
     }, status=status))
 
@@ -220,16 +223,16 @@ def _score(request):
         return response
     params = {"trait": preset} if preset != "all" else {}
     url = reverse("snpportal:results", args=[key])
-    return remember(redirect(f"{url}?{urlencode(params)}" if params else url), request)
+    return redirect(f"{url}?{urlencode(params)}" if params else url)
 
 
 def start_job(request):
     """Create the job for a POSTed example, file or paste. Returns (key, preset)."""
+    from . import rules as own_rules
     preset = "all"  # tiers always count all 27 conditions
     example, upload, paste = request.POST.get("example"), request.FILES.get("snps"), request.POST.get("paste", "").strip()
-    weights = jobs.parse_weights(request.POST)  # the form's evidence weights where they differ from the defaults
-    cuts = jobs.parse_cuts(request.POST)  # the form's score-band cut-offs, None when left blank (from the public SNPs)
-    conditions = jobs.parse_conditions(request.POST)  # the conditions whose chromatin states count, None for all (G, 2026-11-28)
+    rules = own_rules.for_job(request)  # this browser's own tier rules (the mixer), else None: the rules in use
+    cuts_auto = own_rules.cuts_left_blank(request)  # their cut-offs left blank: set from the public SNPs (G, 2026-11-27)
     name = job_name(request)  # the form's Name box, else the file's name or the date
     positions = request.POST.get("positions") if request.POST.get("positions") in dict(jobs.position_choices()) else None
     if example:
@@ -237,9 +240,9 @@ def start_job(request):
         if found is None:
             raise jobs.InputError("That example is not part of this release.")
         return jobs.create(found["path"], found["suffix"], "sv" if found["sv"] else "snps", preset, f"Example: {found['label']}",
-                           synthetic=found["synthetic"], move=False, weights=weights, cuts=cuts, conditions=conditions), preset
+                           synthetic=found["synthetic"], move=False, rules=rules, cuts_auto=cuts_auto), preset
     if request.POST.get("kind") == "sv":
-        return start_sv_job(request, preset, weights, cuts, conditions), preset
+        return start_sv_job(request, preset, rules, cuts_auto), preset
     if upload:
         suffix = accepted_suffix(upload.name)
         if suffix is None:
@@ -248,19 +251,19 @@ def start_job(request):
         if not upload.size:
             raise jobs.InputError("The uploaded file is empty.")
         name = name or Path(upload.name or "").name[:80] or "Uploaded list"  # else the file's name names the results
-        return jobs.create(Path(upload.path), suffix, "snps", preset, name, positions=positions, weights=weights, cuts=cuts,
-                           conditions=conditions), preset
+        return jobs.create(Path(upload.path), suffix, "snps", preset, name, positions=positions, rules=rules,
+                           cuts_auto=cuts_auto), preset
     if paste:
         if positions == "flank":
             raise jobs.InputError("Pasted lines have no flank sequences to place them by: choose the assembly they are on, "
                                   "or upload a file with the flanks.")
         rows = jobs.parse_paste(paste, PASTE_LINES)  # converted from another assembly like a file (G, 2026-11-27)
         return jobs.create_from_rows(rows, name or f"Pasted {jobs.utc()}", preset, kind="snps", input_format="paste",
-                                     weights=weights, cuts=cuts, positions=positions, conditions=conditions), preset
+                                     rules=rules, positions=positions, cuts_auto=cuts_auto), preset
     raise jobs.InputError("Choose a file, paste some positions or pick an example.")
 
 
-def start_sv_job(request, preset, weights=None, cuts=None, conditions=None):
+def start_sv_job(request, preset, rules=None, cuts_auto=False):
     """Create the job for POSTed structural variants: a file (svs) or pasted regions (sv_paste). Returns the key."""
     upload, paste = request.FILES.get("svs"), request.POST.get("sv_paste", "").strip()
     if upload:
@@ -271,115 +274,40 @@ def start_sv_job(request, preset, weights=None, cuts=None, conditions=None):
         if not upload.size:
             raise jobs.InputError("The uploaded file is empty.")
         name = job_name(request) or Path(upload.name or "").name[:80] or "Uploaded SVs"
-        return jobs.create(Path(upload.path), suffix, "sv", preset, name, weights=weights, cuts=cuts, conditions=conditions)
+        return jobs.create(Path(upload.path), suffix, "sv", preset, name, rules=rules, cuts_auto=cuts_auto)
     if paste:
         rows = jobs.parse_sv_paste(paste, SV_PASTE_LINES)
-        return jobs.create_from_sv_rows(rows, job_name(request) or f"Pasted SVs {jobs.utc()}", preset, weights=weights, cuts=cuts,
-                                        conditions=conditions)
+        return jobs.create_from_sv_rows(rows, job_name(request) or f"Pasted SVs {jobs.utc()}", preset, rules=rules,
+                                        cuts_auto=cuts_auto)
     raise jobs.InputError("Choose a file of structural variants, or paste some regions.")
-
-
-def cut_fields(d=None, job=None, own=None):
-    """The score-band cut-off fields (G, 2026-11-27): [(tier, value)] filled with the user's own cut-offs (a job's, or
-    `own`; else blank, so they follow the weights) and the cut-offs in use as placeholders."""
-    c = job.get("cuts") or {} if job else {}
-    now = list((jobs.weights(d) or {}).get("tiers") or figures.default_cuts()) if d else list(figures.default_cuts())
-    own = c.get("now") if c.get("source") == "own" else own
-    return {"cuts": [(t, own[t - 1] if own else "", now[t - 1]) for t in (1, 2, 3)], "max_cut": jobs.MAX_CUT, "cuts_own": bool(own)}
-
-
-WEIGHTS_COOKIE = "snp_weights"  # the weights and bands this browser scored with last on the Score page (G, 2026-11-27)
-
-
-def remembered(request):
-    """({term: weight}, cut-offs or None, conditions or None) this browser scored with last (the cookie, checked as a
-    form's fields would be); ({}, None, None) when none, or when they no longer fit this release's weights."""
-    raw = request.COOKIES.get(WEIGHTS_COOKIE, "")
-    fields = dict(pair.split(":", 1) for pair in raw.split(",") if ":" in pair)
-    try:
-        return jobs.parse_weights(fields), jobs.parse_cuts(fields), jobs.parse_conditions(fields)
-    except jobs.InputError:
-        return {}, None, None
-
-
-def remember(response, request):
-    """Keep the weights and bands of a Score page form that made a job for this browser's next list (a year), or forget
-    them when they are the defaults."""
-    if request.POST.get("example"):  # an example's button carries no weights: what was remembered stays
-        return response
-    try:
-        chosen, cuts, conditions = jobs.parse_weights(request.POST), jobs.parse_cuts(request.POST), jobs.parse_conditions(request.POST)
-    except jobs.InputError:
-        return response
-    if chosen or cuts or conditions:  # conditions as the form chose them (tissue keys), so they suit any species with them
-        tissues, maturity, sex = jobs._choice_fields(request.POST)
-        value = ",".join([f"w_{t}:{w}" for t, w in sorted(chosen.items())] + [f"cut_{i}:{c}" for i, c in enumerate(cuts or [], 1)]
-                         + ([f"cond_tissue:{'+'.join(tissues)}"] if conditions and tissues else [])
-                         + [f"cond_{k}:{x}" for k, x in (("maturity", maturity), ("sex", sex)) if conditions and x])
-        response.set_cookie(WEIGHTS_COOKIE, value, max_age=365 * 86400, httponly=True, samesite="Lax")
-    elif WEIGHTS_COOKIE in request.COOKIES:
-        response.delete_cookie(WEIGHTS_COOKIE)
-    return response
-
-
-def score_weights(request):
-    """The Score page's weights fold: the release's terms filled with this browser's remembered weights (or the
-    defaults), the cut-off fields, and 'custom' when they are not the defaults."""
-    chosen, cuts, conditions = remembered(request)
-    terms = [(t, name, chosen.get(t, value), default) for t, name, value, default in jobs.weight_terms()]
-    return {"terms": terms, "max": jobs.MAX_WEIGHT, **cut_fields(own=cuts), "conds": jobs.conditions_controls(None, conditions),
-            "custom": bool(chosen or cuts or conditions)}
 
 
 def job_name(request):
     """The Score page's Name box (G, 2026-11-27), or '' to name the results by their file or the date."""
-    return " ".join(str(request.POST.get("label") or "").split())[:80]
+    return jobs.job_name(request.POST.get("label") or request.POST.get("name"), "")
 
 
+@require_POST
 @private
-@csrf_protect
 def rename(request, key):
-    """POST label (and next=score): renames results, from the Score page's list or the results page."""
-    if request.method != "POST":
-        return HttpResponseNotAllowed(["POST"])
-    if jobs.status(key) is None:
+    """POST label (or name) and next=score: renames results, from the Score page's list or the results page: the name
+    (job.json label) every page and the list show."""
+    job = jobs.read(key)
+    if job is None:
         raise Http404("Result not found or expired")
     name = job_name(request)
     if name:
         jobs.update(key, label=name)
+        jobs.log.info("job_renamed job_ref=%s", jobs.job_ref(key))  # never the name: it can be a file's
     return redirect(reverse("snpportal:upload") if request.POST.get("next") == "score" else reverse("snpportal:results", args=[key]))
 
 
 def weights_context(key, job):
-    """The results pages' evidence weights and score bands (G, 2026-11-27): the Table's Weights control and, when they
-    are the user's own, the note on every tab."""
-    d = jobs.folder(key)
-    note = jobs.rules_text(job)
-    return {"terms": jobs.weight_terms(d), "max": jobs.MAX_WEIGHT, "custom": bool(note), "note": note + "." if note else "",
-            "conds": jobs.conditions_controls(d, jobs.custom_conditions(d)),
-            "error": job.get("weights_error"), "url": reverse("snpportal:rescore", args=[key]), **cut_fields(d, job)}
-
-
-@private
-@csrf_protect
-def rescore(request, key):
-    """POST from the Table's Weights control (w_<term> fields, or reset=1 for the defaults): tiers the job again with
-    those weights and returns to the tab it came from, which shows progress until the new tiers are ready."""
-    if request.method != "POST":
-        return HttpResponseNotAllowed(["POST"])
-    job = finished(key)
-    tab = request.POST.get("next") if request.POST.get("next") in TABS else "table"
-    back = f"{reverse('snpportal:results', args=[key])}?{urlencode({'tab': tab})}"
-    if job.get("state") != "done":
-        return redirect(back)
-    try:
-        chosen = {} if request.POST.get("reset") else jobs.parse_weights(request.POST, jobs.folder(key))
-        cuts = None if request.POST.get("reset") else jobs.parse_cuts(request.POST)
-        conditions = None if request.POST.get("reset") else jobs.parse_conditions(request.POST, jobs.folder(key))
-    except jobs.InputError:
-        return redirect(f"{back}&weights_error=1")
-    jobs.rescore(key, chosen, cuts, conditions)
-    return redirect(back)
+    """The results pages' note on their tier rules (G, 2026-11-27): '' for the rules in use, else what the job's own
+    rules change (rules.summary) and how their cut-offs were set. The Table's Weights opens the mixer."""
+    from . import rules as own_rules
+    note = "; ".join(x for x in (own_rules.summary(jobs.folder(key), job), jobs.cuts_text(job)) if x)
+    return {"custom": bool(note), "note": f"Tiers from {note}." if note else ""}
 
 
 def finished(key):
@@ -436,11 +364,13 @@ def results(request, key):
             context.update(tools.exports(request, key, job))
         context["table_query"] = result_views.selection(d) or urlencode(settings)  # the Table tab returns to the selection
         context["report_url"] = f"{reverse('snpportal:report', args=[key])}?{context['table_query']}"  # printed from Export
+        from . import rules as own_rules
+        context["mixer"] = own_rules.mixer(d, key)  # the Tier rules mixer: the Table's Weights opens it (G, 2026-11-28)
     else:  # running or failed: the standard header, with Delete (a finished result is deleted from the Score page's list)
         context["actions"] = [{"label": "Delete", "url": reverse("snpportal:delete", args=[key]), "post": True,
                                "style": "btn-outline-danger", "confirm": "Delete these results now? This can't be undone."}]
     response = render(request, "snpportal/results.html", context)
-    response.set_cookie(CURRENT, str(key), max_age=24 * 3600, httponly=True, samesite="Lax")
+    response.set_cookie(CURRENT, str(key), max_age=24 * 3600, httponly=True, samesite="Lax", path=jobs.cookie_path())
     keep_mine(response, [str(key)] + [k for k in _mine_keys(request) if k != str(key)])  # the Score page lists it
     return response
 
@@ -470,10 +400,14 @@ def download(request, key):
     if fmt != "tsv" or request.GET.get("scope"):  # the Export tab's formats and scopes (all, filtered, a panel)
         return tools.export(request, key, job, fmt)
     con, types, where, chosen = result_views.open_result(request, key, write=True)
-    columns = "* EXCLUDE (file_row_number)" if request.GET.get("columns") == "all" else result_views.export_select(  # the
-        types, result_views.table_columns(d, types, job.get("input_kind") == "gwas"), [s for s, _ in jobs.score_layers(d)])  # Table's
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".export-", suffix=".tsv")  # columns (G, 2026-11-27, from users), else ?columns=all
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".export-", suffix=".tsv")
     os.close(fd)
+    from .lib.export import front
+    first = ", ".join(jobs.ident(c) for c in front(types))  # the variant, then its tier and score (G, 2026-11-26)
+    columns = (f"{first + ', ' if first else ''}* EXCLUDE (file_row_number{', ' + first if first else ''})"
+               if request.GET.get("columns") == "all" else  # every column, else the Table's (G, 2026-11-27, from users)
+               result_views.export_select(types, result_views.table_columns(d, types, job.get("input_kind") == "gwas"),
+                                          [s for s, _ in jobs.score_layers(d)]))
     try:
         con.execute(f"COPY (SELECT {columns} FROM v {where} ORDER BY file_row_number) TO '{tmp}' (HEADER, DELIMITER '\t')")
         f = open(tmp, "rb")
@@ -513,7 +447,7 @@ def _mine_keys(request):
 
 def keep_mine(response, keys):
     response.set_cookie(MINE, ",".join(keys[:MAX_MINE]), max_age=int(jobs.keep_seconds() or jobs.FOREVER),
-                        httponly=True, samesite="Lax")
+                        httponly=True, samesite="Lax", path=jobs.cookie_path())
     return response
 
 
