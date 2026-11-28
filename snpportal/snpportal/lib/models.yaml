@@ -31,3 +31,43 @@ Ssal_v3.1:
       salmo-chrombpnet Liver v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
       bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG liver ATAC-seq
     licence: PolyForm Noncommercial 1.0.0, NMBU
+  # G, 2026-11-28: "add in the latest data that is on salmobase": the brain, ovary and testis models (2026-11-27 and 28)
+  - name: chrombpnet_brain
+    label: ChromBPNet Brain
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Brain/
+    what: ATAC-seq accessibility in brain
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet Brain v1 (NMBU), trained on AQUA-FAANG brain ATAC-seq (immature and mature, female and male)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet Brain v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG brain ATAC-seq (immature and mature, female and male)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_ovary
+    label: ChromBPNet Ovary
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Ovary/
+    what: ATAC-seq accessibility in ovary
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet Ovary v1 (NMBU), trained on AQUA-FAANG ovary ATAC-seq (immature and mature); its model card finds the Tn5 bias not fully removed (at most 0.005, where ChromBPNet's test asks below 0.003)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet Ovary v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG ovary ATAC-seq (immature and mature)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_testis
+    label: ChromBPNet Testis
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Testis/
+    what: ATAC-seq accessibility in testis
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet Testis v1 (NMBU), trained on AQUA-FAANG testis ATAC-seq (immature and mature)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet Testis v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG testis ATAC-seq (immature and mature)
+    licence: PolyForm Noncommercial 1.0.0, NMBU

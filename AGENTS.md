@@ -234,8 +234,8 @@ Decided:
 
 - The build after those (G, 2026-11-25): "plan the next build using the new gill salmo-chrombpnet model available,
   and the new trout immunomap data on salmobase". Built on Orion and published the same day as releases 2026-11-25
-  and trout-2026-11-25, which serve.py names (docs/ORION.md "The latest build" has the plan, the checks and the
-  result). G's answers that day (DECISIONS #60-#64: "go with your recommendations for all five, except the full 9+
+  and trout-2026-11-25, which serve.py named until 2026-11-28 (docs/ORION.md "The build before" has the plan, the
+  checks and the result). G's answers that day (DECISIONS #60-#64: "go with your recommendations for all five, except the full 9+
   million public snps. We'll do it, but just not at this point"):
   - Salmon gains the layer `chrombpnet_gill`, the gill ChromBPNet model's score per SNP (the absolute log2 fold
     change of predicted accessibility, each SNP by the fold that held its chromosome out), shown and not counted.
@@ -369,6 +369,13 @@ Decided:
   there, and to copy the release from salmobase"): `update.sh image [version]`, the deploy workflow's `image` input
   (DECISIONS #76). The checkout's deploy stays the default and the fallback until the first image deploy passes its
   smoke test; it needs Docker on the VM (`DOCKER=1 bash deploy/nrec.sh`, once, from G's Mac) and a published image.
+- The latest data on salmobase (G, 2026-11-28: "Now we need to add in the latest data that is on salmobase"): serve.py
+  names releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26 (built on Orion
+  on 2026-11-26 with G's scoring rules: the `cne` layer, pools with coding consequences; docs/ORION.md "The latest
+  build"), and lib/models.yaml the ChromBPNet brain, ovary and testis models (salmobase, 2026-11-27 and 28), so the
+  card's Predict button runs five. None of the new models has a score file yet, so none is a release layer.
+  `salmo-snp download` takes the pool published with a release when it fits the rules in use, and builds one with
+  the genome only otherwise.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
@@ -501,7 +508,7 @@ prep/make_fixture_trout.py` in snpdata/ re-cuts it):
 ```bash
 cd snpdata && snpdata fetch --layers rainbow_trout/layers.yaml --data data/rainbow_trout/raw   # ~80 GB streamed, 2 GB kept
 snpdata build --layers rainbow_trout/layers.yaml --data data/rainbow_trout/raw --out release/trout-2026-11-13   # ~1.5 h (motifs)
-bash tools/get_data.sh trout-2026-11-25   # the published release (salmobase); a build: salmo-snp serve --release
+bash tools/get_data.sh rainbow_trout-USDA_OmykA_1.1-2026-11-26   # the published release (salmobase); a build: salmo-snp serve --release
 ```
 Without conda: a Python 3.12 venv and `pip install -e "snpscore[test]" -e snpdata -e snpportal`, as CI. `bash tools/user_install_test.sh [python]` checks a new user's install (wheels, the
 newest dependencies allowed, publish -> download -> annotate -> serve); run it after changing packaging,

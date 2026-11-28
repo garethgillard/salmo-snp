@@ -452,7 +452,7 @@ class ResultsTest(SimpleTestCase):
         self.assertNotIn(str(pos), url)
         with mock.patch.object(lp, "missing_packages", lambda: []):
             card = self.client.get(card_url, HTTP_HX_REQUEST="true").content.decode()
-        self.assertIn("Predict with ChromBPNet (gill, liver)", card)  # one button, both models
+        self.assertIn("Predict with ChromBPNet (gill, liver, brain, ovary, testis)", card)  # one button, every model
         self.assertIn(f'hx-get="{url}"', card)
         self.assertIn('hx-select="unset"', card)  # the Table's drawer inherits the results page's hx-select
         with mock.patch.object(lp, "missing_packages", lambda: ["onnxruntime"]):  # the base install: no button, but how to get one
@@ -471,13 +471,16 @@ class ResultsTest(SimpleTestCase):
         with mock.patch.object(lp, "predict", stand_in):
             page = self.client.get(url, HTTP_HX_REQUEST="true").content.decode()
             again = self.client.get(url, HTTP_HX_REQUEST="true").content.decode()  # from this process's memory
-        self.assertEqual(asked, [(m, (m, "v1"), chrom, pos, ref, alt) for m in ("chrombpnet_gill", "chrombpnet_liver")])
+        self.assertEqual(asked, [(m, (m, "v1"), chrom, pos, ref, alt) for m in ("chrombpnet_gill", "chrombpnet_liver", "chrombpnet_brain",
+                                                                                "chrombpnet_ovary", "chrombpnet_testis")])
         self.assertEqual(page, again)
-        for text in ('<th scope="row">Gill</th>', '<th scope="row">Liver</th>', "↓ 14%</strong> less accessible",  # the effect first
+        for text in ('<th scope="row">Gill</th>', '<th scope="row">Liver</th>', '<th scope="row">Brain</th>', '<th scope="row">Ovary</th>',
+                     '<th scope="row">Testis</th>', "↓ 14%</strong> less accessible",  # the effect first
+                     "Tn5 bias not fully removed",  # the ovary model's caveat, from its model card
                      f"43 predicted cuts with {ref}, 37 with {alt}", "log2 -0.21; top 1% of random SNPs", "a peak like the model&#x27;s top 90%",
                      "not counted in the tier", "on this server for this SNP alone"):
             self.assertIn(text, page)
-        self.assertEqual(len(svgs(page)), 4)  # per model: the two alleles' bars and their predicted profiles, valid SVGs
+        self.assertEqual(len(svgs(page)), 10)  # per model: the two alleles' bars and their predicted profiles, valid SVGs
         self.assertIn(palette.EFFECTS["down"], page)
         with mock.patch.object(lp, "predict", stand_in):  # one model alone, by its name
             one = self.client.get(reverse("snpportal:predict_job", args=[self.key, 0, "chrombpnet_gill"]), HTTP_HX_REQUEST="true").content.decode()

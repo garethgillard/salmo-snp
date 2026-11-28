@@ -34,14 +34,14 @@ You need:
 2. Get the data, once: the release this version of salmo-snp expects (`salmo-snp info` names it) and its genome, from
    salmobase (https://salmobase.org/datafiles/datasets/salmo-snp), every file checked against its sha256:
    ```bash
-   salmo-snp download      # about 1.3 GB: checks every file, copies it into the data folder and scores the public
-                           # sites for comparison (a minute or two)
+   salmo-snp download      # about 1.4 GB: checks every file and copies it into the data folder, with the public
+                           # sites scored for comparison (scored here instead when you use your own tier rules)
    ```
    In a clone of the repository, `bash tools/get_data.sh` does the same. `--from <folder>` reads a copy of the
    published folder on a disk or a share instead, for computers without internet. A later release downloads faster:
    the files that did not change since a release you have (most of them) are copied from it, and checked the same.
-   **Rainbow trout** (USDA_OmykA_1.1) is a second release, `trout-2026-11-25`: `salmo-snp download --species
-   rainbow_trout` (or `--species all` for both). With both installed, the species bar at the top right of every page
+   **Rainbow trout** (USDA_OmykA_1.1) is a second release, `rainbow_trout-USDA_OmykA_1.1-2026-11-26`: `salmo-snp
+   download --species rainbow_trout` (or `--species all` for both). With both installed, the species bar at the top right of every page
    picks the species new lists are scored against; results keep the species they were scored for.
 3. Start it, and open http://127.0.0.1:8000/snp/ (only this computer can reach it; Ctrl-C stops it):
    ```bash
@@ -49,12 +49,13 @@ You need:
    ```
    The Score page has examples to try; Help lists the input formats (VCF, tables, PLINK, chip manifests, rs IDs,
    GWAS summary statistics) and the guided tour shows the rest.
-4. Optional: so that a SNP's card can run the gill ChromBPNet model for that SNP ('Predict with ChromBPNet Gill':
-   what each allele is predicted to do to open chromatin in gill), add two packages to the environment:
+4. Optional: so that a SNP's card can run the ChromBPNet models for that SNP ('Predict with ChromBPNet': what each
+   allele is predicted to do to open chromatin in gill, liver, brain, ovary and testis), add two packages to the
+   environment:
    ```bash
    pip install numpy onnxruntime
    ```
-   The model's files (about 130 MB in all) are fetched from salmobase as they are first needed.
+   The models' files (about 130 MB a model) are fetched from salmobase as SNPs first need them.
 
 - **Where things are kept**: one data folder, shown by `salmo-snp info`: `~/Library/Application Support/salmo-snp`
   (macOS), `~/.local/share/salmo-snp` (Linux) or `%LOCALAPPDATA%\salmo-snp` (Windows); set `SALMO_SNP_HOME` to use
