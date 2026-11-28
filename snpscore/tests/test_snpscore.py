@@ -63,6 +63,17 @@ def test_trait_presets(release, tmp_path):
     assert all(a["tier"] <= b["tier"] for a, b in zip(rows, liver)) and rows != liver
     with pytest.raises(ValueError):
         annotate(FIXTURE / "snps.vcf", release, tmp_path / "x.parquet", trait="no_such_trait")
+    # a rules file's own list of conditions (the portal's evidence weights, G 2026-11-28) is what 'all' counts
+    con = connect([release, tmp_path])
+    con.execute(f"CREATE VIEW t AS SELECT * FROM read_parquet('{tmp_path / 'all.parquet'}')")
+    columns = [c for c, in con.execute("SELECT column_name FROM (DESCRIBE t)").fetchall()]
+    weights = load_weights()
+    liver_conditions = [c for c in CHROMATIN_CONDITIONS if c.startswith("Liver")]
+    own = dict(con.execute(f"SELECT pos, tier_score FROM ({scored('t', {**weights, 'conditions': liver_conditions}, columns, 'all')})").fetchall())
+    preset = dict(con.execute(f"SELECT pos, tier_score FROM ({scored('t', weights, columns, 'liver')})").fetchall())
+    assert own == preset
+    with pytest.raises(InputError):
+        con.execute(scored("t", {**weights, "conditions": ["Nope"]}, columns, "all"))
 
 
 def test_vcf_input(release, tmp_path):

@@ -133,8 +133,9 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   has `end` and `length` (`results.is_sv`), which the pages check. Write SNP wording plainly: `jobs.sv_wording` turns
   "SNPs" into "SVs" on an SV job's pages (not "published SNP", "SNP chip", the site's name). No panels, vendor files or
   priors for SVs.
-- Results tabs: Overview | Table | Export; GWAS jobs: Association | Overview | Table | Export. Tiers always count all 27
-  conditions (no trait picker); the curated panel is its own page (Design panel, `panel.py`). Two ways fill it, side by
+- Results tabs: Overview | Table | Export; GWAS jobs: Association | Overview | Table | Export. Tiers count all 27
+  conditions unless the user chooses some under the evidence weights (G, 2026-11-28; jobs.parse_conditions, the job's
+  weights.yaml `conditions`; no trait picker otherwise); the curated panel is its own page (Design panel, `panel.py`). Two ways fill it, side by
   side at the top of the Export tab (G, 2026-11-27): Add your Table selection, or Pick markers automatically (the
   picker, `?tab=panel`, not in the tab bar: Export stays highlighted), whose own Add button sends its markers as a
   source. The Design panel page links the picker for each of the browser's SNP lists.

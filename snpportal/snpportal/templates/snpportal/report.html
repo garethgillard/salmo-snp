@@ -49,7 +49,7 @@
     <h2 id="methods-h">Methods</h2>
     <p class="sp-small">SNPs were annotated with snpscore against release {{ release }}: AQUA-FAANG chromatin states in 27
       conditions, Ensembl 116 genes, GERP constrained elements, the Ensembl regulatory build and public allele frequencies.
-      Each SNP's score sums its evidence weights over all 27 conditions, shown in bands (5+ strongest; 0 = no evidence found, not evidence of
+      Each SNP's score sums its evidence weights{% if conditions %}, its chromatin states counted in {{ conditions }}{% else %} over all 27 conditions{% endif %}, shown in bands (5+ strongest; 0 = no evidence found, not evidence of
       no effect).{% if sv %} A structural variant gets the evidence of everything it overlaps, each kind counted once (an SV
       of one base scores as a SNP at that base); coding consequences, TF motif changes and the assay check need a single base
       and are left out.{% endif %} The rules are provisional. Full methods: <a href="{{ methods_url }}">{{ methods_url }}</a></p>

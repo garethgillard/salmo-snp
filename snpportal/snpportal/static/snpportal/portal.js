@@ -103,6 +103,8 @@
     var fold = back.closest("details");
     fold.querySelectorAll("input[data-default]").forEach(function (i) { i.value = i.getAttribute("data-default"); });
     fold.querySelectorAll("input[name^='cut_']").forEach(function (i) { i.value = ""; });
+    fold.querySelectorAll("input[name='cond_tissue']").forEach(function (i) { i.checked = false; });  // every condition again
+    fold.querySelectorAll(".sp-conds [data-any], .sp-conds input[type=radio][value='']").forEach(function (i) { i.checked = true; });
     fold.querySelectorAll("[data-custom], [data-defaults-wrap]").forEach(function (el) { el.hidden = true; });
   });
 

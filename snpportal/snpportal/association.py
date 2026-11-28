@@ -110,12 +110,13 @@ def _score(request):
     try:
         weights = jobs.parse_weights(request.POST)  # the form's evidence weights: the functional prior follows them
         cuts = jobs.parse_cuts(request.POST)  # and its score bands
+        conditions = jobs.parse_conditions(request.POST)  # and the conditions whose chromatin states count
         if example:
             found = views.examples().get(example) if example.startswith("gwas_") else None
             if found is None:
                 raise jobs.InputError("That example is not part of this release.")
             key = jobs.create(found["path"], found["suffix"], "gwas", preset, "Example: synthetic maturation GWAS",
-                              synthetic=found["synthetic"], move=False, weights=weights, cuts=cuts)
+                              synthetic=found["synthetic"], move=False, weights=weights, cuts=cuts, conditions=conditions)
         elif upload:
             suffix = suffix_of(upload.name)
             if suffix is None:
@@ -124,7 +125,7 @@ def _score(request):
             if not upload.size:
                 raise jobs.InputError("The uploaded file is empty.")
             name = views.job_name(request) or Path(upload.name or "").name[:80] or "Uploaded GWAS summary statistics"
-            key = jobs.create(Path(upload.path), suffix, "gwas", preset, name, weights=weights, cuts=cuts)
+            key = jobs.create(Path(upload.path), suffix, "gwas", preset, name, weights=weights, cuts=cuts, conditions=conditions)
         else:
             raise jobs.InputError("Choose a summary-statistics file or the GWAS example.")
     except jobs.InputError as e:

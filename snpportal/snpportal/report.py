@@ -91,11 +91,13 @@ def report(request, key):
         "nav": "score", "job": job, "key": key, "title": f"Report · {job.get('label') or 'results'}", "trait": trait,
         "crumbs": [("Score SNPs", reverse("snpportal:upload")), ("Results", f"{base}?{urlencode({'trait': trait, **filters})}"),
                    ("Report", None)],
-        "meta": " · ".join(x for x in [f"{job['n_rows']:,} SNPs" if job.get("n_rows") is not None else None, f"scores for {label}",
+        "meta": " · ".join(x for x in [f"{job['n_rows']:,} SNPs" if job.get("n_rows") is not None else None,
+                                       f"scores for {jobs.conditions_text(job['conditions'], d) if job.get('conditions') else label}",
                                        f"printed {jobs.utc()}"] if x),
         "actions": [{"label": "Back to the results", "url": f"{base}?{urlencode({'trait': trait, **filters})}"}],
         "warnings": ov["warnings"], "summary": ov["figs"].get(FIGURES[0]), "figs": [ov["figs"][n] for n in FIGURES[1:] if n in ov["figs"]], "panel": panel(request, key, d),
         "top": best, "filters": shown, "synthetic": synthetic,
+        "conditions": jobs.conditions_text(job["conditions"], d) if job.get("conditions") else None,  # the user's (G, 2026-11-28)
         "known_shown": "known_locus" in best.get("columns", ()) and any(r.get("known") for r in best.get("rows", ())),  # else no column
         "table_url": f"{base}?{urlencode({'tab': 'table', 'trait': trait, **filters})}",
         "methods_url": request.build_absolute_uri(reverse("snpportal:methods")), "refs": references(refs),

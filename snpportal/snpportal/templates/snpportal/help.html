@@ -26,8 +26,9 @@
 <section class="sp-section" id="words" aria-labelledby="words-h"><h2 id="words-h">Words used</h2>
   <dl class="sp-terms">
     <dt id="w-score">Score</dt>
-    <dd>How much functional evidence a SNP has: the sum of the weights of its evidence, over all 27 conditions, so a SNP
-      has the same score everywhere. You can choose the weights (Weights, in the Table). 0 = no evidence found, which is
+    <dd>How much functional evidence a SNP has: the sum of the weights of its evidence, its chromatin states counted in
+      all 27 conditions or in the ones you choose, the same everywhere in a result. You can choose the weights and the
+      conditions (Evidence weights on the Score page, Weights in the Table). 0 = no evidence found, which is
       not evidence of no effect. {% if example %}For example, {{ example }}.{% endif %}
       <a href="{% url 'snpportal:scoring' %}">How scores are made</a>: the evidence, the literature and our tests.</dd>
     <dt id="w-tier">Score band</dt>
@@ -37,7 +38,7 @@
       default bands do{% endif %}. <a href="{% url 'snpportal:methods' %}#tiers">How</a></dd>
     <dt id="w-condition">Condition</dt>
     <dd>One AQUA-FAANG sample group: a tissue of fish of one maturity and sex, head kidney after one immune treatment, or
-      one embryo stage. Scores count all 27.</dd>
+      one embryo stage. Scores count all 27, unless you choose some under the evidence weights.</dd>
     <dt id="w-state">Chromatin state</dt>
     <dd>What the chromatin is doing at a SNP in one condition, such as Active enhancer or Active TSS, known only inside a
       robust ATAC peak. Active states count the most. <a href="#colours">Their colours</a></dd>
@@ -63,9 +64,11 @@
 
 <section class="sp-section sp-faq" id="faq" aria-labelledby="faq-h"><h2 id="faq-h">Questions</h2>
   <details id="conditions"><summary>Why don't scores change when I filter by tissue?</summary>
-    <p>Scores always count all 27 conditions, so a SNP has the same score in the Overview, its card, the Design panel and
-      every download. The Table's Chromatin filter only picks rows: SNPs inside a robust ATAC peak (or, if you choose, an
-      active state) in at least one of the conditions you tick.</p></details>
+    <p>The Table's Chromatin filter only picks rows: SNPs inside a robust ATAC peak (or, if you choose, an active state)
+      in at least one of the conditions you tick. To score the chromatin states of some conditions only, choose them
+      under the evidence weights (Weights, in the Table, rescores the whole result; on the Score page, before scoring):
+      an active state in them then counts as active, an active state only in the others as active elsewhere, and the
+      score is the same in the Overview, the cards, the Design panel and every download.</p></details>
   <details id="states"><summary>What do the chromatin colours mean?</summary>
     <p>Each colour is one AQUA-FAANG chromatin state, named in the <a href="#colours">colour key</a>.
       <a href="{% url 'snpportal:methods' %}#states">Methods</a> says what each counts as, next to the score bands and the

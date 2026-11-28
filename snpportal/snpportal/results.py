@@ -630,7 +630,7 @@ def table(request, key, job=None):
     ids = [i for i, in con.execute(f"SELECT file_row_number FROM {src} {where} ORDER BY {', '.join(order + ['file_row_number'])} "
                                    f"LIMIT {size} OFFSET {(page - 1) * size}").fetchall()]
     conditions = conditions_of(types)
-    in_preset = set()  # tiers count all conditions: none stands out
+    in_preset = set((weights or {}).get("conditions") or ())  # the conditions the user's rules count stand out (none: all count)
     caveats = _known_caveats() if "known" in shown else {}
     rows = _page(con, view, ids, types, shown, maf, conditions, in_preset, (weights or {}).get("active_states", []), caveats)
 
@@ -687,7 +687,7 @@ def table(request, key, job=None):
     if "tier" in types:  # the score's bands, on the Score column (G, 2026-11-27: no tier numbers)
         counts, names = dict(tier_counts), figures.bands()
         dd("list", "tier", "Score", ", ".join(names[int(x)] for x in ticked["tier"]) if ticked["tier"] else "any",
-           bool(ticked["tier"]), "The score's band, over all 27 conditions; 0 = no evidence found (not evidence of no effect)",
+           bool(ticked["tier"]), "The score's band; 0 = no evidence found (not evidence of no effect)",
            name="tier", any="Any score", column="score",
            options=[(str(x), names[x], str(x) in ticked["tier"], f"{counts.get(x, 0):,}") for x in (1, 2, 3, 4)])
     if "region_class" in types:
@@ -1288,7 +1288,7 @@ def _fig_maf(c, link, desc):
 
 
 FIGURES = {  # name -> (card title, (i) definition, builder(context, link or None, desc) -> (svg, header, rows) or None)
-    "summary": ("Summary", "How the SNPs scored, counted over all 27 conditions (a score is the sum of a SNP's evidence weights, shown "
+    "summary": ("Summary", "How the SNPs scored (a score is the sum of a SNP's evidence weights, its chromatin states counted in all 27 conditions unless chosen under Weights; shown "
                 "in bands; 0 = no evidence found, not evidence of no effect), where they fall relative to genes, how many are near a "
                 "published locus and how they did in the assay design check. Thin bars: the same split for the release's "
                 "public sites, for comparison.",

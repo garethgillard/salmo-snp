@@ -430,7 +430,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-slider output { font-weight: 600; }
 .sp-slider input { grid-column: 1 / -1; }
 .sp-dd-extra { padding-top: .35rem; border-top: 1px solid var(--sp-line); }
-.sp-dd-panel .sp-seg { display: flex; flex-wrap: wrap; gap: 0; }  /* one choice of a few: segmented buttons over radio inputs */
+.sp-dd-panel .sp-seg, .sp .sp-conds .sp-seg { display: flex; flex-wrap: wrap; gap: 0; }  /* one choice of a few: segmented buttons over radio inputs */
 .sp-seg legend { width: 100%; }
 .sp-seg label { margin: 0; }
 .sp-seg input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -452,6 +452,16 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-dd-tip { max-width: 18rem; margin: 0; padding-bottom: .3rem; border-bottom: 1px solid var(--sp-line); color: var(--sp-ink-2); font-size: var(--sp-fs-xs); }
 
 /* the evidence weights (G, 2026-11-27): the Score page's fold and the Table's Weights control; a name, then its number */
+/* the conditions the chromatin states count (G, 2026-11-28), above the weights: tissues, then maturity and sex */
+.sp .sp-conds { margin: 0 0 .9rem; padding-bottom: .75rem; border-bottom: 1px solid var(--sp-line); font-size: var(--sp-fs-sm); }
+.sp-conds > legend { float: none; margin: 0 0 .3rem; font-size: var(--sp-fs-sm); font-weight: 600; }
+.sp-conds > legend .sp-muted { margin-left: .35rem; font-weight: 400; }
+.sp-conds-tissues { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .15rem 1rem; }
+.sp-conds-tissues > label { display: flex; align-items: center; gap: .4rem; margin: 0; }
+.sp-conds-tissues .sp-any { grid-column: 1 / -1; }
+.sp-conds-row { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: .5rem; }
+.sp-conds .sp-seg legend { margin: 0 0 .15rem; color: var(--sp-ink-2); font-size: var(--sp-fs-xs); }
+.sp-dd-weights .sp-conds-tissues { grid-template-columns: 1fr 1fr; }
 .sp-weights { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .3rem 1.75rem; }
 .sp .sp-weight { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0; font-size: var(--sp-fs-sm); }
 .sp-weight input { flex: none; width: 3.75rem; text-align: right; }

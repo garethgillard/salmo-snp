@@ -31,10 +31,10 @@ STATE_MODELS = {"Bivalent": "DevMap only", "Poised_enhancer_2": "BodyMap only", 
                 "Flanking_TSS_or_poised_enhancer": "ImmunoMap tracks only",
                 "Weak_accessible_chromatin": "rainbow trout ImmunoMap only"}
 TERM_TEXT = {  # weights.yaml evidence terms -> what fires them (see snpscore.scored)
-    "active": "An active state (Active TSS or Active enhancer) in at least one of the 27 conditions.",
-    "active_elsewhere": "Command line only (snpscore's --trait): an active state only outside the conditions of the "
-                        "trait. The portal counts all 27 conditions, so it never applies here.",
-    "weak": "A weak state in at least one condition, and no active state in any.",
+    "active": "An active state (Active TSS or Active enhancer) in at least one of the conditions counted (all 27 by default).",
+    "active_elsewhere": "An active state only in conditions left out of the count: it applies when the user chooses "
+                        "conditions under the evidence weights (snpscore: --trait).",
+    "weak": "A weak state in at least one condition counted, and no active state in any of them.",
     "coding": "A CDS change to the protein (missense, stop gained or lost, start lost) or of unknown effect.",
     "synonymous": "A synonymous CDS change (or stop retained): no amino-acid change (weight under review).",
     "splice": "In a splice region.",

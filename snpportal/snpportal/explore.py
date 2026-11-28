@@ -564,7 +564,8 @@ def candidate_job(request):
             raise jobs.InputError(f"These windows hold more than {MAX_CANDIDATES:,} public variants. Use fewer or shorter intervals.")
         label = views.job_name(request) or "Public variants in " + ", ".join(labels)
         key = jobs.create_from_rows(rows, label if len(label) <= 120 else label[:117] + "...", trait,
-                                    weights=jobs.parse_weights(request.POST), cuts=jobs.parse_cuts(request.POST))  # the form's weights and bands
+                                    weights=jobs.parse_weights(request.POST), cuts=jobs.parse_cuts(request.POST),
+                                    conditions=jobs.parse_conditions(request.POST))  # the form's weights, bands and conditions
     except jobs.InputError as e:
         return score_page(request, str(e), 400, tab="regions", targets=text)
     except jobs.QueueFull:

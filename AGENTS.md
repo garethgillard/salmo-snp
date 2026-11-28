@@ -111,12 +111,21 @@ Decided:
 - No phenotypic traits in the portal (2026-10-09): it names sample conditions only (tissues, maturity, sex, embryo
   stages), never maturation, growth and so on; users map conditions to traits themselves. weights.yaml presets stay as
   snpscore's CLI names and the portal's cache of precomputed condition sets (to rename to tissue names later).
-- All conditions (2026-10-11, replaces 'Trait = Active in'): the portal's tiers always count all 27 conditions (21 until
-  release 2026-11-20: see the AQUA-FAANG 2026 entry below) (Table,
-  card, Overview, GWAS functional prior, gene page, variant page); there is no Active in and no condition picker. The
-  Table only filters after scoring: its Chromatin column filter keeps SNPs in a robust ATAC peak (or an active state) in
-  at least one chosen condition (tissues, maturity, sex) and changes no tier, Overview or card. One SNP's card opens in
-  the Table's drawer.
+- All conditions (2026-10-11, replaces 'Trait = Active in'; by default since 2026-11-28, see "Conditions in the evidence
+  weights" below): the portal's tiers count all 27 conditions (21 until release 2026-11-20: see the AQUA-FAANG 2026 entry
+  below) (Table, card, Overview, GWAS functional prior, gene page, variant page). The Table only filters after scoring:
+  its Chromatin column filter keeps SNPs in a robust ATAC peak (or an active state) in at least one chosen condition
+  (tissues, maturity, sex) and changes no tier, Overview or card. One SNP's card opens in the Table's drawer.
+- Conditions in the evidence weights (G, 2026-11-28: "In the evidence weights, both on the score page and the table page
+  of results, we need to have the option of selecting which biological condition we wish to have the function states
+  count. Similar to the column filter of the chromatin column."): above the weights, tissues, maturity and sex as the
+  Chromatin filter picks them; all conditions by default. A rule like the weights: the job's weights.yaml lists the
+  conditions (`conditions:`, which snpscore's 'all' then counts: active = an active state in one of them,
+  active_elsewhere = active only in the others, weak = weak in one of them), so the Table, Overview, cards, GWAS prior,
+  panels, report and downloads follow, and a rescore changes them. Claude's choices, PROVISIONAL (DECISIONS #70, #71):
+  a choice of conditions alone keeps the default cut-offs; with weights of the user's too, #69's rule aims at the
+  default weights' shares over the same conditions; active_elsewhere keeps weights.yaml's 1 and is offered with the
+  weights; maturity and sex narrow head kidney and the embryo stages to nothing, as the Table filter does.
 - Public demo (2026-10-12): the portal runs openly (no password) on an NREC VM, so the molQTL rows and the 504-fish
   allele frequencies are shown publicly. Redistribution of both (the releases, the test fixture, the public
   repository) is agreed with their authors, G's colleagues (G, 2026-11-10).

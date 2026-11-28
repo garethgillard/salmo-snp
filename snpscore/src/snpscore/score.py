@@ -32,10 +32,17 @@ def load_weights(path=None):
 
 
 def preset_conditions(weights, columns, trait):
-    """(conditions in the preset, all conditions), from the chromatin_<condition> columns of an annotated table."""
+    """(conditions in the preset, all conditions), from the chromatin_<condition> columns of an annotated table. For
+    'all', a top-level `conditions` list in the rules (names or prefixes: a user's own choice, as the portal's evidence
+    weights store it) takes the place of every condition; snpscore's own weights.yaml has none."""
     if trait not in weights["presets"]:
         raise InputError(f"Unknown trait preset '{trait}'. Choose from: {', '.join(weights['presets'])}")
     every = [c[len("chromatin_"):] for c in columns if c.startswith("chromatin_") and c not in NOT_CONDITIONS]
+    if trait == "all" and weights.get("conditions"):
+        chosen = [c for c in every if c.startswith(tuple(weights["conditions"]))]
+        if not chosen:
+            raise InputError(f"None of the chosen conditions ({', '.join(weights['conditions'])}) is in this release")
+        return chosen, every
     prefixes = tuple(weights["presets"][trait])
     return [c for c in every if not prefixes or c.startswith(prefixes)], every
 

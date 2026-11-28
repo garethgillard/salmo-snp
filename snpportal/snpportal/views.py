@@ -229,6 +229,7 @@ def start_job(request):
     example, upload, paste = request.POST.get("example"), request.FILES.get("snps"), request.POST.get("paste", "").strip()
     weights = jobs.parse_weights(request.POST)  # the form's evidence weights where they differ from the defaults
     cuts = jobs.parse_cuts(request.POST)  # the form's score-band cut-offs, None when left blank (from the public SNPs)
+    conditions = jobs.parse_conditions(request.POST)  # the conditions whose chromatin states count, None for all (G, 2026-11-28)
     name = job_name(request)  # the form's Name box, else the file's name or the date
     positions = request.POST.get("positions") if request.POST.get("positions") in dict(jobs.position_choices()) else None
     if example:
@@ -236,9 +237,9 @@ def start_job(request):
         if found is None:
             raise jobs.InputError("That example is not part of this release.")
         return jobs.create(found["path"], found["suffix"], "sv" if found["sv"] else "snps", preset, f"Example: {found['label']}",
-                           synthetic=found["synthetic"], move=False, weights=weights, cuts=cuts), preset
+                           synthetic=found["synthetic"], move=False, weights=weights, cuts=cuts, conditions=conditions), preset
     if request.POST.get("kind") == "sv":
-        return start_sv_job(request, preset, weights, cuts), preset
+        return start_sv_job(request, preset, weights, cuts, conditions), preset
     if upload:
         suffix = accepted_suffix(upload.name)
         if suffix is None:
@@ -247,18 +248,19 @@ def start_job(request):
         if not upload.size:
             raise jobs.InputError("The uploaded file is empty.")
         name = name or Path(upload.name or "").name[:80] or "Uploaded list"  # else the file's name names the results
-        return jobs.create(Path(upload.path), suffix, "snps", preset, name, positions=positions, weights=weights, cuts=cuts), preset
+        return jobs.create(Path(upload.path), suffix, "snps", preset, name, positions=positions, weights=weights, cuts=cuts,
+                           conditions=conditions), preset
     if paste:
         if positions == "flank":
             raise jobs.InputError("Pasted lines have no flank sequences to place them by: choose the assembly they are on, "
                                   "or upload a file with the flanks.")
         rows = jobs.parse_paste(paste, PASTE_LINES)  # converted from another assembly like a file (G, 2026-11-27)
         return jobs.create_from_rows(rows, name or f"Pasted {jobs.utc()}", preset, kind="snps", input_format="paste",
-                                     weights=weights, cuts=cuts, positions=positions), preset
+                                     weights=weights, cuts=cuts, positions=positions, conditions=conditions), preset
     raise jobs.InputError("Choose a file, paste some positions or pick an example.")
 
 
-def start_sv_job(request, preset, weights=None, cuts=None):
+def start_sv_job(request, preset, weights=None, cuts=None, conditions=None):
     """Create the job for POSTed structural variants: a file (svs) or pasted regions (sv_paste). Returns the key."""
     upload, paste = request.FILES.get("svs"), request.POST.get("sv_paste", "").strip()
     if upload:
@@ -269,10 +271,11 @@ def start_sv_job(request, preset, weights=None, cuts=None):
         if not upload.size:
             raise jobs.InputError("The uploaded file is empty.")
         name = job_name(request) or Path(upload.name or "").name[:80] or "Uploaded SVs"
-        return jobs.create(Path(upload.path), suffix, "sv", preset, name, weights=weights, cuts=cuts)
+        return jobs.create(Path(upload.path), suffix, "sv", preset, name, weights=weights, cuts=cuts, conditions=conditions)
     if paste:
         rows = jobs.parse_sv_paste(paste, SV_PASTE_LINES)
-        return jobs.create_from_sv_rows(rows, job_name(request) or f"Pasted SVs {jobs.utc()}", preset, weights=weights, cuts=cuts)
+        return jobs.create_from_sv_rows(rows, job_name(request) or f"Pasted SVs {jobs.utc()}", preset, weights=weights, cuts=cuts,
+                                        conditions=conditions)
     raise jobs.InputError("Choose a file of structural variants, or paste some regions.")
 
 
@@ -289,14 +292,14 @@ WEIGHTS_COOKIE = "snp_weights"  # the weights and bands this browser scored with
 
 
 def remembered(request):
-    """({term: weight}, cut-offs or None) this browser scored with last (the cookie, checked as a form's fields would
-    be); ({}, None) when none, or when they no longer fit this release's weights."""
+    """({term: weight}, cut-offs or None, conditions or None) this browser scored with last (the cookie, checked as a
+    form's fields would be); ({}, None, None) when none, or when they no longer fit this release's weights."""
     raw = request.COOKIES.get(WEIGHTS_COOKIE, "")
     fields = dict(pair.split(":", 1) for pair in raw.split(",") if ":" in pair)
     try:
-        return jobs.parse_weights(fields), jobs.parse_cuts(fields)
+        return jobs.parse_weights(fields), jobs.parse_cuts(fields), jobs.parse_conditions(fields)
     except jobs.InputError:
-        return {}, None
+        return {}, None, None
 
 
 def remember(response, request):
@@ -305,11 +308,14 @@ def remember(response, request):
     if request.POST.get("example"):  # an example's button carries no weights: what was remembered stays
         return response
     try:
-        chosen, cuts = jobs.parse_weights(request.POST), jobs.parse_cuts(request.POST)
+        chosen, cuts, conditions = jobs.parse_weights(request.POST), jobs.parse_cuts(request.POST), jobs.parse_conditions(request.POST)
     except jobs.InputError:
         return response
-    if chosen or cuts:
-        value = ",".join([f"w_{t}:{w}" for t, w in sorted(chosen.items())] + [f"cut_{i}:{c}" for i, c in enumerate(cuts or [], 1)])
+    if chosen or cuts or conditions:  # conditions as the form chose them (tissue keys), so they suit any species with them
+        tissues, maturity, sex = jobs._choice_fields(request.POST)
+        value = ",".join([f"w_{t}:{w}" for t, w in sorted(chosen.items())] + [f"cut_{i}:{c}" for i, c in enumerate(cuts or [], 1)]
+                         + ([f"cond_tissue:{'+'.join(tissues)}"] if conditions and tissues else [])
+                         + [f"cond_{k}:{x}" for k, x in (("maturity", maturity), ("sex", sex)) if conditions and x])
         response.set_cookie(WEIGHTS_COOKIE, value, max_age=365 * 86400, httponly=True, samesite="Lax")
     elif WEIGHTS_COOKIE in request.COOKIES:
         response.delete_cookie(WEIGHTS_COOKIE)
@@ -319,9 +325,10 @@ def remember(response, request):
 def score_weights(request):
     """The Score page's weights fold: the release's terms filled with this browser's remembered weights (or the
     defaults), the cut-off fields, and 'custom' when they are not the defaults."""
-    chosen, cuts = remembered(request)
+    chosen, cuts, conditions = remembered(request)
     terms = [(t, name, chosen.get(t, value), default) for t, name, value, default in jobs.weight_terms()]
-    return {"terms": terms, "max": jobs.MAX_WEIGHT, **cut_fields(own=cuts), "custom": bool(chosen or cuts)}
+    return {"terms": terms, "max": jobs.MAX_WEIGHT, **cut_fields(own=cuts), "conds": jobs.conditions_controls(None, conditions),
+            "custom": bool(chosen or cuts or conditions)}
 
 
 def job_name(request):
@@ -349,6 +356,7 @@ def weights_context(key, job):
     d = jobs.folder(key)
     note = jobs.rules_text(job)
     return {"terms": jobs.weight_terms(d), "max": jobs.MAX_WEIGHT, "custom": bool(note), "note": note + "." if note else "",
+            "conds": jobs.conditions_controls(d, jobs.custom_conditions(d)),
             "error": job.get("weights_error"), "url": reverse("snpportal:rescore", args=[key]), **cut_fields(d, job)}
 
 
@@ -367,9 +375,10 @@ def rescore(request, key):
     try:
         chosen = {} if request.POST.get("reset") else jobs.parse_weights(request.POST, jobs.folder(key))
         cuts = None if request.POST.get("reset") else jobs.parse_cuts(request.POST)
+        conditions = None if request.POST.get("reset") else jobs.parse_conditions(request.POST, jobs.folder(key))
     except jobs.InputError:
         return redirect(f"{back}&weights_error=1")
-    jobs.rescore(key, chosen, cuts)
+    jobs.rescore(key, chosen, cuts, conditions)
     return redirect(back)
 
 

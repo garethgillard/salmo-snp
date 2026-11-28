@@ -451,7 +451,7 @@ def evidence(snp, weights, trait, synthetic=False, snps=()):
     ev["terms"] = results.tier_parts(snp.get) or None  # 'Missense p.Thr46Met (...)', 3; the blocks' hover text
     states = {c[len("chromatin_"):]: snp[c] for c in snp if c.startswith("chromatin_") and c not in NOT_CONDITIONS}
     data = None  # the mini browser's lanes, when there is a chromatin layer
-    chosen = set()  # tiers count all 27 conditions: none stands out in the tiles or the counts
+    chosen = set((weights or {}).get("conditions") or ())  # the conditions the job's rules count, outlined (none: all count)
     if weights and "tier_terms" in snp:
         ev["blocks"] = mark_safe(locus_svg.score_blocks(score_parts(snp, states, chosen, weights), weights["tiers"], snp.get("tier_score") or 0,
                                                         synthetic))

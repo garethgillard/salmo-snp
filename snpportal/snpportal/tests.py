@@ -348,7 +348,7 @@ class PortalTest(SimpleTestCase):
         used, summed = weights_used()
         self.assertEqual((used.get("active"), summed), (0, True))
         table = self.client.get(url, {"tab": "table"}).content.decode()
-        self.assertIn("Scored with your own weights: Active in a condition 0 (default 3)", table)
+        self.assertIn("Scored with your own weights: Active in a counted condition 0 (default 3)", table)
         self.assertIn("Weights: yours", table)
         original = (d / "weights.default.yaml").read_bytes()
         self.client.post(rescore, {"reset": "1", "next": "table"})  # Defaults
@@ -361,6 +361,34 @@ class PortalTest(SimpleTestCase):
         self.assertEqual(weights_used()[0].get("constrained"), 4)
         tsv = b"".join(self.client.get(reverse("snpportal:download", args=[key]), {"format": "tsv"}).streaming_content).decode()
         self.assertIn("# your own weights: GERP constrained 4 (default 2)", tsv)
+
+    def test_own_conditions(self):
+        """G, 2026-11-28: the evidence weights choose which conditions the chromatin states count (tissues, maturity,
+        sex, as the Chromatin filter picks them). The job's weights.yaml lists them and every tier follows: liver alone
+        scores as the liver preset does; the note, the Weights menu and the downloads say so; Defaults counts all again
+        byte for byte; a choice with no condition changes nothing."""
+        page = self.client.get(reverse("snpportal:upload")).content.decode()
+        self.assertIn('name="cond_tissue" value="Liver"', page)  # the Score page's fold
+        with open(FIXTURE / "snps.vcf", "rb") as f:
+            key = self.key(self.client.post(reverse("snpportal:upload"), {"snps": f, "cond_tissue": "Liver"}))
+        d, url, rescore = self.results / key, reverse("snpportal:results", args=[key]), reverse("snpportal:rescore", args=[key])
+        liver = [c for c in jobs.CONDITIONS if c.startswith("Liver_")]
+        self.assertEqual((jobs.read(key)["conditions"], jobs.weights(d)["conditions"]), (liver, liver))
+        same = duckdb.sql(f"SELECT bool_and(tier_score__all = tier_score__liver), bool_or(list_contains(list_transform(tier_terms__all, "
+                          f"lambda x: x.term), 'active_elsewhere')) FROM read_parquet('{d / 'tiers.parquet'}')").fetchall()[0]
+        self.assertEqual(same, (True, True))  # liver alone = the liver preset; active only elsewhere fires now
+        table = self.client.get(url, {"tab": "table"}).content.decode()
+        self.assertIn("Chromatin states count in liver: 4 of", table)
+        self.assertIn('name="cond_tissue" value="Liver" checked', table)  # the Weights menu has the choice
+        self.assertNotIn("The release has changed", table)
+        tsv = b"".join(self.client.get(reverse("snpportal:download", args=[key]), {"format": "tsv"}).streaming_content).decode()
+        self.assertIn("# conditions liver: 4 of", tsv)
+        self.assertIn("weights_error=1", self.client.post(rescore, {"cond_tissue": "HeadKidney", "cond_maturity": "Mature"}).url)
+        self.assertEqual(jobs.weights(d)["conditions"], liver)  # nothing changed
+        self.client.post(rescore, {"cond_tissue": ["Brain", "Gonad"], "cond_sex": "Female", "next": "table"})
+        self.assertEqual(jobs.read(key)["conditions"], [c for c in jobs.CONDITIONS if c.startswith(("Brain_", "Gonad_")) and c.endswith("_Female")])
+        self.client.post(rescore, {"reset": "1", "next": "table"})  # Defaults: every condition, the first file back
+        self.assertEqual(((d / "weights.yaml").read_bytes(), jobs.read(key).get("conditions")), ((d / "weights.default.yaml").read_bytes(), None))
 
     def test_own_score_bands(self):
         """G, 2026-11-27: users set the cut-offs between the score bands (Score page, Table); left blank with weights of

@@ -65,7 +65,7 @@
         <td><form method="post" action="{% url 'snpportal:panel_change' %}">{% csrf_token %}<button class="btn btn-sm btn-link p-0" type="submit" name="remove" value="{{ s.id }}">Remove</button></form></td></tr>{% endfor %}</tbody>
     </table></div>
     {% if n %}<p class="sp-small mb-0"><strong>{{ n|thousands }}</strong> SNPs in the panel{% if several %}; {{ several|thousands }} in more than one source{% endif %}.
-      Scores here count all 27 conditions, so sources scored for other conditions compare.</p>{% endif %}
+      Each source keeps the rules it was scored with (its weights, bands and the conditions its chromatin states count), shown under its selection.</p>{% endif %}
     <p class="sp-small sp-muted mt-2 mb-0">Add more on a result's Export tab: a Table selection, or markers picked automatically{% if pickers %}
       (pick from {% for name, url in pickers %}<a href="{{ url }}">{{ name }}</a>{% if not forloop.last %} &middot; {% endif %}{% endfor %}){% endif %}.</p>
   </section>
