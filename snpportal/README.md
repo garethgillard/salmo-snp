@@ -277,7 +277,12 @@ ChromBPNet scorer's own browser track colours them; `palette.EFFECTS`), Regulato
 Functional assays, TF motifs (public SNPs in robust peaks that change a motif match: ticks, the two largest changes
 enlarged in wedges below them, and from 150 bp every changed motif's logo over the reference sequence; windows go
 down to 60 bp) and Other annotation (Ensembl regulatory, GERP constrained, pike alignment, molQTL leads; G,
-2026-11-27). The AQUA-FAANG rows come from the release's tracks.yaml plus
+2026-11-27). LORe regions are hatched on the chromosome track only. The marker line runs behind the tracks' data, snaps
+to the public SNPs and known loci within 5 px of the mouse (the tracks' `data-snap`), and once pinned its tag on the
+ruler copies `chrom:pos`. The download button gives a PDF of the tracks as shown (G, 2026-11-28): portal.js gathers
+every visible row's SVG, the labels and the pinned line into one SVG once the open groups have loaded, and
+`POST locus/pdf/` adds a title and the provenance and converts it with `lib/pdf.py` (plain Python: the SVG the portal
+draws, base-14 Helvetica text); without JavaScript the link gives the single-SVG figure as a PDF. The AQUA-FAANG rows come from the release's tracks.yaml plus
 `snpportal/lib/tracks_added.yaml`: tracks published after the release (salmon gill ATAC-seq of 2026, gill states and
 peaks, the ImmunoMap), added to a registry of the same hub that lacks them (`snpdata tracks --added-since
 <release>/tracks.yaml` writes it); `lib/tracks.UNUSED` leaves out the libraries the AQUA-FAANG README says weren't used.

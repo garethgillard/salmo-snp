@@ -464,9 +464,10 @@
   });
   document.addEventListener("htmx:pushedIntoHistory", function () { if (document.querySelector("#locus-view [data-group]")) sync(); });
   /* the marker line: follows the mouse over the track column (not the chromosome) and names the base under it on the
-     ruler. A click pins it to that base (blue): it then moves and zooms with the tracks, waits off-screen when its
-     base leaves the window and stays through every move; the next click lets it go. A drag never pins or frees it.
-     The [data-line] button turns the line off (and frees a pinned one). */
+     ruler; near a public SNP or a known locus (the tracks' data-snap, within 5 px) it snaps to its exact base (G,
+     2026-11-28). A click pins it to that base (its tag on the ruler, in ink, then copies chrom:pos): it then moves and
+     zooms with the tracks, waits off-screen when its base leaves the window and stays through every move; the next
+     click lets it go. A drag never pins or frees it. The [data-line] button turns the line off (and frees a pinned one). */
   var cur = null, held = null, off = false, last = null;  // held: {chrom, base} of the pinned line
   try { off = localStorage.getItem("sp-line") === "off"; } catch (e) { /* storage blocked: the line starts on */ }
   function at(e) {  // the tracks under the mouse and its x on the axis, or null
@@ -479,6 +480,18 @@
     var a = +p.box.getAttribute("data-start"), b = +p.box.getAttribute("data-end"), v = seen(p.box);
     return a + 1 + Math.floor((p.x / p.r.width * v.w + v.x) / 1000 * (b - a));
   }
+  function snapped(p) {  // the base under the mouse, or the nearest snap position within 5 px of it
+    var base = baseAt(p), box = p.box;
+    if (box.spSnap === undefined) { var t = box.getAttribute("data-snap"); box.spSnap = t ? t.split(" ").map(Number) : []; }
+    var list = box.spSnap, lo = 0, hi = list.length, best = null;
+    if (!hi) return base;
+    var reach = 5 / p.r.width * seen(box).w / 1000 * (+box.getAttribute("data-end") - +box.getAttribute("data-start"));
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (list[mid] < base) lo = mid + 1; else hi = mid; }
+    [list[lo - 1], list[lo]].forEach(function (q) {
+      if (q !== undefined && Math.abs(q - base) <= reach && (best === null || Math.abs(q - base) < Math.abs(best - base))) best = q;
+    });
+    return best === null ? base : best;
+  }
   function hide() { if (cur) { cur.classList.remove("sp-cur", "sp-held"); cur = null; } }
   function show(box, base) {  // the line at `base`, or none while that base is outside what the tracks show
     var ax = box.querySelector(".sp-ax"), r = ax.getBoundingClientRect(), v = seen(box);
@@ -490,11 +503,18 @@
     box.style.setProperty("--sp-pos", JSON.stringify(base.toLocaleString("en")));
     box.classList.add("sp-cur");
     box.classList.toggle("sp-held", !!held);
+    var tag = held && box.querySelector("[data-mark-tag]");
+    if (tag) {
+      var where = box.getAttribute("data-chrom") + ":" + base;
+      tag.querySelector("span").textContent = base.toLocaleString("en");
+      tag.setAttribute("data-copy", where);
+      tag.title = "Copy " + where;
+    }
     cur = box;
   }
   function follow(e) {
     var p = at(e);
-    if (p) show(p.box, baseAt(p)); else hide();
+    if (p) show(p.box, held ? held.base : snapped(p)); else hide();
   }
   function line(box) {  // after the tracks moved: the pinned line at its base, else the line under the resting mouse
     if (off) return;
@@ -518,7 +538,7 @@
       buttons();
     } else if (!off && at(e) && !e.target.closest("a, button, input")) {  // not a gene link or a group's toggle
       var p = at(e);
-      held = held ? null : {chrom: p.box.getAttribute("data-chrom"), base: baseAt(p)};
+      held = held ? null : {chrom: p.box.getAttribute("data-chrom"), base: snapped(p)};
       follow(e);
     }
   });
@@ -710,4 +730,111 @@
   }
   window.addEventListener("scroll", function () { if (!queued) { queued = true; window.requestAnimationFrame(mark); } }, { passive: true });
   mark();
+})();
+
+/* the Locus browser's download (G, 2026-11-28: "a pdf ... all the tracks that are open and up to date with what we
+   show"): once the open groups have loaded, the tracks as shown become one SVG (each visible row's own SVG where it is,
+   the labels, group titles, notes and legend swatches as text and boxes, the hairlines, the marker line behind the
+   data and a pinned base's tag); the server adds a title and the provenance and returns the PDF (locus.locus_pdf).
+   Hover titles are left out. Without fetch, or when that fails, the link's own address gives the figure as a PDF. */
+(function () {
+  "use strict";
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]; }); }
+  function n(v) { return (+v).toFixed(1); }
+  function snapshot(box) {
+    var o = box.getBoundingClientRect(), dx = box.scrollLeft - o.left, dy = -o.top, back = [], parts = [], W = 0, H = 0;
+    function rel(r) { return {x: r.left + dx, y: r.top + dy, w: r.width, h: r.height, r: r.right + dx, b: r.bottom + dy}; }
+    function grow(r) { W = Math.max(W, r.r); H = Math.max(H, r.b); }
+    function rect(r, fill, stroke, round) {
+      if (!r.w || !r.h) return;
+      parts.push('<rect x="' + n(r.x) + '" y="' + n(r.y) + '" width="' + n(r.w) + '" height="' + n(r.h) + '" fill="' + fill + '"' +
+        (round ? ' rx="' + round + '"' : "") + (stroke ? ' stroke="' + stroke + '" stroke-width="1"' : "") + "/>");
+      grow(r);
+    }
+    function text(t, x, y, size, weight, colour, anchor) {
+      parts.push('<text x="' + n(x) + '" y="' + n(y) + '" font-size="' + size + '" font-weight="' + weight + '" fill="' + colour +
+        '" text-anchor="' + anchor + '">' + esc(t) + "</text>");
+    }
+    var marker = box.classList.contains("sp-cur"), held = box.classList.contains("sp-held"), mx = parseFloat(box.style.getPropertyValue("--sp-x"));
+    var skip = ".sp-tog, .sp-blegend > a, .sp-grp-note a, .sp-assay-slot, .spinner-border, [data-mark-tag], [data-retry]";
+    var walk = document.createTreeWalker(box, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {acceptNode: function (node) {
+      var el = node.nodeType === 1 ? node : node.parentElement;
+      if (el.closest(skip) || (node.nodeType === 1 && el.namespaceURI === SVGNS && el.tagName !== "svg")) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }});
+    for (var node = walk.nextNode(); node; node = walk.nextNode()) {
+      if (node.nodeType === 3) {  // text where the page shows it: labels right-aligned to the track column, the rest from its left
+        var t = node.textContent.replace(/\s+/g, " ").trim(), el = node.parentElement, range = document.createRange();
+        range.selectNodeContents(node);
+        var rs = range.getClientRects();
+        if (!t || !rs.length || el.closest("svg")) continue;
+        var cs = getComputedStyle(el), size = parseFloat(cs.fontSize), end = !!el.closest(".sp-trk-lab"), a = rel(rs[0]), z = rel(rs[rs.length - 1]);
+        text(t, end ? z.r : a.x, a.y + a.h / 2 + size * 0.35, size, parseInt(cs.fontWeight, 10) >= 600 ? 600 : 400, cs.color, end ? "end" : "start");
+        grow(z);
+        continue;
+      }
+      var e = node;
+      if (!e.getClientRects().length) continue;  // closed groups' rows and anything else not shown
+      var r = rel(e.getBoundingClientRect()), s = getComputedStyle(e);
+      if (e.matches(".sp-grp, .sp-trk-sep") && parseFloat(s.borderTopWidth) > 0) {  // the hairlines between groups and tissues
+        parts.push('<line x1="' + n(r.x) + '" x2="' + n(r.r) + '" y1="' + n(r.y + 0.5) + '" y2="' + n(r.y + 0.5) + '" stroke="' + s.borderTopColor + '"/>');
+      }
+      if (e.matches(".sp-tbar, .sp-blegend i")) rect(r, s.backgroundColor, parseFloat(s.borderTopWidth) > 0 ? s.borderTopColor : null);
+      if (e.matches("svg.sp-trk-svg")) {  // a track: its own SVG at its place, without hover titles
+        var c = e.cloneNode(true);
+        c.querySelectorAll("title").forEach(function (x) { x.remove(); });
+        ["class", "role", "aria-hidden", "focusable", "data-vb"].forEach(function (k) { c.removeAttribute(k); });
+        [["x", r.x], ["y", r.y], ["width", r.w], ["height", r.h]].forEach(function (p) { c.setAttribute(p[0], n(p[1])); });
+        parts.push(new XMLSerializer().serializeToString(c));
+        grow(r);
+        if (marker && e.classList.contains("sp-ax")) {  // the marker line runs through each row on the axis, behind its data
+          var row = rel(e.parentNode.getBoundingClientRect()), line = getComputedStyle(e.parentNode, "::after");
+          back.push('<line x1="' + n(row.x + mx) + '" x2="' + n(row.x + mx) + '" y1="' + n(row.y) + '" y2="' + n(row.b) + '" stroke="' +
+            line.backgroundColor + '" stroke-width="' + (held ? 2 : 1) + '"/>');
+        }
+      }
+    }
+    var tag = held && box.querySelector("[data-mark-tag]");
+    if (tag && tag.getClientRects().length) {  // the pinned base, in its dark tag on the ruler
+      var ts = getComputedStyle(tag), tr = rel(tag.getBoundingClientRect());
+      rect(tr, ts.backgroundColor, null, 3);
+      text(tag.querySelector("span").textContent, tr.x + 5, tr.y + tr.h / 2 + 4, 11, 600, ts.color, "start");
+    }
+    W = Math.ceil(W + 4);
+    H = Math.ceil(H + 4);
+    return '<svg xmlns="' + SVGNS + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">' +
+      '<rect width="' + W + '" height="' + H + '" fill="white"/>' + back.join("") + parts.join("") + "</svg>";
+  }
+  function busy() {  // an open group still loading, a move under way
+    return Array.prototype.some.call(document.querySelectorAll("#locus-view .sp-assay-slot, #locus-view .htmx-request, #locus-view .sp-moving"),
+                                     function (el) { return el.getClientRects().length; });
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("#locus-view a[data-pdf]"), box = document.querySelector("#locus-view .sp-tracks");
+    if (!a || !box || !window.fetch || !window.FormData || !window.Blob) return;
+    e.preventDefault();
+    if (a.getAttribute("aria-busy")) return;
+    a.setAttribute("aria-busy", "true");
+    var tries = 0;
+    (function send() {
+      if (busy() && tries++ < 100) { setTimeout(send, 300); return; }  // at most 30 s
+      var fd = new FormData(), name = "locus_" + box.getAttribute("data-chrom") + "_" + (+box.getAttribute("data-start") + 1) + "_" + box.getAttribute("data-end") + ".pdf";
+      fd.append("svg", new Blob([snapshot(box)], {type: "image/svg+xml"}), "tracks.svg");
+      fetch(a.getAttribute("data-pdf") + "?" + box.getAttribute("data-query"), {method: "POST", body: fd, credentials: "same-origin",
+                                                                               headers: {"X-CSRFToken": a.getAttribute("data-csrf")}})
+        .then(function (r) { if (!r.ok) throw new Error("PDF " + r.status); return r.blob(); })
+        .then(function (blob) {
+          var url = URL.createObjectURL(blob), link = document.createElement("a");
+          link.href = url;
+          link.download = name;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        })
+        .catch(function () { window.location.href = a.href; })  // the figure as a PDF
+        .then(function () { a.removeAttribute("aria-busy"); });
+    })();
+  });
 })();

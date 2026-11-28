@@ -121,7 +121,9 @@ class LocusTest(SimpleTestCase):
         self.assertIn("Aligns to northern pike: ", wide)  # the pike lane (releases with the layer)
         self.assertIn("molQTL lead (nf-RASQUAL, 12 fish): Brain ca 25:28963213-28965045", wide)  # the molQTL lane (R4)
         self.assertIn("AQUA-FAANG blacklist", wide)
-        self.assertIn("LORe region", self.get(f"{reverse('snpportal:locus')}?r=26:19.1-19.2Mb"))
+        lore = self.get(f"{reverse('snpportal:locus')}?r=26:19.1-19.2Mb")
+        self.assertIn("LORe region", lore)  # hatched on the chromosome track
+        self.assertNotIn("url(#sp-lore)", lore)  # and nowhere else (G, 2026-11-28)
         self.assertIn('value="25:28,980,000-29,010,000"', self.get(f"{reverse('snpportal:locus')}?r=ssa25:28.98-29.01Mb"))  # aliases, Mb
         self.assertIn("wider than 2 Mb", self.get(f"{reverse('snpportal:locus')}?r=25:20-29Mb"))
         self.assertIn("Unknown chromosome", self.get(f"{reverse('snpportal:locus')}?r=ssa99:1-100"))
@@ -173,6 +175,27 @@ class LocusTest(SimpleTestCase):
         self.assertNotIn("<a href", response.content.decode())  # no links in a downloaded file
         svg = response.content.decode()  # the figure (gene pages, downloads): the browser's default gene lane first
         self.assertLess(svg.index(">NCBI RefSeq</text>"), svg.index(">Ensembl genes</text>"))
+        # the download (G, 2026-11-28): a PDF of the tracks as shown, which portal.js gathers and posts; the figure as a
+        # PDF without JavaScript
+        self.assertIn('data-pdf="/snp/locus/pdf/"', fragment)
+        self.assertRegex(fragment, r'data-snap="\d+( \d+)*"')  # the marker line snaps to the public SNPs and known loci
+        self.assertIn("&amp;download=pdf", fragment)
+        figure = self.client.get(url + "&download=pdf")
+        self.assertEqual(figure["Content-Type"], "application/pdf")
+        self.assertTrue(figure.content.startswith(b"%PDF"))
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        tracks = SimpleUploadedFile("tracks.svg", b'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="60"><rect width="10" '
+                                    b'height="10" fill="#0072BC"><title>25:28996360 my SNP</title></rect><text x="5" y="40">Genes</text></svg>')
+        shown = self.client.post(f"{reverse('snpportal:locus_pdf')}?{VGLL3}", {"svg": tracks})
+        self.assertEqual(shown["Content-Type"], "application/pdf")
+        self.assertIn('attachment; filename="locus_25_', shown["Content-Disposition"])
+        import zlib
+        drawn = zlib.decompress(re.search(rb"stream\n(.*?)\nendstream", shown.content, re.S).group(1))
+        self.assertIn(b"(Genes) Tj", drawn)
+        self.assertNotIn(b"my SNP", drawn)  # hover titles are left out
+        self.assertEqual(self.client.get(f"{reverse('snpportal:locus_pdf')}?{VGLL3}").status_code, 405)
+        bad = SimpleUploadedFile("tracks.svg", b"<html>no</html>")
+        self.assertEqual(self.client.post(f"{reverse('snpportal:locus_pdf')}?{VGLL3}", {"svg": bad}).status_code, 400)
 
     def test_tiles_cached_and_never_keyed_by_user_positions(self):
         bbi.clear_caches()

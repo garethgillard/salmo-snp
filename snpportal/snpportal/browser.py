@@ -4,8 +4,9 @@ lib.locus; ChromHMM and the per-condition peaks are read live from salmobase (tr
 grid; the functional assays (RNA-seq, ATAC-seq, ChIP-seq, means over replicates) load one assay at a time when their
 section is opened (/snp/locus/assay/). The ruler names the centre: the SNP the view was opened on, else the middle.
 A group's header carries only what is needed to read its tracks (an encoding, what the tiers count); its sources are
-the hover text of its title and rows, and the Data page's. ?open= lists the open groups, so a link keeps them. The single-SVG figure (locus_svg.locus) stays the download and
-the card's and gene page's views."""
+the hover text of its title and rows, and the Data page's. ?open= lists the open groups, so a link keeps them. The
+download is a PDF of the tracks as shown (portal.js gathers them, locus.locus_pdf converts them); the single-SVG figure
+(locus_svg.locus) stays the card's and gene page's views and the download without JavaScript."""
 from __future__ import annotations
 
 import math
@@ -325,11 +326,7 @@ def genes_group(request, s, ax, data, open_=()):
     else:
         default = ensembl
     body, h, sub, about = default
-    lore = "".join(f'<rect x="{ax.x(b["start"]):.1f}" y="0" width="{ax.x(b["end"]) - ax.x(b["start"]):.1f}" height="{h}" '
-                   f'fill="url(#sp-lore)" fill-opacity="0.25"><title>LORe region {escape(str(b.get("label") or ""))}: the duplicate '
-                   'copies are still nearly identical</title></rect>' for b in data.get("lore", []))
-    defs = locus_svg._hatch("sp", "lore", locus_svg.LORE, -45) if lore else ""  # id sp-lore
-    rows.append(row("Genes", trk(h, (f"<defs>{defs}</defs>" if defs else "") + lore + "".join(body)), sub, title=about))
+    rows.append(row("Genes", trk(h, "".join(body)), sub, title=about))  # LORe: hatched on the chromosome track only (G, 2026-11-28)
     # opened: the Ensembl genes (their gene pages and Ss4R duplicates) under the NCBI lane, then every isoform of both
     more = [row("Ensembl genes", trk(ensembl[1], "".join(ensembl[0])), ensembl[2], title=ensembl[3])] if default is not ensembl else []
     links = {"ensembl": lambda gid: reverse("snpportal:gene", args=[gid]), "ncbi": NCBI_GENE.format}
@@ -807,8 +804,19 @@ def context(request, s, layout):
         assays_open="assays" in open_, tissue_legend=tissue_legend(), size_text=locus_svg.fmt_bp(s.get("size") or 0),
         width_text=locus_svg.fmt_bp(s["end"] - s["start"]), truncated=data.get("truncated"),
         jbrowse=locus.JBROWSE.format(chrom=s["chrom"], start=a, end=b), ensembl=locus.ENSEMBL.format(chrom=s["chrom"], start=a, end=b),
-        download=f"{reverse('snpportal:locus_svg')}?{locus.query(s)}&download=1")
+        download=f"{reverse('snpportal:locus_svg')}?{locus.query(s)}&download=pdf", snap=snap_positions(v, data))
     return ctx
+
+
+SNAP_MAX = 20_000  # positions the marker line snaps to at most (a 2 Mb window holds about 6,000 public sites)
+
+
+def snap_positions(s, data):
+    """The bases the marker line snaps to when the mouse comes near them (G, 2026-11-28: the exact positions of the public
+    SNPs and the known loci), as one space-separated string for the tracks' data-snap; '' when there are too many."""
+    found = {pos for sites in snp_sets(s, data).values() for pos, _, _ in sites}
+    found |= {int(k["pos"]) for k in data.get("known", []) if str(k.get("pos") or "").isdigit()}
+    return " ".join(str(p) for p in sorted(found)) if len(found) <= SNAP_MAX else ""
 
 
 @private

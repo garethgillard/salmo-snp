@@ -34,6 +34,7 @@ urlpatterns = [
     path("locus/", browser.page, name="locus"),
     path("locus/assay/", browser.assay, name="locus_assay"),
     path("locus/svg/", locus.locus_svg_view, name="locus_svg"),
+    path("locus/pdf/", locus.locus_pdf, name="locus_pdf"),
     path("gene/<str:gene_id>/", explore.gene, name="gene"),
     path("variant/<str:spec>/", locus.variant, name="variant"),
     path("variant/<str:spec>/predict/<slug:name>/", predict.variant, name="predict_variant"),

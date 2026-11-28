@@ -118,8 +118,12 @@ def locus(data, *, title="", desc="", caption="", snps=(), snp_note="", signal=N
     ideo = Axis(0, size, gutter, width - RIGHT)
     vx, vw = ideo.span(data["start"], data["end"], 2)
     body.append(_t(gutter - 10, y + 9, f"chr{data['chrom']} ({fmt_bp(size)})", 11, G[700], "end")
-                + f'<rect x="{gutter}" y="{y + 1}" width="{width - RIGHT - gutter}" height="8" rx="4" fill="{G[200]}"/>'
-                f'<rect x="{vx - 1:.1f}" y="{y - 1}" width="{vw + 2:.1f}" height="12" fill="none" stroke="{palette.ACCENT}" stroke-width="1.5"/>')
+                + f'<rect x="{gutter}" y="{y + 1}" width="{width - RIGHT - gutter}" height="8" rx="4" fill="{G[200]}"/>')
+    for b in data.get("lore", []):  # LORe regions hatched on the chromosome only, as in the locus browser (G, 2026-11-28)
+        x0, w = ideo.span(b["start"], b["end"], 1)
+        body.append(f'<rect x="{x0:.1f}" y="{y + 1}" width="{w:.1f}" height="8" fill="url(#{uid}-lore)" fill-opacity="0.55">'
+                    f'<title>LORe region {escape(str(b.get("label") or ""))}: near-identical Ss4R ohnologs</title></rect>')
+    body.append(f'<rect x="{vx - 1:.1f}" y="{y - 1}" width="{vw + 2:.1f}" height="12" fill="none" stroke="{palette.ACCENT}" stroke-width="1.5"/>')
     y += 18
     top = y
     body.append(f'<line x1="{gutter}" x2="{width - RIGHT}" y1="{y + 16}" y2="{y + 16}" stroke="{G[500]}"/>')
@@ -232,18 +236,14 @@ def locus(data, *, title="", desc="", caption="", snps=(), snp_note="", signal=N
             body.append(_t(ax.left, y + 12, EMPTY, TEXT, G[700]))
         y += 20
 
-    # blacklist and LORe: hatched bands behind every lane, explained in the legend
+    # the blacklist: hatched bands behind every lane; LORe regions are hatched on the chromosome; both in the legend
     for b in data.get("blacklist", []):
         x, w = ax.span(b["start"], b["end"])
         back.append(f'<rect x="{x:.1f}" y="{top}" width="{w:.1f}" height="{y - top}" fill="url(#{uid}-bl)" fill-opacity="0.35">'
                     f'<title>AQUA-FAANG blacklist {b["start"] + 1:,}-{b["end"]:,}: no peak here means "cannot tell"</title></rect>')
-    for b in data.get("lore", []):
-        x, w = ax.span(b["start"], b["end"])
-        back.append(f'<rect x="{x:.1f}" y="{top}" width="{w:.1f}" height="{y - top}" fill="url(#{uid}-lore)" fill-opacity="0.25">'
-                    f'<title>LORe region {escape(str(b.get("label") or ""))}: near-identical Ss4R ohnologs</title></rect>')
     if data.get("blacklist") or data.get("lore"):
         legend["Bands"] = ([(_swatch(f"url(#{uid}-bl)"), "AQUA-FAANG blacklist")] if data.get("blacklist") else []) + (
-            [(_swatch(f"url(#{uid}-lore)"), "LORe (late-rediploidized) region")] if data.get("lore") else [])
+            [(_swatch(f"url(#{uid}-lore)"), "LORe (late-rediploidized) region, on the chromosome")] if data.get("lore") else [])
     if mark:
         x = ax.x(mark - 0.5)
         back.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{top}" y2="{y}" stroke="{palette.ACCENT}" stroke-dasharray="3 2"/>')

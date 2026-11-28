@@ -119,6 +119,10 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   draws where a SNP is in a gene (CDS, synonymous, splice, UTR) in the Overview's coding colour, so tier blues mean
   tiers only (locus_svg.TERMS); the Table's column is 'Gene region' (not 'Consequence'); from 992 px the SNP card
   beside the Table runs from under the top bar to the footer (_drawer.html, portal.css "the Table tab").
+- The Locus browser (G, 2026-11-28): no line under its controls or above its first group; LORe hatched on the
+  chromosome track only; the marker line behind the tracks' data, snapping to public SNPs and known loci, its pinned tag
+  copying chrom:pos; the download is a PDF of the tracks as shown (lib/pdf.py converts the SVG the portal draws: keep
+  new figure features within what it draws, or extend it; tests/test_pdf.py).
 - Every colour lives in `palette.py`; templates and `portal.css` use classes and `var(--sp-*)` only (tested). SVGs embed literal hex.
 - New pages extend `base_portal.html`; figures use the `_figure.html` card (title, (i) definition, one SVG/PNG/TSV download menu; provenance only in the SVG `<desc>` and downloads).
 - No prototype caveat line on the pages (removed 2026-10-11: a dev version); Methods, the report and every download still

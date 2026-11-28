@@ -1,8 +1,10 @@
 """The locus figure (single SVG), evidence card and variant page (P4.4a); the locus browser page is browser.py.
 
 - /snp/locus/svg/?r=25:28980000-29010000[&trait=][&assay=ATAC|H3K27ac|H3K4me3][&hmm=1][&scale=track][&key=<job>[&row=]]
-  is the locus figure as one SVG file (the browser's download); htmx swaps of #locus-view (HX-Target) get the browser
-  page's fragment instead.
+  is the locus figure as one SVG file (&download=pdf: as a PDF, the browser's download without JavaScript); htmx swaps
+  of #locus-view (HX-Target) get the browser page's fragment instead.
+- POST /snp/locus/pdf/?r=...[&key=]: the browser's download (G, 2026-11-28): portal.js sends the tracks as they are shown
+  (one SVG of every open row, the marker line included); this adds a title and the provenance and returns a PDF.
 - Signal and ChromHMM come from tracks.yaml through lib.locus on a fixed public tile grid, cached in the Django
   cache 'snpportal_tiles' (if configured) or a LocMemCache of 5,000 entries. Views opened from a job (key=) only read
   that cache: their tiles would record, for days, where the job's SNPs are.
@@ -14,12 +16,13 @@ from __future__ import annotations
 import re
 import time
 import uuid
+from html import escape
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.cache import caches
 from django.core.cache.backends.locmem import LocMemCache
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseNotAllowed
 from django.shortcuts import redirect, render
 from django.template import engines
 from django.urls import reverse
@@ -309,9 +312,60 @@ def provenance(info, cfg):
             "track sets and score weights are PROVISIONAL.")
 
 
+PDF_MAX_MB = 30  # the tracks as shown, as SVG: about 1 MB for a 25 kb window with every group open
+
+
+def _pdf_response(svg, s):
+    from .lib import pdf
+    response = HttpResponse(pdf.convert(svg, title=f"Locus {s['chrom']}:{s['start'] + 1:,}-{s['end']:,}"), content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="locus_{s["chrom"]}_{s["start"] + 1}_{s["end"]}.pdf"'
+    return response
+
+
+@private
+def locus_pdf(request):
+    """POST (portal.js): the Locus browser's tracks as shown, one SVG file `svg`, with ?r= and ?key= naming the view; the
+    PDF has a title, the tracks and the provenance (SYNTHETIC when the view is). The SVG's <title>s are left out."""
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    s = view_state(request)
+    upload = request.FILES.get("svg")
+    if not s["chrom"] or s["too_wide"] or upload is None or upload.size > PDF_MAX_MB * 1_000_000:
+        return HttpResponseBadRequest("no tracks to print")
+    try:
+        tracks = re.sub(r"<title>.*?</title>", "", upload.read().decode("utf-8"), flags=re.S)
+    except UnicodeDecodeError:
+        return HttpResponseBadRequest("not an SVG")
+    size = re.match(r'\s*<svg\b[^>]*?\swidth="([\d.]+)"[^>]*?\sheight="([\d.]+)"', tracks)
+    if not size:
+        return HttpResponseBadRequest("not an SVG")
+    w, h = float(size.group(1)), float(size.group(2))
+    info, synthetic = jobs.release_info(), bool(jobs.release_info().get("synthetic"))
+    if s["key"]:
+        job = jobs.read(s["key"]) or {}
+        synthetic = synthetic or bool(job.get("synthetic_input") or job.get("synthetic_layers"))
+    width = s["end"] - s["start"]
+    title = f"Chromosome {s['chrom']}: {s['start'] + 1:,}-{s['end']:,} ({locus_svg.fmt_bp(width)})" + (" · SYNTHETIC data" if synthetic else "")
+    lines = provenance(info, registry()).split("\n") + [f"Locus browser, as shown on {jobs.utc()}"]
+    out_w, out_h = max(w, 900), 34 + h + 16 * len(lines) + 12
+    caption = "".join(f'<text x="8" y="{34 + h + 18 + 16 * i:.0f}" font-size="11" fill="{palette.GREY[700]}">{escape(t)}</text>'
+                      for i, t in enumerate(lines))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{out_w:.0f}" height="{out_h:.0f}" viewBox="0 0 {out_w:.0f} {out_h:.0f}">'
+           f'<rect width="{out_w:.0f}" height="{out_h:.0f}" fill="{palette.WHITE}"/>'
+           f'<text x="8" y="20" font-size="15" font-weight="600" fill="{palette.GREY[900]}">{escape(title)}</text>'
+           + re.sub(r"^\s*<svg\b", '<svg x="0" y="30"', tracks, count=1) + caption + "</svg>")
+    for pattern, replacement in jobs.wording():  # another species' words, as its pages have them
+        svg = pattern.sub(lambda _m, r=replacement: r, svg)
+    try:
+        return _pdf_response(svg, s)
+    except ValueError:
+        return HttpResponseBadRequest("not an SVG this converts")
+
+
 @private
 def locus_svg_view(request):
-    """htmx swaps of #locus-view get that fragment; anything else the standalone SVG (?download=1 as an attachment)."""
+    """htmx swaps of #locus-view get that fragment; anything else the standalone SVG (?download=1 as an attachment,
+    ?download=pdf as a PDF)."""
     s = view_state(request)
     if request.headers.get("HX-Target") == "locus-view":
         from . import browser  # browser imports this module
@@ -320,6 +374,10 @@ def locus_svg_view(request):
         message = s["error"] or ("Zoom in: the window is wider than 2 Mb" if s["too_wide"] else "Choose a region, e.g. 25:28,980,000-29,010,000")
         return HttpResponse(figures.placeholder(900, 120, "Locus browser", message), content_type="image/svg+xml")
     svg = draw(request, s, download=bool(request.GET.get("download")), show=FULL)[0]
+    if request.GET.get("download") == "pdf":
+        for pattern, replacement in jobs.wording():
+            svg = pattern.sub(lambda _m, r=replacement: r, svg)
+        return _pdf_response(svg, s)
     response = HttpResponse(svg, content_type="image/svg+xml")
     if request.GET.get("download"):
         response["Content-Disposition"] = f'attachment; filename="locus_{s["chrom"]}_{s["start"] + 1}_{s["end"]}.svg"'
