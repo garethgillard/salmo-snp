@@ -20,6 +20,7 @@ urlpatterns = [
     path("projects/", projects.page, name="projects"),
     path("projects/import/", projects.import_zip, name="project_import"),
     path("projects/<str:name>/export/", projects.export_zip, name="project_export"),
+    path("projects/<str:name>/rename/", projects.rename_view, name="project_rename"),
     path("projects/<str:name>/delete/", projects.delete_view, name="project_delete"),
     path("projects/<str:name>/<int:n>/open/", projects.open_view, name="project_open"),
     path("projects/<str:name>/<int:n>/download/", projects.download, name="project_download"),

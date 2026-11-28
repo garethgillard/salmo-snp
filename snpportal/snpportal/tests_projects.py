@@ -107,11 +107,18 @@ class ProjectsTest(SimpleTestCase):
         panel = self.client.get(reverse("snpportal:design_panel")).content.decode()
         self.assertIn("Smolt chip 2027b, version 1", panel)  # the version is the working panel's one source (the saved panel's name now)
         self.assertIn("<strong>3</strong> SNPs in the panel", panel)  # version 1: all three, the dropped one too
+        renamed = self.client.post(reverse("snpportal:project_rename", args=["Smolt-chip-2027"]), {"label": " Smolt  chip 2028 "})
+        self.assertEqual(renamed["Location"], reverse("snpportal:upload"))  # Rename, on Your panels (G, 2026-11-28)
+        self.assertIn('"Smolt chip 2028"', (tmp / "projects" / "Smolt-chip-2027" / "project.json").read_text())
+        self.assertIn('<h1 class="sp-res-title">Smolt chip 2028</h1>', self.client.get(reverse("snpportal:design_panel")).content.decode())
+        self.assertIn('data-rename="Rename this panel"', self.client.get(reverse("snpportal:upload")).content.decode())
         self.assertEqual(self.client.get(reverse("snpportal:projects"), {"project": "../etc"}).status_code, 200)  # ignored
         self.client.post(reverse("snpportal:panel_change"), {"new": "1"})  # New: an empty panel, the saved ones kept
         fresh = self.client.get(reverse("snpportal:design_panel")).content.decode()
         self.assertIn("Your panel is empty", fresh)
         self.assertRegex(fresh, r'<h1 class="sp-res-title">Designed panel \d{4}-\d\d-\d\d \d\d:\d\d</h1>')  # its default name (G)
+        back = self.client.post(reverse("snpportal:panel_change"), {"rename": "1", "label": "Gill chip", "next": "score"})
+        self.assertEqual(back["Location"], reverse("snpportal:upload"))  # renamed from Your panels: back to the Score page
         self.assertTrue((tmp / "projects" / "Smolt-chip-2027" / "v3").exists())
         with override_settings(SNPPORTAL_LOCAL=False):
             self.assertEqual(self.client.get(reverse("snpportal:projects")).status_code, 404)  # a server keeps no projects

@@ -323,12 +323,22 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
    with it at the right; the inputs, each ending with its name and the page's one primary button at the right; beside
    them 'Your results' and 'Your panels' as plain lists, and at the column's foot, over the footer, where results are
    kept. == */
-@media (min-width: 992px) { .sp-home-row, .sp-home-head, .sp-home-foot { --bs-gutter-x: 2.5rem; } }  /* half of it is the page's side padding: no overflow */
-/* the Score page fills the window, so where results are kept sits at the foot of the right column, over the footer */
-.sp-main:has(.sp-home-foot), .sp-main:has(.sp-home-foot) > .sp-wrap { display: flex; flex-direction: column; }
-.sp-main:has(.sp-home-foot) > .sp-wrap { flex: 1 0 auto; width: 100%; }
-.sp .sp-home-foot { margin-top: auto; padding-top: 1.5rem; }
-.sp-home-foot .sp-home-note { margin: 0; }
+/* two columns that run on their own (G, 2026-11-28): the title over the inputs; at the right, from the title's line,
+   the examples, Your results and Your panels. Along the bottom, where results are kept: the page fills the window,
+   so that line sits just above the footer. */
+.sp-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; margin-top: 1.75rem; }
+.sp .sp-home-title .sp-page-header { margin: 0; }
+.sp .sp-home-foot { align-self: end; margin: 0; padding-top: 1rem; }
+@media (min-width: 992px) {
+  .sp-main:has(.sp-home), .sp-main:has(.sp-home) > .sp-wrap { display: flex; flex-direction: column; }
+  .sp-main:has(.sp-home) > .sp-wrap { flex: 1 0 auto; width: 100%; }
+  .sp-home { flex: 1 0 auto; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); grid-template-rows: auto 1fr auto;
+    column-gap: calc(8.333% + 2.5rem); row-gap: 2.5rem; }
+  .sp-home-title { grid-area: 1 / 1; }
+  .sp-home-inputs { grid-area: 2 / 1; }
+  .sp-home-side { grid-area: 1 / 2 / 3 / 3; }
+  .sp-home-foot { grid-area: 3 / 1 / 4 / 3; }
+}
 /* the inputs: one underline row of tabs, scrolling sideways on a phone rather than wrapping */
 .sp-inputs .nav-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .sp-inputs .nav-tabs .nav-link { white-space: nowrap; }
@@ -371,12 +381,11 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-try .btn span { margin-left: .2rem; color: var(--sp-ink-2); font-weight: 400; }
 .sp-home-tour { margin: .6rem 0 0; color: var(--sp-ink-2); font-size: var(--sp-fs-sm); }  /* under the examples */
 /* the title and, in line with it at the right, the examples (G, 2026-11-28); the tabs and Your results level under them */
-.sp-home-head { align-items: baseline; margin-top: 1.5rem; margin-bottom: 1.75rem; }  /* the row keeps its gutters' side margins */
-.sp-home-head .sp-page-header { margin: 0; }
-.sp .sp-home-try h2 { margin: 0 0 .5rem; font-size: var(--sp-fs-lg); }
+.sp .sp-home-try h2 { margin: .5rem 0 .5rem; font-size: var(--sp-fs-lg); }  /* its line level with the title's */
+.sp .sp-home-try + h2 { margin-top: 2.25rem; }  /* Your results under the examples */
 /* 'Your results': a plain list, the name and Delete on one line, the size and date under them; then where they are kept */
 .sp-mine-box h2 { margin: .35rem 0 .6rem; font-size: var(--sp-fs-lg); }
-.sp-mine-box h2 ~ h2 { margin-top: 2rem; }  /* Your panels, then the examples, under Your results */
+.sp-mine-box h2 ~ h2 { margin-top: 2rem; }  /* Your panels under Your results */
 .sp-mine-none { margin: 0; padding: .6rem 0; border-top: 1px solid var(--sp-line); color: var(--sp-ink-2); font-size: var(--sp-fs-sm); }
 .sp-home-note { margin: .75rem 0 0; color: var(--sp-muted); font-size: var(--sp-fs-sm); overflow-wrap: anywhere; }
 .sp-mine { max-height: 26rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--sp-line); }
@@ -390,7 +399,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp .sp-mine-name:hover { text-decoration: underline; }
 .sp-mine-meta { grid-column: 1 / -1; color: var(--sp-muted); font-size: var(--sp-fs-xs); }
 .sp-mine-current { box-shadow: inset 2px 0 0 var(--sp-ink-2); background: var(--sp-grey-50); }
-.sp-mine-acts { display: inline-flex; gap: .75rem; }
+.sp-mine-acts { display: inline-flex; align-items: baseline; gap: .75rem; }
 .sp .sp-mine-act { padding: 0; color: var(--sp-ink-2); font-size: var(--sp-fs-xs); text-decoration: none; }
 .sp .sp-mine-act:hover { color: var(--sp-ink); text-decoration: underline; }
 .sp .sp-mine-del:hover { color: var(--sp-fail-text); }

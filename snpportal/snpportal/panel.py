@@ -484,7 +484,7 @@ def _change(request):
         s = jobs.read_json(d / "panel.json")
         s.update(name=request.POST["label"].strip()[:80], unsaved=True)
         jobs._write_json(d / "panel.json", s)
-        return _cookie(back, d)
+        return _cookie(redirect(reverse("snpportal:upload")) if request.POST.get("next") == "score" else back, d)
     if d is None:
         return back
     if not request.POST.get("clear"):  # any other change: the panel differs from its saved version

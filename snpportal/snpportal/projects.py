@@ -243,7 +243,7 @@ def open_view(request, name, n):
 def listed(request):
     """Your panels on the Score page (G, 2026-11-28): this browser's Design panel first when it is not a saved panel as
     it is, then every saved panel (local installs), the newest saved first: [{name, species, n, version, when, url, open,
-    versions, current, unsaved}]."""
+    versions, rename, delete, current, unsaved}]."""
     d = panel._folder(request)
     me = panel.identity(d) if d is not None else None
     if me and me["project"] and not (jobs.local() and (root() / me["project"] / "project.json").is_file()):
@@ -263,6 +263,7 @@ def listed(request):
                     "url": reverse("snpportal:design_panel") if current else None,
                     "open": reverse("snpportal:project_open", args=[p["slug"], last["version"]]),
                     "versions": f"{reverse('snpportal:projects')}#{p['slug']}",
+                    "rename": reverse("snpportal:project_rename", args=[p["slug"]]),
                     "delete": reverse("snpportal:project_delete", args=[p["slug"]]), "n_versions": len(p["versions"])})
     return out, (me["name"] if me and me["unsaved"] and me["n_sources"] else None)
 
@@ -278,6 +279,21 @@ def delete_view(request, name):
     if mine is not None and jobs.read_json(mine / "panel.json").get("project") == d.name:
         s = jobs.read_json(mine / "panel.json")
         jobs._write_json(mine / "panel.json", {**s, "project": None, "version": None, "unsaved": True})
+    return redirect(reverse("snpportal:upload"))
+
+
+@private
+@require_POST
+def rename_view(request, name):
+    """POST label from Your panels on the Score page (G, 2026-11-28): renames a saved panel, and this browser's Design
+    panel with it when it is that one (its folder keeps its first name)."""
+    d = project(name)
+    label = " ".join(str(request.POST.get("label") or "").split())[:80]
+    if label:
+        jobs._write_json(d / "project.json", {**jobs.read_json(d / "project.json"), "name": label})
+        mine = panel._folder(request)
+        if mine is not None and jobs.read_json(mine / "panel.json").get("project") == d.name:
+            jobs._write_json(mine / "panel.json", {**jobs.read_json(mine / "panel.json"), "name": label})
     return redirect(reverse("snpportal:upload"))
 
 

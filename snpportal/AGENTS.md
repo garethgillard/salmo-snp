@@ -104,10 +104,11 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   the footer (as the trout table had); the weights note sits in the Weights menu there. Export in four labelled
   parts: Print a report, Add to your Design panel, Pick markers automatically, then Download. The printed report fits
   one A4 page (the top 8 SNPs).
-- The Score page (G, 2026-11-27 and 28): the title, and in line with it at the right 'Try an example' (short example
-  buttons, counts as 53k) and the tour link; under them, level with each other, the tabs and 'Your results' (each
-  result with its species, size and time under its name), then 'Your panels' (saved Design panels: opened, versions,
-  deleted from there); the inputs in a narrower column; the tabs SNPs, Structural variants, GWAS
+- The Score page (G, 2026-11-27 and 28): two columns that run on their own. On the left the title and right under it
+  the tabs and inputs; on the right, its heading in line with the title, 'Try an example' (short example buttons,
+  counts as 53k) and the tour link, then 'Your results' (each result with its species, size and time under its name),
+  then 'Your panels' (the Design panel and the saved ones: opened, renamed, versions, deleted from there); along the
+  bottom, just above the footer, where results are kept (Running locally: ...). The tabs SNPs, Structural variants, GWAS
   results, Genes or regions; each tab ends with one row, a Name box (the date, or the chosen file's name; editable) and
   the Score button at the right (on hover a ring of the score bands' blues turns slowly round its edge, with a soft
   glow; nothing else moves: G found moving pixels sickening), then Evidence weights (a fold, its
