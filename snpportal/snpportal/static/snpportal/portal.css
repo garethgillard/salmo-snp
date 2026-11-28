@@ -824,7 +824,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
    track's SVG, all on one 1000 px axis (drawn 1:1, so narrower screens scroll the tracks sideways). The tracks are the
    data: the controls and labels stay quiet. Sizes in px, to match the SVG. == */
 .sp-bctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: 1200px; margin-bottom: 6px;
-  padding: 0 0 10px; border-bottom: 1px solid var(--sp-line); }
+  padding: 0 0 6px; }  /* no line under it, nor above the first group (G, 2026-11-28): the ruler's axis is the one */
 .sp-bctl-go, .sp-bctl-moves { display: inline-flex; align-items: center; gap: 6px; }
 .sp-bctl .sp-region { width: 16rem; }
 .sp-bctl .btn-group .btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; }
@@ -854,6 +854,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-trk-svg.sp-ax { overflow: hidden; }  /* the tracks draw a margin either side (browser.drawn), shown when they are moved */
 .sp-trk-svg text { font-family: var(--sp-font); }
 .sp-grp { width: 1200px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--sp-line); }
+.sp-trk-ruler + .sp-grp { border-top: 0; }
 .sp-grp-h { display: flex; align-items: baseline; gap: 12px; width: 1200px; margin-bottom: 2px; }
 .sp-grp-h h3 { margin: 0; font-size: 15px; font-weight: 600; }
 .sp-grp-h h3[title] { cursor: help; }
