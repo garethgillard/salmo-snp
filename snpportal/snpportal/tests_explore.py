@@ -1,6 +1,6 @@
 """Explore without an upload (P5.1-P5.4) on a release built from snpscore's fixture: the search resolver and
 suggestions, gene pages with candidates (with and without a pool), candidate jobs from genes and intervals, the
-known-loci page, and the data, methods, help and run-locally pages generated from the release."""
+known-loci page, and the Help pages generated from the release."""
 import hashlib
 import logging
 import os
@@ -17,7 +17,7 @@ from django.urls import reverse
 import snpdata
 import snpscore
 
-from . import explore, jobs, locus_svg, palette, search
+from . import about, explore, jobs, locus_svg, palette, search
 
 SNPSCORE = Path(__file__).resolve().parents[2] / "snpscore"
 DATA = SNPSCORE.parent / "snpdata"  # layers.yaml, the fixture, prep/, the catalogue, data/ and release/
@@ -231,29 +231,47 @@ class ExploreTest(SimpleTestCase):
         for layer in jobs.manifest()["layers"]:
             self.assertContains(data, f'id="layer-{layer["name"]}"')
             self.assertContains(data, layer["sha256"][:12])
-        self.assertContains(data, "population scope")
+        self.assertContains(data, 'id="samples"')
         self.assertContains(data, "Bertolotti et al. 2020")  # public_af's population (R1)
         self.assertContains(data, 'id="cite"')  # R8: citation block and ENA projects
         self.assertContains(data, "https://doi.org/10.1038/s41559-026-03171-6")  # the AQUA-FAANG paper (the preprint until 2026-11-24)
         self.assertContains(data, "https://www.ebi.ac.uk/ena/browser/view/PRJEB47409")
         self.assertContains(data, "rsid.parquet")
 
-        help_page = self.client.get(reverse("snpportal:help")).content.decode()
-        for anchor in ("format-plink", "format-illumina", "format-gwas", "header-aliases", "privacy", "liftover", "search",
-                       "exports", "states"):  # links from Score, search, the footer and the gene page land here
-            self.assertIn(f'id="{anchor}"', help_page)
-        self.assertIn("mapinfo", help_page)
-        self.assertIn('id="format-rsid"', help_page)  # rs-only uploads (R6)
-        self.assertIn("unknown_rsid", help_page)
-        self.assertIn("ssa25", help_page)
-        self.assertIn("error 111", help_page)  # vendor rules moved here from the Export tab
-        self.assertIn('<span class="sp-sw st-Active_TSS">TSS</span>Active TSS', help_page)  # the colour key, which figures link
+        help_page = self.client.get(reverse("snpportal:help")).content.decode()  # Getting started
+        for anchor in ("quick-start", "words", "glossary", "g-blacklist", "colours", "privacy"):  # the figures' colour key
+            self.assertIn(f'id="{anchor}"', help_page)  # and the footer's privacy link land here
+        self.assertIn('<span class="sp-sw st-Active_TSS">TSS</span>Active TSS', help_page)
         self.assertIn('<span class="sp-sw sp-assay-warn"></span>warn', help_page)
-        methods = self.client.get(reverse("snpportal:methods")).content.decode()
-        for anchor in ("state-Active_TSS", "term-active", "tiers", "glossary", "g-blacklist"):  # definitions live on Methods
+        files = self.client.get(reverse("snpportal:help_files")).content.decode()
+        for anchor in ("formats", "format-plink", "format-illumina", "format-gwas", "header-aliases", "liftover", "search",
+                       "exports"):  # links from Score, search, the upload check and the Export tab land here
+            self.assertIn(f'id="{anchor}"', files)
+        self.assertIn("mapinfo", files)
+        self.assertIn('id="format-rsid"', files)  # rs-only uploads (R6)
+        self.assertIn("unknown_rsid", files)
+        self.assertIn("ssa25", files)
+        self.assertIn("error 111", files)  # vendor rules moved here from the Export tab
+        methods = self.client.get(reverse("snpportal:methods")).content.decode()  # How scores are made: the rules
+        for anchor in ("state-Active_TSS", "term-active", "tiers", "presets", "states", "reading"):
             self.assertIn(f'id="{anchor}"', methods)
         self.assertIn("no evidence found (not evidence of no effect)", methods)
-        self.assertIn("Methods text for a paper", methods)
+        self.assertIn("Methods text for a paper", data.content.decode())  # with how to cite
+        # One Help (G, 2026-11-28): every page has the contents box with every Help page, the open one's sections
+        # under it; the About button is gone, and the old addresses lead to the pages
+        pages = [reverse(f"snpportal:{name}") for name, _ in about.HELP_PAGES]
+        for page in (help_page, files, methods):
+            self.assertIn('class="sp-help-nav"', page)
+            for url in pages:
+                self.assertIn(f'href="{url}"', page)
+            self.assertNotIn(">About</span>", page)
+        self.assertIn(f'<a href="{reverse("snpportal:methods")}" aria-current="page">How scores are made</a>', methods)
+        self.assertIn('<li><a href="#tiers">Score bands</a></li>', methods)
+        self.assertNotIn('href="#tiers"', help_page)
+        for old, name in (("about/data/", "about_data"), ("about/methods/", "methods"), ("about/scoring/", "scoring"),
+                          ("run-locally/", "run_locally")):
+            moved = self.client.get(reverse("snpportal:upload") + old)
+            self.assertEqual((moved.status_code, moved["Location"]), (301, reverse(f"snpportal:{name}")))
         scoring = self.client.get(reverse("snpportal:scoring")).content.decode()  # G, 2026-11-27: the scoring doc for users
         self.assertLess(scoring.index('id="test-data"'), scoring.index('id="evidence"'))  # the test data come first
         for term in ("active", "coding", "constrained", "motif", "pike", "chrombpnet"):  # each kind of evidence has a section
@@ -282,7 +300,7 @@ class ExploreTest(SimpleTestCase):
         self.assertIn("Not yet validated against known causal variants (n = 6)", edited)
         self.assertTrue(tsv.startswith("# ") and "\nfeature\tpositives" in tsv)
         self.assertContains(local, "--trait all")  # snpscore names single tissues only
-        self.assertContains(local, "<pre class=\"sp-mono mb-0\">salmo-snp download</pre>")  # from DATA_URL (salmobase)
+        self.assertContains(local, "<pre class=\"sp-mono\">salmo-snp download</pre>")  # from DATA_URL (salmobase)
         self.assertContains(local, "https://salmobase.org/datafiles/datasets/salmo-snp")
         self.assertNotContains(local, "releases/download/data-")  # no GitHub Release steps any more
         lines = sorted(f"{x['name']} {x.get('sha256')}\n" for x in jobs.release_info()["layers"])  # a self-built release:

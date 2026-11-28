@@ -39,7 +39,7 @@
     </tr>{% endfor %}</tbody>
   </table></div>
   {% if not exports.sv %}<p class="sp-muted sp-prose">Vendor files use names like Ssa25p28996360; the lookup file maps them back to your ids. Confirm the
-    layout with your vendor. <a href="{% url 'snpportal:help' %}#exports">About the files</a></p>{% endif %}
+    layout with your vendor. <a href="{% url 'snpportal:help_files' %}#exports">About the files</a></p>{% endif %}
   <details class="sp-more"><summary>More formats</summary>
     <ul class="list-unstyled mb-2">{% for label, about, href in exports.more %}<li><a href="{{ href }}" download>{{ label }}</a>{% if about %} <span class="sp-muted">({{ about }})</span>{% endif %}</li>{% endfor %}</ul>
   </details>

@@ -734,6 +734,26 @@
   mark();
 })();
 
+/* help: the contents box marks the open page's section you are reading (G, 2026-11-28): the last whose top has passed
+   a third of the way down the window, the first before that, and the last once the page is scrolled to its end. */
+(function () {
+  "use strict";
+  var links = Array.prototype.slice.call(document.querySelectorAll('.sp-help-nav ol ol a[href^="#"]'));
+  if (!links.length) return;
+  var targets = links.map(function (a) { return document.getElementById(a.getAttribute("href").slice(1)); });
+  var queued = false;
+  function mark() {
+    queued = false;
+    var line = window.innerHeight / 3, current = 0;
+    targets.forEach(function (t, i) { if (t && t.getBoundingClientRect().top <= line) current = i; });
+    if (window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = links.length - 1;
+    links.forEach(function (a, i) { a.classList.toggle("sp-here", i === current); });
+  }
+  window.addEventListener("scroll", function () { if (!queued) { queued = true; window.requestAnimationFrame(mark); } }, { passive: true });
+  window.addEventListener("resize", mark);
+  mark();
+})();
+
 /* the Locus browser's download (G, 2026-11-28: "a pdf ... all the tracks that are open and up to date with what we
    show"): once the open groups have loaded, the tracks as shown become one SVG (each visible row's own SVG where it is,
    the labels, group titles, notes and legend swatches as text and boxes, the hairlines, the marker line behind the

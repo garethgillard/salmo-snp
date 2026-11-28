@@ -89,8 +89,9 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   icon-only controls; actions are words. ★ is the one known-locus mark.
 - The top bar (G, 2026-11-27): the push-pin mark (a blue pin in a track, a warm grey ATAC peak behind it) as tall as
   the bar and the name in salmobase's title font, Comfortaa (bundled, static/snpportal/vendor), icon and label links, then
-  the species switch and the search box at the far right; no line under it. The footer: release, tour, Methods, How
-  scores are made, citation, privacy, Run locally; at the right "© 2026 NMBU · Gareth Gillard". One fold pattern
+  the species switch and the search box at the far right; no line under it (no About button since 2026-11-28: Help
+  holds it all). The footer: release, tour, How scores are made, Data, citation, privacy, Run locally; at the right
+  "© 2026 NMBU · Gareth Gillard". One fold pattern
   (`.sp-more`, `.sp-cs`: a title row, a chevron at the right); one tab style: no line under the row, the open tab
   underlined in ink. Little space between the top bar and a page's title.
 - A result (G, 2026-11-27): its name, a size smaller, with an edit icon (renames it), in one row with the tabs; no
@@ -116,6 +117,14 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   count). The weights and bands a browser scored with
   last are remembered (`snp_weights` cookie, views.remembered). Pasted positions convert from another assembly like a
   file's (Positions on, above the weights). Results are renamed from the Score page's list or the results page.
+- Help (G, 2026-11-28: "Move all of the about section into the help page ... Have a contents box for navigation ...
+  not too many horizontal lines"): the Help button opens Getting started; six pages (about.HELP_PAGES, in this order:
+  Getting started, Files and search, How scores are made, Why these weights, Data and citing, Run it locally) share
+  `_help.html`, a contents box at the left (sticky; above the page on phones) listing every page, the open one with its
+  sections, the one in view marked (portal.js). Sections are spaced, not ruled; long details are folds (`.sp-fold`, a
+  chevron and a title, no lines); prose about 70 characters a line. The About pages' old addresses redirect. Keep the
+  wording the trout release's `wording` pairs replace (the conditions and chromatin-state sentences on How scores are
+  made) word for word, or change the pairs with them.
 - The Design panel (G, 2026-11-28): its title is the panel's name ('Designed panel' and the date and time it was
   started, until renamed), with the edit icon, Save and New beside it, then its saved state; Download first, At a
   glance and the genome on the right; the printed design report has a 'Before ordering' checklist and the marker list.
@@ -132,7 +141,7 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   new figure features within what it draws, or extend it; tests/test_pdf.py).
 - Every colour lives in `palette.py`; templates and `portal.css` use classes and `var(--sp-*)` only (tested). SVGs embed literal hex.
 - New pages extend `base_portal.html`; figures use the `_figure.html` card (title, (i) definition, one SVG/PNG/TSV download menu; provenance only in the SVG `<desc>` and downloads).
-- No prototype caveat line on the pages (removed 2026-10-11: a dev version); Methods, the report and every download still
+- No prototype caveat line on the pages (removed 2026-10-11: a dev version); How scores are made, the report and every download still
   say the rules are provisional. No PROVISIONAL or SYNTHETIC badges: a synthetic job's title says so.
 - Panels, filters, card sections and export columns render only when their column exists in the result.
 - `hx-boost` only on links and forms that stay on the same page (a boosted file or other-page link swaps in nothing; tested).
@@ -152,7 +161,7 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
 
 ## Provisional (G to confirm)
 Thresholds and defaults live in snpscore's weights.yaml (`assay`, `design`, `finemap` blocks, copied into each job),
-in tracks.yaml `defaults`, or in a named constant; Methods, the report and every download say they are provisional. Portal-side ones:
+in tracks.yaml `defaults`, or in a named constant; How scores are made, the report and every download say they are provisional. Portal-side ones:
 `SNPPORTAL_MAX_VENDOR_SNPS` (50,000 per vendor file), `SNPPORTAL_MAX_CHIP_SNPS` (1,000,000 chip markers), the panel gap highlight (3x the mean spacing, rounded), the
 candidate flank (50 kb around a gene), the Manhattan thinning (p > 0.01 thinned to the top SNP per 50 kb),
 the regional plot window (lead +- credible set + 20 kb, 50-250 kb), the GWAS loci cap (`association.MAX_LOCI`: the 200

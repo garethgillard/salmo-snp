@@ -480,7 +480,7 @@ class PortalTest(SimpleTestCase):
             self.assertNotContains(page, "Kept on this computer")
             self.assertNotContains(page, "Deleted after")
             self.assertNotContains(self.client.get(reverse("snpportal:report", args=[key])), "deleted after")
-            self.assertContains(self.client.get(reverse("snpportal:help")), "never\n      leave it")
+            self.assertContains(self.client.get(reverse("snpportal:help")), "your files and results never leave it")
             old = time.time() - 365 * 86400
             os.utime(self.results / key / "job.json", (old, old))
             self.assertEqual(jobs.cleanup(), 0)
@@ -516,7 +516,7 @@ class PortalTest(SimpleTestCase):
         self.assertIsNone(jobs.read(b))
 
     def test_pages_render(self):
-        for name in ("upload", "locus", "about_data", "methods", "help", "run_locally", "tour", "search", "tracks"):
+        for name in ("upload", "locus", "about_data", "methods", "help", "help_files", "scoring", "run_locally", "tour", "search", "tracks"):
             response = self.client.get(reverse(f"snpportal:{name}"))
             self.assertContains(response, 'class="sp-nav"', msg_prefix=name)
         self.assertContains(self.client.get(reverse("snpportal:about_data")), "chromatin")

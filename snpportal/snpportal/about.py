@@ -1,9 +1,12 @@
-"""Data, Methods, Help and 'Run it locally' pages, generated from the current release (P5.4). Data: one table of
-layers (what, source, version) with the technical details (rows, files, sha256, tracks, samples, citations) closed.
-Methods: the tier rules from weights.yaml (evidence weights, tiers, chromatin states with their colours, presets), a
-glossary (anchors #term-<term>, #tiers, #state-<name>, #g-<word>), fine-mapping, all other settings closed, and the
-methods text for a paper. Help: quick start, questions, input formats, search syntax, exports and privacy, mostly as
-closed items. Run it locally: the commands to score a confidential list on your own computer."""
+"""The Help pages, generated from the current release (P5.4). One Help since 2026-11-28 (G: "Move all of the about
+section into the help page ... Have a contents box for navigation"): every page has the contents box (contents, the
+_help.html layout), in the order of HELP_PAGES. Getting started: quick start, the words used (with the glossary), the
+colour key and privacy. Files and search: input formats, positions and names, search, exports and vendor files. How
+scores are made: the rules from weights.yaml (the score, evidence weights, score bands, conditions, chromatin states
+with their colours; anchors #term-<term>, #tiers, #state-<name>), reading a score, fine-mapping and the other settings.
+Why these weights: scoring.py. Data and citing: the layers (what, source, version; rows, files and sha256 folded), the
+samples, the Locus browser's tracks, the predicted allele effects, how to cite and the methods text for a paper. Run it
+locally: the commands to score a confidential list on your own computer."""
 from __future__ import annotations
 
 import csv
@@ -161,6 +164,22 @@ CITATIONS = [  # (what, reference, DOI or URL): wording provisional (author list
 ]
 
 
+HELP_PAGES = [  # (url name, title): the Help pages, in the contents box's order (G, 2026-11-28)
+    ("help", "Getting started"), ("help_files", "Files and search"), ("methods", "How scores are made"),
+    ("scoring", "Why these weights"), ("about_data", "Data and citing"), ("run_locally", "Run it locally")]
+
+
+def contents(current, sections):
+    """The Help contents box: [{title, url, current, sections}] of every Help page, the open one (url name `current`)
+    with its sections [(anchor, title)]."""
+    return [{"title": title, "url": reverse(f"snpportal:{name}"), "current": name == current,
+             "sections": sections if name == current else []} for name, title in HELP_PAGES]
+
+
+def help_title(name):
+    return dict(HELP_PAGES)[name]
+
+
 def _version(layer):
     """'Ensembl 116' for Ensembl layers, else the year of its citation, else ''."""
     text = f"{layer.get('citation', '')} {layer.get('url', '')}"
@@ -185,8 +204,9 @@ def release_facts(m):
 
 
 def data(request):
-    """/snp/about/data/: what each layer is, its source and version; rows, files, checksums, signal tracks, samples
-    and citations under closed details."""
+    """/snp/help/data/, Data and citing: what each layer is, its source and version (rows, files, checksums and
+    signal tracks under a closed fold), the samples, the Locus browser's tracks, the predicted allele effects, how to
+    cite and the methods text for a paper."""
     info, m = jobs.release_info(), jobs.manifest()
     layers = []
     for x in m.get("layers", []):
@@ -212,8 +232,11 @@ def data(request):
     if (jobs.release() / "pool" / "pool.parquet").exists():
         files.append(("pool/pool.parquet", "Public variants annotated with this release (gene pages, candidate lists)", None, None, None, None))
     salmon = jobs.species()["key"] == jobs.SALMON["key"]
+    sections = [("layers", "Annotation layers"), ("samples", "Samples"), ("aquafaang-tracks", "Locus browser tracks"),
+                ("predicted-effects", "Predicted allele effects"), ("cite", "How to cite"), ("methods-text", "Methods text for a paper")]
     return render(request, "snpportal/about_data.html", {
-        "nav": "about", "title": "Data", "release": info, "layers": layers, "files": files, "facts": release_facts(m),
+        "nav": "help", "title": help_title("about_data"), "contents": contents("about_data", sections),
+        "text": methods_text(m, jobs.weights() or {}), "layer_citations": citations(m), "release": info, "layers": layers, "files": files, "facts": release_facts(m),
         "built": f"Release {info['version']} ({info['assembly']})" + (f", built {info['created']}" if info.get("created") else ""),
         "genome": m.get("genome", {}).get("url"), "chromosomes": len(m.get("chrom_sizes") or {}),
         "tracks": track_summary(), "citations": CITATIONS if salmon else release_citations(m),
@@ -364,11 +387,11 @@ def benchmark_tsv(sets):
 
 
 def methods(request):
-    """/snp/about/methods/: the tier rules from weights.yaml (weights, tiers, chromatin states with their colours,
-    presets with their conditions), a glossary, fine-mapping, the other settings (closed), the benchmark and the methods
-    text for a paper. The benchmark is a figure when the release has benchmark_molqtl.tsv (?download=benchmark.svg,
-    benchmark_figure.tsv), else one line on the known loci (?download=benchmark.tsv)."""
-    w, m = jobs.weights() or {}, jobs.manifest()
+    """/snp/help/scores/, How scores are made: the rules from weights.yaml (the score, evidence weights, score bands
+    with the benchmark, conditions, chromatin states with their colours), reading a score, fine-mapping and the other
+    settings (each closed). The benchmark is a figure when the release has benchmark_molqtl.tsv
+    (?download=benchmark.svg, benchmark_figure.tsv), else one line on the known loci (?download=benchmark.tsv)."""
+    w = jobs.weights() or {}
     rows, what = benchmark_rows(), request.GET.get("download")
     if what == "benchmark.tsv" and rows:
         header = explore.provenance("benchmark of the known loci (n = %s, smoke test only)" % rows[0]["positives"], trait="all")
@@ -395,17 +418,27 @@ def methods(request):
     if cuts:
         tiers.append((len(cuts) + 1, f"score below {cuts[-1]}: no evidence found (not evidence of no effect)"))
     active, weak = w.get("active_states") or [], w.get("weak_states") or []
-    states = [(name, palette.state(name)[2], STATE_MODELS.get(name, "BodyMap and DevMap"),
-               "active" if name in active else "weak" if name in weak else "") for name in palette.STATES]
-    blocks = [(name, [(k, _flat(v)) for k, v in (value.items() if isinstance(value, dict) else [("value", value)])])
+    states = [(name, name.replace("_", " "), _swatch(f"st-{name}", palette.state(name)[0]), palette.state(name)[2],
+               STATE_MODELS.get(name, "BodyMap and DevMap"), "active" if name in active else "weak" if name in weak else "")
+              for name in palette.STATES]
+    blocks = [(name, name.replace("_", " "), [(k, _flat(v)) for k, v in (value.items() if isinstance(value, dict) else [("value", value)])])
               for name, value in w.items() if name not in STANDARD]
+    labels = {t: label for t, _layer, label in jobs.WEIGHT_TERMS}
+    finemap = w.get("finemap") or {}
+    sections = [("score", "The score"), ("weights", "Evidence weights"), ("tiers", "Score bands"), ("presets", "Conditions"),
+                ("states", "Chromatin states"), ("reading", "Reading a score")] + ([("finemap", "GWAS fine-mapping")] if finemap else []) \
+        + ([("settings", "All settings")] if blocks else [])
     return render(request, "snpportal/methods.html", {
-        "nav": "about", "title": "Methods", "states": states, "emissions": EMISSIONS, "tiers": tiers, "blocks": blocks, "shares": shares_text(),
-        "weights": [(name, value, TERM_TEXT.get(name, "")) for name, value in sorted((w.get("weights") or {}).items(), key=lambda kv: -kv[1])],
-        "finemap": w.get("finemap") or {},
-        "glossary": [(a, t, text.format(window=(m.get("catalog") or {}).get("window") or 50_000)) for a, t, text in GLOSSARY],
-        "benchmark": rows[0]["positives"] if rows else None, "benchmark_fig": fig, "text": methods_text(m, w),
-        "citations": citations(m)})
+        "nav": "help", "title": help_title("methods"), "contents": contents("methods", sections),
+        "states": states, "emissions": EMISSIONS, "tiers": tiers, "blocks": blocks, "shares": shares_text(),
+        "weights": [(name, labels.get(name, name), value, TERM_TEXT.get(name, ""))
+                    for name, value in sorted((w.get("weights") or {}).items(), key=lambda kv: -kv[1])],
+        "finemap": finemap, "benchmark": rows[0]["positives"] if rows else None, "benchmark_fig": fig})
+
+
+def _swatch(cls, fill):
+    """A colour key swatch's classes: white fills get an outline (palette.edge)."""
+    return f"{cls} sp-edge" if palette.edge(fill) else cls
 
 
 def shares_text():
@@ -429,7 +462,7 @@ def colour_key(w):
     None)], in palette.py's colours through the classes that colour the Table and the cards (chromatin states in the
     viewer's palette)."""
     from . import browser, results
-    edge = lambda cls, fill: f"{cls} sp-edge" if palette.edge(fill) else cls  # noqa: E731 (white fills get an outline)
+    edge = _swatch
     states = {}
     for name in palette.ABBR:  # one swatch per colour and short name: Flanking up- and downstream share theirs
         states.setdefault(palette.STATES[name], []).append(name)
@@ -512,21 +545,36 @@ def citations(m):
 
 
 def help_page(request):
-    """/snp/help/: quick start, questions, input formats with examples, search syntax, exports and vendor files, and
-    privacy; the details are closed items that a link to their #id opens."""
+    """/snp/help/, Getting started: the quick start, the words used (the glossary folded under them), the colour key and
+    privacy."""
+    w, window = jobs.weights() or {}, (jobs.manifest().get("catalog") or {}).get("window") or 50_000
+    sections = [("quick-start", "Quick start"), ("words", "Words used"), ("colours", "Colour key"), ("privacy", "Privacy")]
+    return render(request, "snpportal/help.html", {
+        "nav": "help", "title": help_title("help"), "contents": contents("help", sections),
+        "tiers": tier_rules(w), "example": tier_example(w), "key": colour_key(w), "window": window,
+        "glossary": [(a, t, text.format(window=window)) for a, t, text in GLOSSARY if a != "known_locus"],  # under Words used
+        "keep_hours": f"{float(jobs.setting('SNPPORTAL_KEEP_HOURS', 24)):g}", "local": jobs.local()})
+
+
+def help_files(request):
+    """/snp/help/files/, Files and search: input formats with examples, positions and names (other assemblies,
+    chromosome names, rs IDs, chip manifests), search syntax, exports and vendor files; the details are closed items
+    that a link to their #id opens."""
+    from snpscore.annotate import conversions
     from .lib import export, panel
     try:
         from snpscore.annotate import ASSEMBLY_WARNING
     except ImportError:
         ASSEMBLY_WARNING = 0.10
-    w = jobs.weights() or {}
-    return render(request, "snpportal/help.html", {
-        "nav": "help", "title": "Help", "formats": FORMATS, "tiers": tier_rules(w), "example": tier_example(w), "key": colour_key(w),
-        "shares": shares_text(),
-        "window": (jobs.manifest().get("catalog") or {}).get("window") or 50_000,
+    sections = [("formats", "Input formats"), ("positions", "Positions and names"), ("search", "Search"),
+                ("exports", "Exports and vendor files")]
+    choices = dict(jobs.position_choices())
+    return render(request, "snpportal/help_files.html", {
+        "nav": "help", "title": help_title("help_files"), "contents": contents("help_files", sections), "formats": FORMATS,
         "aliases": [(name, ", ".join(names)) for name, names in formats.ALIASES.items()],
         "chrom_aliases": chrom_aliases("25"), "assembly_share": f"{ASSEMBLY_WARNING:.0%}",
-        "keep_hours": f"{float(jobs.setting('SNPPORTAL_KEEP_HOURS', 24)):g}", "local": jobs.local(), "searches": jobs.species().get("searches") or search.EXAMPLES,
+        "conversions": [v["label"] for k, v in conversions(jobs.manifest()).items() if k in choices], "flank": "flank" in choices,
+        "searches": jobs.species().get("searches") or search.EXAMPLES,
         "max_mb": f"{float(jobs.setting('SNPPORTAL_MAX_UPLOAD_MB', 300)):g}", "max_snps": int(jobs.setting("SNPPORTAL_MAX_SNPS", jobs.MAX_SNPS)),
         "vendor_cap": int(jobs.setting("SNPPORTAL_MAX_VENDOR_SNPS", 50_000)), "locus_name": export.locus_name("25", 28996360, {"25"}),
         "bins": (panel.INFINIUM_I_MIN, panel.INFINIUM_I_POLYPLOID, panel.INFINIUM_II_MIN), "close_bp": panel.CLOSE_BP})
@@ -542,16 +590,19 @@ def chrom_aliases(chrom):
 
 
 def run_locally(request):
-    """/snp/run-locally/: how to score a confidential list on your own computer with the same release and settings
-    (tiers for all conditions, as the portal; snpscore's single-tissue presets named as an aside)."""
+    """/snp/help/run-locally/: how to score a confidential list on your own computer with the same release and settings
+    (tiers for all conditions, as the portal; snpscore's single-tissue presets named as an aside), and on a local
+    install, its data releases."""
     info, presets = jobs.release_info(), jobs.presets()
     folder = f"release/{info['version']}"
     # A release built locally has its own manifest.json (build date, local genome path), so it is checked by its layers:
     # one sha256 over the sorted 'name sha256' lines of the manifest's layers (each a parquet that builds byte-identically)
     lines = sorted(f"{x['name']} {x.get('sha256')}\n" for x in info["layers"])
     weights = snpscore.score.WEIGHTS
+    local = jobs.local()
+    sections = [("install", "On your computer"), ("command-line", "From the command line")] + ([("releases", "Data releases")] if local else [])
     return render(request, "snpportal/run_locally.html", {
-        "nav": "about", "title": "Run it locally", "release": info, "folder": folder,
+        "nav": "help", "title": help_title("run_locally"), "contents": contents("run_locally", sections), "release": info, "folder": folder,
         "cli": [(jobs.stored_preset(v, jobs.weights()["presets"]), label) for v, label in presets
                 if v != "all" and jobs.stored_preset(v, jobs.weights()["presets"])],
         "layers_sha256": hashlib.sha256("".join(lines).encode()).hexdigest() if lines else None,
@@ -559,7 +610,7 @@ def run_locally(request):
         "layers_check": (f"python3 -c \"import hashlib, json; m = json.load(open('{folder}/manifest.json')); print(hashlib.sha256(''.join("
                          "sorted(x['name'] + ' ' + str(x.get('sha256')) + chr(10) for x in m['layers'])).encode()).hexdigest())\""),
         "command": f"snpscore annotate my_snps.vcf.gz --release {folder} --trait all -o my_snps.tsv",
-        "keep_hours": f"{float(jobs.setting('SNPPORTAL_KEEP_HOURS', 24)):g}", "local": jobs.local(),
+        "keep_hours": f"{float(jobs.setting('SNPPORTAL_KEEP_HOURS', 24)):g}", "local": local,
         "data_url": serve.DATA_URL})
 
 

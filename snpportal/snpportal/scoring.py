@@ -1,4 +1,4 @@
-"""The Scoring page, /snp/about/scoring/ (G, 2026-11-27: "Make the scoring doc and the reasoning, choices, and research
+"""Why these weights, /snp/help/weights/ (one of the Help pages since 2026-11-28; G, 2026-11-27: "Make the scoring doc and the reasoning, choices, and research
 behind the scoring decisions available and quick to access. This should be doc like with sections and an index, so
 that users can see the different metrics that go into a score, what the literature says on how to weight it, and what
 the testing results we have so far on it. Be clear on the testing data we've used up front."): docs/SCORING.md and the
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from django.shortcuts import render
 
-from . import about, figures, jobs
+from . import about, jobs
 
 RELEASE_TESTED = "2026-11-20"
 DOCS = "https://github.com/garethgillard/salmo-snp/blob/main/docs/"  # the research note and the decisions, in full
@@ -231,17 +231,19 @@ REFERENCES = [  # (citation, DOI): the papers this page names, as docs/SCORING.m
 
 
 def scoring(request):
-    """/snp/about/scoring/: the test data first, then how a score is made, the evidence one by one (its weight now, what
-    fires it, the literature, our tests), whether the score works, what other projects do, the score bands, what is
-    still open and the references. Written for salmon: the species bar's wording is not applied (jobs.middleware)."""
+    """/snp/help/weights/: the test data first, then the evidence one by one (its weight now, what fires it, the
+    literature, our tests), whether the score works, what other projects do, what is still open and the references.
+    The rules themselves (the score, the bands, reading a score) are How scores are made's. Written for salmon: the
+    species bar's wording is not applied (jobs.middleware)."""
     w = jobs.weights() or {}
     weights = w.get("weights") or {}
-    cuts = list(w.get("tiers") or figures.default_cuts())
     terms = [{"term": t, "name": name, "weight": weights.get(t), "counts": about.TERM_TEXT.get(t, ""), "literature": lit,
               "ours": ours, "glance": GLANCE.get(t)} for t, name, lit, ours in EVIDENCE if t in weights]
+    sections = [("test-data", "The test data"), ("evidence", "The evidence, one by one"), ("works", "Does the score work?"),
+                ("others", "What other projects do"), ("open", "Still open"), ("references", "References")]
     return render(request, "snpportal/scoring.html", {
-        "nav": "about", "title": "How scores are made", "tests": TESTS, "tested": RELEASE_TESTED, "terms": terms,
+        "nav": "help", "title": about.help_title("scoring"), "contents": about.contents("scoring", sections),
+        "tests": TESTS, "tested": RELEASE_TESTED, "terms": terms,
         "glance_rows": GLANCE_ROWS, "chrombpnet": CHROMBPNET, "others": OTHERS, "open": OPEN,
-        "references": sorted(REFERENCES), "cuts": cuts, "bands": figures.bands(cuts), "shares": about.shares_text(),
-        "conditions": len(jobs.CONDITIONS), "lambda": (w.get("finemap") or {}).get("functional_lambda"),
+        "references": sorted(REFERENCES), "lambda": (w.get("finemap") or {}).get("functional_lambda"),
         "note_url": DOCS + "SCORING.md", "decisions_url": DOCS + "DECISIONS.md"})

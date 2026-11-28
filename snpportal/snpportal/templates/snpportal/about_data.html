@@ -1,26 +1,27 @@
-{% extends 'snpportal/base_portal.html' %}
+{% extends 'snpportal/_help.html' %}
 {% load snpportal_tags %}
-{% block main %}
-<p class="sp-lead">Everything the portal shows comes from one release, built from the public sources below. See also
-  <a href="{% url 'snpportal:methods' %}">Methods</a> and <a href="{% url 'snpportal:scoring' %}">How scores are made</a>.</p>
+{% comment %}Data and citing (/snp/help/data/): the release's layers (rows, files and checksums folded under them), the
+   samples, what the Locus browser shows, the predicted allele effects, how to cite (the footer's #cite) and the methods
+   text for a paper.{% endcomment %}
+{% block help %}
+<p class="sp-lead">Everything the portal shows comes from one release, built from the public sources below.</p>
 <p class="sp-small" id="facts">{{ built }}: {{ facts }}.</p>
 {% if release.synthetic %}<div class="sp-status sp-status-warn" role="note">&#9888; Synthetic layers in this release:
   {{ release.synthetic|join:", " }}. They never count in scores.</div>{% endif %}
 
-<section class="sp-section" aria-labelledby="layers-h">
-  <h2 id="layers-h">Annotation layers</h2>
-  <div class="table-responsive"><table class="table table-sm sp-small sp-plain mb-0 mt-1">
+<section class="sp-section" id="layers" aria-labelledby="layers-h"><h2 id="layers-h">Annotation layers</h2>
+  <div class="table-responsive"><table class="table table-sm sp-plain">
     <thead><tr><th scope="col">What it is</th><th scope="col">Source</th><th scope="col">Version</th></tr></thead>
     <tbody>{% for layer in layers %}<tr id="layer-{{ layer.name }}">
       <td>{{ layer.what }}{% if layer.synthetic %} <span class="sp-muted">(synthetic)</span>{% endif %}</td>
       <td>{% if layer.link %}<a href="{{ layer.link }}" rel="noreferrer noopener" target="_blank">{{ layer.source }}</a>{% else %}{{ layer.source }}{% endif %}</td>
-      <td>{{ layer.version|default:"–" }}</td>
+      <td class="text-nowrap">{{ layer.version|default:"–" }}</td>
     </tr>{% empty %}<tr><td colspan="3">No release is configured.</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% if tracks %}<p class="sp-small mt-2 mb-0" id="tracks">Plus {{ tracks.n|thousands }} AQUA-FAANG signal tracks ({{ tracks.kinds|join:", " }})
-    read live from {{ tracks.hosts|join:", "|default:"salmobase.org" }} for the locus browser.</p>{% endif %}
-  <details class="sp-more mt-2" id="technical"><summary>Technical details</summary>
-    <div class="table-responsive"><table class="table table-sm sp-small mt-2">
+  {% if tracks %}<p id="tracks">Plus {{ tracks.n|thousands }} AQUA-FAANG signal tracks ({{ tracks.kinds|join:", " }}) read
+    live from {{ tracks.hosts|join:", "|default:"salmobase.org" }} for the Locus browser.</p>{% endif %}
+  <details class="sp-fold" id="technical"><summary>Files, rows and checksums</summary>
+    <div class="table-responsive"><table class="table table-sm sp-plain sp-small">
       <thead><tr><th scope="col">Layer</th><th scope="col">Type</th><th scope="col">Description and citation</th>
         <th scope="col" class="sp-num">Rows</th><th scope="col">File</th><th scope="col">sha256</th></tr></thead>
       <tbody>{% for layer in layers %}<tr>
@@ -40,12 +41,12 @@
           <td class="sp-num">{{ chromosomes }} chr.</td><td></td><td></td></tr>{% endif %}
       </tbody>
     </table></div>
-    <p class="sp-small mb-1">Release manifest sha256 <span class="sp-mono">{{ release.sha256 }}</span>.</p>
+    <p class="sp-small">Release manifest sha256 <span class="sp-mono">{{ release.sha256 }}</span>.</p>
     {% if tracks %}<h3>Signal tracks per assay and tissue</h3>
-    <p class="sp-small mb-1">{% for rep, n in tracks.replicates %}{{ n }} {{ rep }}{% if not forloop.last %}, {% endif %}{% endfor %}
+    <p class="sp-small">{% for rep, n in tracks.replicates %}{{ n }} {{ rep }}{% if not forloop.last %}, {% endif %}{% endfor %}
       bigWig files, plus {{ tracks.chromhmm }} genome-wide ChromHMM segmentations{% if tracks.generated %}; registry generated {{ tracks.generated }}{% endif %}.
-      The locus browser shows {{ tracks.defaults.assay }} {{ tracks.defaults.replicate }} by default, at most {{ tracks.defaults.max_rows }} rows.</p>
-    <div class="table-responsive"><table class="table table-sm sp-small mb-0">
+      The Locus browser shows {{ tracks.defaults.assay }} {{ tracks.defaults.replicate }} by default, at most {{ tracks.defaults.max_rows }} rows.</p>
+    <div class="table-responsive"><table class="table table-sm sp-plain sp-small">
       <thead><tr><th scope="col">Assay</th>{% for t in tracks.tissues %}<th scope="col" class="sp-num">{{ t }}</th>{% endfor %}<th scope="col" class="sp-num">All</th></tr></thead>
       <tbody>{% for assay, counts, total in tracks.rows %}<tr><th scope="row" class="fw-normal">{{ assay }}</th>
         {% for n in counts %}<td class="sp-num">{% if n %}{{ n }}{% else %}<span class="sp-muted">&middot;</span>{% endif %}</td>{% endfor %}<td class="sp-num">{{ total }}</td></tr>{% endfor %}</tbody>
@@ -53,48 +54,91 @@
   </details>
 </section>
 
-<section class="sp-section" id="samples" aria-labelledby="samples-h">
-  <h2 id="samples-h">Samples and population scope</h2>
-  {% if not salmon %}<ul class="sp-small sp-prose mt-2 mb-1 ps-3">
+<section class="sp-section" id="samples" aria-labelledby="samples-h"><h2 id="samples-h">Samples</h2>
+  {% if not salmon %}<ul>
     {% for line in samples %}<li>{{ line }}</li>{% endfor %}
     {% if population %}<li>Public allele frequencies (MAF): {{ population }}; your strain can differ.</li>{% endif %}
   </ul>{% else %}
-  <ul class="sp-small sp-prose mt-2 mb-1 ps-3">
-    <li>Chromatin states, ATAC peaks and signal: 12 AquaGen commercial fish (AQUA-FAANG BodyMap: brain, gonad, liver, muscle and
-      gill), head kidney of juvenile parr after PBS, poly I:C or Vibrio (ImmunoMap, 6 fish per treatment) and embryo pools at
-      five stages (DevMap). molQTL and expression: the 12 BodyMap fish.</li>
-    <li>Allele frequencies (MAF): 504 public fish, wild and farmed, of European and North American descent, pooled; your strain can differ.</li>
+  <ul>
+    <li>Chromatin states, ATAC peaks and signal: 12 AquaGen commercial fish (AQUA-FAANG BodyMap: brain, gonad, liver,
+      muscle and gill), head kidney of juvenile parr after PBS, poly I:C or Vibrio (ImmunoMap, 6 fish per treatment) and
+      embryo pools at five stages (DevMap). molQTL and expression: the 12 BodyMap fish.</li>
+    <li>Allele frequencies (MAF): 504 public fish, wild and farmed, of European and North American descent, pooled; your
+      strain can differ.</li>
   </ul>
-  <details class="sp-more" id="aquafaang"><summary>Sample details and ENA projects</summary>
-    <p class="sp-small mt-2"><strong>BodyMap</strong>: 12 AquaGen commercial (domesticated diploid) fish, born at the fish research
-      centre of NMBU in &Aring;s and reared in fresh water in a closed recirculating system; immature fish (J) born January 2020,
-      mature fish (A) March 2019, all sampled in September 2020 (BioSamples SAMEA9253105&ndash;116). Brain, gonad, liver and
-      muscle; gill RNA and ChIP, and gill ATAC re-made from the same fish in 2026 (the first libraries were discarded): a weaker
-      data set, with no usable mature female library. <strong>ImmunoMap</strong> (University of Aberdeen): head kidney of juvenile
-      parr, about 10 months old, after in vivo treatment with PBS, poly I:C or Vibrio, 6 fish per treatment (the in vitro
-      leukocyte samples are left out). <strong>DevMap</strong>: embryo pools at five stages (Roslin Institute). CTCF ChIP was
-      discarded; histone ChIP has 2 of 3 replicates except in gonad.</p>
-    {% if population %}<p class="sp-small">Public allele frequencies: {{ population }}. Other populations, for example North
-      American salmon, can differ in karyotype and allele frequencies.</p>{% endif %}
-    <div class="row g-2">
-      <div class="col-sm-6"><table class="table table-sm sp-small mb-0">
+  <details class="sp-fold" id="aquafaang"><summary>Sample details and ENA projects</summary>
+    <p><strong>BodyMap</strong>: 12 AquaGen commercial (domesticated diploid) fish, born at the fish research centre of
+      NMBU in &Aring;s and reared in fresh water in a closed recirculating system; immature fish (J) born January 2020,
+      mature fish (A) March 2019, all sampled in September 2020 (BioSamples SAMEA9253105&ndash;116). Brain, gonad, liver
+      and muscle; gill RNA and ChIP, and gill ATAC re-made from the same fish in 2026 (the first libraries were
+      discarded): a weaker data set, with no usable mature female library.</p>
+    <p><strong>ImmunoMap</strong> (University of Aberdeen): head kidney of juvenile parr, about 10 months old, after in
+      vivo treatment with PBS, poly I:C or Vibrio, 6 fish per treatment (the in vitro leukocyte samples are left out).
+      <strong>DevMap</strong>: embryo pools at five stages (Roslin Institute). CTCF ChIP was discarded; histone ChIP has 2
+      of 3 replicates except in gonad.</p>
+    {% if population %}<p>Public allele frequencies: {{ population }}. Other populations, for example North American
+      salmon, can differ in karyotype and allele frequencies.</p>{% endif %}
+    <div class="sp-help-pair">
+      <table class="table table-sm sp-plain sp-small">
         <thead><tr><th scope="col">Atlas</th><th scope="col">Assay</th><th scope="col">ENA project</th></tr></thead>
         <tbody>{% for atlas, assay, acc, url in projects %}<tr><td>{{ atlas }}</td><td>{{ assay }}</td>
           <td class="sp-mono"><a href="{{ url }}" rel="noreferrer noopener" target="_blank">{{ acc }}</a></td></tr>{% endfor %}</tbody>
-      </table></div>
-      <div class="col-sm-6"><table class="table table-sm sp-small mb-0">
+      </table>
+      <table class="table table-sm sp-plain sp-small">
         <thead><tr><th scope="col">BodyMap group</th><th scope="col">Fish</th></tr></thead>
         <tbody>{% for group, ids in fish %}<tr><td>{{ group }}</td><td class="sp-mono">{{ ids }}</td></tr>{% endfor %}</tbody>
-      </table></div>
+      </table>
     </div>
-    <p class="sp-small sp-muted mt-2 mb-0">Sample metadata with UBERON terms: <a href="https://data.faang.org/" rel="noreferrer noopener" target="_blank">FAANG data portal</a>.</p>
+    <p class="sp-small sp-muted">Sample metadata with UBERON terms: <a href="https://data.faang.org/" rel="noreferrer noopener" target="_blank">FAANG data portal</a>.</p>
   </details>{% endif %}
 </section>
 
-<details class="sp-more" id="cite"><summary>How to cite the data</summary>
-  <p class="sp-small mt-2">Please cite the sources of the layers you used, and give the release and the checksums from your download.</p>
-  <dl class="sp-dl sp-small mb-0">{% for what, ref, url in citations %}<dt>{{ what }}</dt>
-    <dd>{{ ref }}{% if url %} <a href="{{ url }}" rel="noreferrer noopener" target="_blank">{{ url|cut:"https://" }}</a>{% endif %}</dd>{% endfor %}</dl>
-  {% if known_loci %}<p class="sp-small sp-muted mt-2 mb-0">The known-loci papers are on the <a href="{% url 'snpportal:known_loci' %}">Known loci</a> page.</p>{% endif %}
-</details>
-{% endblock main %}
+<section class="sp-section" id="aquafaang-tracks" aria-labelledby="aquafaang-tracks-h"><h2 id="aquafaang-tracks-h">Locus browser tracks</h2>
+  <p>Signal (RNA-seq, ATAC-seq and ChIP-seq, the mean of each condition's replicates), chromatin states and robust ATAC
+    peaks, read from salmobase for the region on screen. Hover a row's name for its details.</p>
+  <ul>
+    <li><strong>BodyMap</strong>: the adult tissues. Gill ATAC-seq was re-made in 2026: weaker than the other tissues,
+      its states from their own model.</li>
+    <li><strong>DevMap</strong>: the embryo stages.</li>
+    <li><strong>ImmunoMap</strong>: head kidney after PBS, poly I:C or Vibrio ('HK' rows: in vivo; 'HK cells':
+      leukocytes in vitro, signal only, not counted). In salmon (six fish per treatment; Naseer et al. 2025,
+      <a href="https://doi.org/10.1101/gr.280579.125" rel="noreferrer">Genome Research</a>) its states come from its
+      own six-state model, whose three combined labels have their own colours; in trout (INRAE), from one model each
+      for PBS and Vibrio, and poly I:C has none.</li>
+  </ul>
+  <p>The gill and ImmunoMap states count in the scores from release 2026-11-20 in salmon and trout-2026-11-25 in trout.</p>
+</section>
+
+<section class="sp-section" id="predicted-effects" aria-labelledby="predicted-effects-h"><h2 id="predicted-effects-h">Predicted allele effects</h2>
+  <p>A ChromBPNet model learns from one tissue's ATAC-seq reads how DNA sequence shapes open chromatin, then predicts the
+    accessibility around a SNP once with each allele. These are a model's predictions, not measurements, and they do not
+    count in the scores.</p>
+  <ul>
+    <li><strong>The score</strong>: the size of the predicted change (the absolute log2 fold change, alt over ref);
+      'top 1%' ranks it among 100,000 random public SNPs.</li>
+    <li><strong>The direction</strong>: an arrow in the Table and on the card, a tick up in red or down in blue in the
+      Locus browser: the alt allele predicted more or less accessible.</li>
+    <li><strong>The model</strong>: gill's, for Atlantic salmon, scored in release 2026-11-25 for the public SNPs inside
+      its own peaks. A SNP outside that set shows 'not scored', which is not a low score; its card can run the model for
+      that SNP alone (Predict with ChromBPNet Gill, a second or two).</li>
+  </ul>
+</section>
+
+<section class="sp-section" id="cite" aria-labelledby="cite-h"><h2 id="cite-h">How to cite</h2>
+  <p>Please cite the sources of the layers you used, and give the release and the checksums from your download.</p>
+  <ul class="sp-cites">{% for what, ref, url in citations %}<li><span>{{ what }}</span>
+    {{ ref }}{% if url %} <a href="{{ url }}" rel="noreferrer noopener" target="_blank">{{ url|cut:"https://" }}</a>{% endif %}</li>{% endfor %}</ul>
+  {% if known_loci %}<p class="sp-small sp-muted">The known-loci papers are on the <a href="{% url 'snpportal:known_loci' %}">Known loci</a> page.</p>{% endif %}
+</section>
+
+<section class="sp-section" id="methods-text" aria-labelledby="methods-text-h"><h2 id="methods-text-h">Methods text for a paper</h2>
+  <p>How the SNPs were annotated and scored, written for a paper's methods, with its references.</p>
+  <p><button type="button" class="btn btn-sm btn-outline-secondary" data-copy="{{ text.0|join:' ' }}">Copy the text</button></p>
+  <details class="sp-fold" id="methods-text-body"><summary>Read the text</summary>
+    {% for p in text.0 %}<p class="sp-small">{{ p }}</p>{% endfor %}
+    <h3>References</h3>
+    <ul class="sp-refs">{% for ref in text.1 %}<li>{{ ref }}</li>{% endfor %}
+      {% for citation, layers in layer_citations %}<li>{{ citation }} <span class="sp-muted">({{ layers|join:", " }})</span></li>{% endfor %}</ul>
+  </details>
+</section>
+{% endblock help %}

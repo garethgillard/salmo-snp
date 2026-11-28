@@ -29,11 +29,11 @@
         <div class="flex-grow-1"><label for="snps-file" class="form-label" data-drop-label>Drop a file here or choose one</label>
           <input class="form-control form-control-sm" id="snps-file" type="file" name="snps" accept=".vcf,.gz,.tsv,.csv,.txt,.bim,.map" aria-describedby="formats"></div>
       </div>
-      <p class="sp-hint" id="formats">VCF, SNP table, PLINK, chip manifest or rs IDs{% if positions|length < 2 %}, positions on {{ rel.assembly|default:"Ssal_v3.1" }}{% endif %}; up to {{ max_mb }} MB &middot; <a href="{% url 'snpportal:help' %}#formats">Format help</a></p>
+      <p class="sp-hint" id="formats">VCF, SNP table, PLINK, chip manifest or rs IDs{% if positions|length < 2 %}, positions on {{ rel.assembly|default:"Ssal_v3.1" }}{% endif %}; up to {{ max_mb }} MB &middot; <a href="{% url 'snpportal:help_files' %}#formats">Format help</a></p>
       <label class="sp-or" for="paste">Or paste SNPs, one per line</label>
       <textarea class="form-control sp-paste" id="paste" name="paste" rows="3" aria-describedby="paste-help"
                 placeholder="25 28996360 C T&#10;9 23837450&#10;rs863754587"></textarea>
-      <p class="sp-hint" id="paste-help">Chromosome and position (optionally ref and alt), or an rs ID; up to {{ paste_lines|thousands }} lines &middot; <a href="{% url 'snpportal:help' %}#format-plain">Format help</a></p>
+      <p class="sp-hint" id="paste-help">Chromosome and position (optionally ref and alt), or an rs ID; up to {{ paste_lines|thousands }} lines &middot; <a href="{% url 'snpportal:help_files' %}#format-plain">Format help</a></p>
       {% if positions|length > 1 %}<p class="sp-hint sp-positions"><label for="positions">Positions on</label>
         <select class="form-select form-select-sm w-auto" id="positions" name="positions">{% for value, label in positions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>{% endif %}
       {% include 'snpportal/_score_button.html' with prefix='file' %}
@@ -47,7 +47,7 @@
           <input class="form-control form-control-sm" id="sv-file" type="file" name="svs" accept=".vcf,.bed,.gz,.tsv,.csv,.txt" aria-describedby="sv-help"></div>
       </div>
       <p class="sp-hint" id="sv-help">An SV VCF (END, SVLEN, SVTYPE), BED or a chrom, start, end table; up to {{ max_mb }} MB &middot;
-        <a href="{% url 'snpportal:help' %}#format-sv">Format help</a></p>
+        <a href="{% url 'snpportal:help_files' %}#format-sv">Format help</a></p>
       <label class="sp-or" for="sv-paste">Or paste regions, one per line</label>
       <textarea class="form-control sp-paste" id="sv-paste" name="sv_paste" rows="3" aria-describedby="sv-paste-help"
                 placeholder="25:28,996,001-28,997,000 DEL&#10;9 23837001 23839000 DUP my_dup"></textarea>
@@ -64,7 +64,7 @@
           <input class="form-control form-control-sm" id="gwas-file" type="file" name="sumstats" required aria-describedby="gwas-help"
                  accept=".gz,.tsv,.txt,.csv,.tab,.fastGWA,.linear,.logistic,.hybrid,.regenie,.stats,.mlma,.assoc"></div>
       </div>
-      <p class="sp-hint" id="gwas-help">fastGWA, PLINK2, regenie, BOLT-LMM or GEMMA output, or chrom, pos and p; up to {{ max_mb }} MB &middot; <a href="{% url 'snpportal:help' %}#format-gwas">Format help</a></p>
+      <p class="sp-hint" id="gwas-help">fastGWA, PLINK2, regenie, BOLT-LMM or GEMMA output, or chrom, pos and p; up to {{ max_mb }} MB &middot; <a href="{% url 'snpportal:help_files' %}#format-gwas">Format help</a></p>
       {% include 'snpportal/_score_button.html' with prefix='gwas' %}
       {% include 'snpportal/_weights_fold.html' with prefix='gwas' %}
     </form>
@@ -73,7 +73,7 @@
       <label class="sp-or" for="targets">Genes, positions or intervals, one per line</label>
       <textarea class="form-control sp-paste" id="targets" name="targets" rows="4" required aria-describedby="targets-help"
                 placeholder="vgll3&#10;ENSSSAG00000053708&#10;26:14.5-15Mb">{{ targets }}</textarea>
-      <p class="sp-hint" id="targets-help">Scores the public SNPs in them; an interval is taken as given &middot; <a href="{% url 'snpportal:help' %}#search">Format help</a></p>
+      <p class="sp-hint" id="targets-help">Scores the public SNPs in them; an interval is taken as given &middot; <a href="{% url 'snpportal:help_files' %}#search">Format help</a></p>
       <p class="sp-hint sp-positions"><label for="window">Window</label>
         <select class="form-select form-select-sm w-auto" id="window" name="flank">
           {% for f in flanks %}<option value="{{ f }}"{% if f == flank %} selected{% endif %}>&plusmn; {{ f|thousands }} bp</option>{% endfor %}

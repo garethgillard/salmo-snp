@@ -22,8 +22,7 @@
         <li><a href="{% url 'snpportal:design_panel' %}"{% if nav == 'panel' %} aria-current="page"{% endif %} title="Your Design panel">{% icon 'panel' %}<span>Design panel</span><span class="sp-count" hx-get="{% url 'snpportal:panel_count' %}" hx-trigger="load" hx-swap="innerHTML"></span></a></li>
         {% if rel.known_loci %}<li><a href="{% url 'snpportal:known_loci' %}"{% if nav == 'known' %} aria-current="page"{% endif %} title="Published loci">{% icon 'known' %}<span>Known loci</span></a></li>{% endif %}
         <li><a href="{% url 'snpportal:locus' %}?r={{ rel.species.example.region }}"{% if nav == 'explore' %} aria-current="page"{% endif %} title="Locus browser">{% icon 'locus' %}<span>Locus browser</span></a></li>
-        <li><a href="{% url 'snpportal:help' %}"{% if nav == 'help' %} aria-current="page"{% endif %} title="Help">{% icon 'help' %}<span>Help</span></a></li>
-        <li><a href="{% url 'snpportal:about_data' %}"{% if nav == 'about' %} aria-current="page"{% endif %} title="The data and methods">{% icon 'info' %}<span>About</span></a></li>
+        <li><a href="{% url 'snpportal:help' %}"{% if nav == 'help' %} aria-current="page"{% endif %} title="Help: getting started, how scores are made, the data">{% icon 'help' %}<span>Help</span></a></li>
       </ul>
       {% if rel.species_choices %}<form class="sp-species" method="post" action="{% url 'snpportal:species' %}" aria-label="Species">{% csrf_token %}
         {% for s in rel.species_choices %}<button type="submit" name="species" value="{{ s.key }}"{% if s.current %} aria-pressed="true"{% endif %} title="{{ s.latin }}{% if s.current %}: the species of this page{% else %}: score SNPs against the {{ s.name|lower }} data{% endif %}">{{ s.name }}</button>{% endfor %}
@@ -45,8 +44,8 @@
     <div class="sp-wrap">
       <span>{% if rel.several %}<a href="{% url 'snpportal:releases' %}" title="Annotation release and genome assembly of this page: switch the release new work uses">Release {{ job.release|default:rel.version }} · {{ rel.assembly|default:"Ssal_v3.1" }}</a>{% else %}<span title="Annotation release and genome assembly">Release {{ job.release|default:rel.version }} · {{ rel.assembly|default:"Ssal_v3.1" }}</span>{% endif %}</span>
       <a href="{% url 'snpportal:tour' %}">Guided tour</a>
-      <a href="{% url 'snpportal:methods' %}">Methods</a>
-      <a href="{% url 'snpportal:scoring' %}">How scores are made</a>
+      <a href="{% url 'snpportal:methods' %}">How scores are made</a>
+      <a href="{% url 'snpportal:about_data' %}">Data</a>
       <a href="{% url 'snpportal:about_data' %}#cite">How to cite</a>
       <a href="{% url 'snpportal:help' %}#privacy">Privacy</a>
       <a href="{% url 'snpportal:run_locally' %}">Run locally</a>

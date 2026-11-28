@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import about, association, browser, explore, health, locus, mytracks, panel, panel_report, predict, projects, report, scoring, search, tools, views
 
@@ -39,11 +40,18 @@ urlpatterns = [
     path("gene/<str:gene_id>/", explore.gene, name="gene"),
     path("variant/<str:spec>/", locus.variant, name="variant"),
     path("variant/<str:spec>/predict/<slug:name>/", predict.variant, name="predict_variant"),
-    path("about/data/", about.data, name="about_data"),
-    path("about/methods/", about.methods, name="methods"),
-    path("about/scoring/", scoring.scoring, name="scoring"),
+    # Help (G, 2026-11-28: the About pages folded in), its pages in the contents box's order (about.HELP_PAGES)
     path("help/", about.help_page, name="help"),
-    path("run-locally/", about.run_locally, name="run_locally"),
+    path("help/files/", about.help_files, name="help_files"),
+    path("help/scores/", about.methods, name="methods"),
+    path("help/weights/", scoring.scoring, name="scoring"),
+    path("help/data/", about.data, name="about_data"),
+    path("help/run-locally/", about.run_locally, name="run_locally"),
+    # their addresses before (links in reports, downloads and bookmarks)
+    path("about/data/", RedirectView.as_view(pattern_name="snpportal:about_data", query_string=True, permanent=True)),
+    path("about/methods/", RedirectView.as_view(pattern_name="snpportal:methods", query_string=True, permanent=True)),
+    path("about/scoring/", RedirectView.as_view(pattern_name="snpportal:scoring", query_string=True, permanent=True)),
+    path("run-locally/", RedirectView.as_view(pattern_name="snpportal:run_locally", query_string=True, permanent=True)),
     path("releases/", about.releases, name="releases"),
     path("species/", about.choose_species, name="species"),
     path("health/", health.health, name="health"),

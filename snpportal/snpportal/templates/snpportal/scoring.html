@@ -1,15 +1,12 @@
-{% extends 'snpportal/base_portal.html' %}
+{% extends 'snpportal/_help.html' %}
 {% load snpportal_tags %}
-{% block main %}
-{% comment %}How scores are made (G, 2026-11-27): docs/SCORING.md for users, the test data first. The numbers are the
-   doc's (scoring.py); the weights, band cut-offs and shares are the installed weights.yaml's and the release's.{% endcomment %}
-<div class="sp-methods sp-scoring">
-<p class="sp-lead">What goes into a SNP's score, what the literature says about weighting each kind of evidence, and what
-  our own tests show so far. The weights are a provisional starting point: you can set your own.</p>
-<nav class="sp-toc" aria-label="On this page"><span>On this page</span>
-  <a href="#test-data">The test data</a><a href="#score">How a score is made</a><a href="#evidence">The evidence, one by one</a>
-  <a href="#works">Does the score work?</a><a href="#reading">Reading a score</a><a href="#others">What other projects do</a>
-  <a href="#bands">Score bands</a><a href="#open">Still open</a><a href="#references">References</a></nav>
+{% comment %}Why these weights (/snp/help/weights/; G, 2026-11-27: docs/SCORING.md for users, the test data first). The
+   numbers are the doc's (scoring.py); the weights are the installed weights.yaml's. The rules themselves are How scores
+   are made's (methods.html).{% endcomment %}
+{% block help %}
+<p class="sp-lead">What the literature says about weighting each kind of evidence, and what our own tests show so far,
+  on the test data first. The weights are a provisional starting point, and you can set your own; the rules themselves
+  are on <a href="{% url 'snpportal:methods' %}">How scores are made</a>.</p>
 
 <section class="sp-section" id="test-data" aria-labelledby="test-data-h"><h2 id="test-data-h">The test data</h2>
   <p>Every test on this page used Atlantic salmon: release {{ tested }} and the layers and GWAS added on 2026-11-24. The
@@ -19,24 +16,10 @@
     <thead><tr><th scope="col">Test set</th><th scope="col">What it is</th><th scope="col">What it can test</th><th scope="col">Its limits</th></tr></thead>
     <tbody>{% for name, what, tests, limits in tests %}<tr><th scope="row">{{ name }}</th><td>{{ what }}</td><td>{{ tests }}</td><td>{{ limits }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="sp-small sp-muted">The full research note, with every table: <a href="{{ note_url }}">SCORING.md</a>. The literature: six reviews by AI research agents (Claude) of papers found through PubMed and
-    Europe PMC, 2026-11-21 and 22; the 51 papers cited were re-checked against their PubMed records. A number marked †
-    is in the paper's full text only, as the reviewer read it, and was not re-checked. Our own tests: computed by one
-    agent, re-derived by a second with its own queries, and the counts checked against the release; the scripts are kept
-    outside the repository.</p>
-</section>
-
-<section class="sp-section" id="score" aria-labelledby="score-h"><h2 id="score-h">How a score is made</h2>
-  <p>A SNP's score adds up the weights of the kinds of evidence it has, counted over all {{ conditions }} conditions (tissues,
-    maturity and sex, immune stimulation, embryo stages). Each kind counts once: chromatin counts its best state over the
-    conditions, active or else weak. Scores are coloured in bands,{% for t, b in bands.items %}
-    <span class="sp-badge sp-tier-{{ t }}">{{ b }}</span>{% endfor %}, and 0 means no evidence was found, not evidence of no
-    effect.</p>
-  <p>Layers with weight 0 are shown and never counted: molQTL lead SNPs, sequence that aligns to pike, ATAC summits and the
-    ChromBPNet allele effects. Each waits for a test of what it adds, or for the maintainer's decision.</p>
-  <p>You can set your own weights and band cut-offs, on the <a href="{% url 'snpportal:upload' %}">Score page</a> or with
-    Weights in a result's Table. The whole result is scored again, and every page, report and download says which rules
-    made it. The rules themselves are on <a href="{% url 'snpportal:methods' %}#weights">Methods</a>.</p>
+  <p class="sp-small sp-muted">The full research note, with every table: <a href="{{ note_url }}">SCORING.md</a>. The
+    literature was reviewed by AI research agents (Claude) from PubMed and Europe PMC on 2026-11-21 and 22, and the 51
+    papers cited were checked against their PubMed records; a number marked † is from a paper's full text and was not
+    re-checked. Our tests were computed by one agent, re-derived by a second and checked against the release.</p>
 </section>
 
 <section class="sp-section" id="evidence" aria-labelledby="evidence-h"><h2 id="evidence-h">The evidence, one by one</h2>
@@ -50,18 +33,18 @@
       {% if t.glance %}<td>{{ t.glance.0 }}</td><td>{{ t.glance.1 }}</td><td class="sp-num">{{ t.glance.2 }}</td><td>{{ t.glance.3 }}</td>{% else %}<td></td><td></td><td></td><td></td>{% endif %}</tr>{% endfor %}
       {% for label, s, t, n, gwas in glance_rows %}<tr><th scope="row" class="fw-normal">{{ label }}</th><td></td><td>{{ s }}</td><td>{{ t }}</td><td class="sp-num">{{ n }}</td><td>{{ gwas }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% for t in terms %}
-  <h3 id="ev-{{ t.term }}">{{ t.name }} <span class="sp-weight-now">{% if t.weight %}weight {{ t.weight }}{% else %}shown, not counted{% endif %}</span></h3>
-  <dl class="sp-terms">
-    {% if t.counts %}<dt>Counts when</dt><dd>{{ t.counts }}</dd>{% endif %}
-    <dt>The literature</dt><dd>{{ t.literature }}</dd>
-    <dt>Our tests</dt><dd>{{ t.ours }}</dd>
-  </dl>{% endfor %}
-  <h3 id="ev-chrombpnet">{{ chrombpnet.0 }} <span class="sp-weight-now">shown, not counted</span></h3>
-  <dl class="sp-terms">
-    <dt>The literature</dt><dd>{{ chrombpnet.1 }}</dd>
-    <dt>Our tests</dt><dd>{{ chrombpnet.2 }}</dd>
-  </dl>
+  <p>Each kind of evidence, with what the literature says and what our tests show (a row's name opens it):</p>
+  {% for t in terms %}<details class="sp-fold" id="ev-{{ t.term }}"><summary>{{ t.name }} <span class="sp-weight-now">{% if t.weight %}weight {{ t.weight }}{% else %}shown, not counted{% endif %}</span></summary>
+    <dl class="sp-terms">
+      {% if t.counts %}<dt>Counts when</dt><dd>{{ t.counts }}</dd>{% endif %}
+      <dt>The literature</dt><dd>{{ t.literature }}</dd>
+      <dt>Our tests</dt><dd>{{ t.ours }}</dd>
+    </dl></details>{% endfor %}
+  <details class="sp-fold" id="ev-chrombpnet"><summary>{{ chrombpnet.0 }} <span class="sp-weight-now">shown, not counted</span></summary>
+    <dl class="sp-terms">
+      <dt>The literature</dt><dd>{{ chrombpnet.1 }}</dd>
+      <dt>Our tests</dt><dd>{{ chrombpnet.2 }}</dd>
+    </dl></details>
 </section>
 
 <section class="sp-section" id="works" aria-labelledby="works-h"><h2 id="works-h">Does the score work?</h2>
@@ -88,19 +71,6 @@
     large fine-mapped eQTL study, or a company's own GWAS.</p>
 </section>
 
-<section class="sp-section" id="reading" aria-labelledby="reading-h"><h2 id="reading-h">Reading a score</h2>
-  <ul>
-    <li>A score says a SNP lies in a region with functional evidence. It does not say the SNP is causal, and SNPs in the same
-      element tie.</li>
-    <li>For a GWAS locus, compare scores among the SNPs linked to the lead SNP.</li>
-    <li>For a chip, use the score as a preference inside genome bins, after reliability, spacing and allele frequency, as
-      the panel designer does. Combined with your own GWAS, this follows the one design with a documented gain (XT-50K,
-      in cattle).</li>
-    <li>For genomic prediction within one population, expect little: in the studies reviewed the gain was small or nil.
-      Estimate any gain in fish that took no part in choosing the markers.</li>
-  </ul>
-</section>
-
 <section class="sp-section" id="others" aria-labelledby="others-h"><h2 id="others-h">What other projects do</h2>
   <p>Nobody has a proven set of weights to copy. The transparent human schemes were validated only by enrichment; the
     learned human scores work for rare, damaging variants and do hardly better than chance for common variants inside
@@ -110,21 +80,17 @@
     <thead><tr><th scope="col">Scheme</th><th scope="col">How it scores</th><th scope="col">What was shown</th></tr></thead>
     <tbody>{% for scheme, how, shown in others %}<tr><th scope="row" class="fw-normal">{{ scheme }}</th><td>{{ how }}</td><td>{{ shown }}</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p>So the score keeps a basic, transparent additive form, the form of both published livestock scores and of the
-    standard fine-mapping priors; the order of the evidence comes from the literature, and its scale should come from our
-    own tests. The literature orders the evidence differently from the default weights in three places: a protein change
-    and evolutionary constraint carry more per SNP than a regulatory element; an active promoter more than an active
-    enhancer; and a synonymous change is not a protein change. These are open decisions (below).</p>
+  <p>So the score keeps a basic, transparent additive form, as both published livestock scores and the standard
+    fine-mapping priors do: the order of the evidence comes from the literature, its scale should come from our own
+    tests. The literature orders the evidence differently from the default weights in three places, all open decisions
+    (below):</p>
+  <ul>
+    <li>a protein change and evolutionary constraint carry more per SNP than a regulatory element;</li>
+    <li>an active promoter carries more than an active enhancer;</li>
+    <li>a synonymous change is not a protein change.</li>
+  </ul>
   <p>What orders SNPs inside one locus is evidence at the base, not the region: a predicted allele effect, allelic
     imbalance, a protein change. Chromatin states separate regions from the background, and then tie.</p>
-</section>
-
-<section class="sp-section" id="bands" aria-labelledby="bands-h"><h2 id="bands-h">Score bands</h2>
-  <p>The default cut-offs are {{ cuts.0 }}, {{ cuts.1 }} and {{ cuts.2 }}:{% for t, b in bands.items %}
-    <span class="sp-badge sp-tier-{{ t }}">{{ b }}</span>{% endfor %}.{% if shares %} Among the public SNPs, {{ shares }}
-    score at or above them.{% endif %} You can set your own cut-offs next to the weights.{% if shares %} Left blank with
-    weights of your own, they are set from the public SNPs: the cut-offs that put about the same shares of them in each
-    band as the defaults do, so that a band means the same rarity whatever the weights.{% endif %}</p>
 </section>
 
 <section class="sp-section" id="open" aria-labelledby="open-h"><h2 id="open-h">Still open</h2>
@@ -141,5 +107,4 @@
   <p class="sp-small sp-muted">† The number is in the paper's full text only, as the reviewer read it, and was not
     re-checked.</p>
 </section>
-</div>
-{% endblock main %}
+{% endblock help %}

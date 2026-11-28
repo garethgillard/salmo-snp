@@ -138,20 +138,14 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-more > summary, .sp-cs > summary { display: flex; align-items: center; gap: .6rem; padding: .6rem 0; list-style: none;
   cursor: pointer; color: var(--sp-ink); font-weight: 600; }
 .sp-more > summary::-webkit-details-marker, .sp-cs > summary::-webkit-details-marker { display: none; }
-.sp-more > summary::after, .sp-cs > summary::after, .sp-faq summary::after { content: ""; flex: none; width: .45rem; height: .45rem;
+.sp-more > summary::after, .sp-cs > summary::after { content: ""; flex: none; width: .45rem; height: .45rem;
   margin: 0 .35rem 0 auto; border-right: 2px solid var(--sp-ink-2); border-bottom: 2px solid var(--sp-ink-2);
   transform: translateY(-25%) rotate(45deg); transition: transform .15s; }
-.sp-more[open] > summary::after, .sp-cs[open] > summary::after, .sp-faq details[open] > summary::after {
+.sp-more[open] > summary::after, .sp-cs[open] > summary::after {
   transform: translateY(15%) rotate(-135deg); }
 .sp-more > summary:hover, .sp-cs > summary:hover { color: var(--sp-link); }
 .sp-more > :not(summary) { margin-top: 0; }
-.sp-faq > details { border-top: 1px solid var(--sp-line); }
-.sp-faq > details:last-child { border-bottom: 1px solid var(--sp-line); }
-.sp-faq summary { display: flex; align-items: center; padding: .55rem 0; list-style: none; cursor: pointer; font-weight: 500; }
-.sp-faq summary::-webkit-details-marker { display: none; }
-.sp-faq summary:hover { color: var(--sp-link); }
-.sp-faq details > :not(summary) { max-width: var(--sp-measure); margin: .1rem 0 .75rem; }
-@media (prefers-reduced-motion: reduce) { .sp-more > summary::after, .sp-cs > summary::after, .sp-faq summary::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-more > summary::after, .sp-cs > summary::after { transition: none; } }
 
 /* == foundation: tables == */
 .sp .table { --bs-table-hover-bg: var(--sp-grey-50); border-color: var(--sp-line); color: var(--sp-ink); }
@@ -974,19 +968,13 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp button.sp-tick { padding: 0; border: 0; background: none; }  /* the Design panel's Keep box: a form button, as the Table's link */
 .sp-num-in { width: 7rem; }  /* small number fields (the Design panel's Upgrade form) */
 
-/* == content pages: Help, Data, Methods, Run locally, Releases, Known loci, Projects. Reading pages: an H1, a one-line
-   lead, then sections (.sp-section: an h2, a hairline between); prose at body size and about 70 characters a line,
-   reference tables at their content width with links in ink. == */
-.sp-doc, .sp-read { max-width: 70ch; }
-.sp-toc { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1rem; margin: -.25rem 0 2rem; font-size: var(--sp-fs-sm); }
-.sp-toc > span { color: var(--sp-muted); }
-.sp .sp-toc a { color: var(--sp-ink-2); }
-.sp .sp-toc a:hover { color: var(--sp-link); }
+/* == content pages: the Help pages, Releases, Known loci, Projects. Reading pages: an H1, a one-line lead, then sections
+   (.sp-section: an h2); prose at body size and about 70 characters a line, reference tables at their content width
+   with links in ink. == */
 .sp-section > p, .sp-section li { margin-bottom: .6rem; }
 .sp-section ol, .sp-section ul { padding-left: 1.4rem; }
-.sp-faq > p { margin-bottom: .9rem; }
 /* code and commands: a quiet grey surface that scrolls sideways rather than wrapping */
-.sp-doc pre, .sp-section pre { margin: .35rem 0 .9rem; padding: .55rem .8rem; border-radius: .375rem; background: var(--sp-grey-50);
+.sp-section pre { margin: .35rem 0 .9rem; padding: .55rem .8rem; border-radius: .375rem; background: var(--sp-grey-50);
   font-size: var(--sp-fs-sm); line-height: 1.55; white-space: pre; overflow-x: auto; }
 /* terms: the word on the left, its definition beside it (stacked on phones) */
 .sp dl.sp-terms { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: .55rem 1.5rem; margin: 0 0 1rem; }
@@ -996,6 +984,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 /* the colour key (Help #colours): a swatch, then what it means; the swatches' colours are palette.py's classes */
 .sp-key dd { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; }
 .sp-key dd > span { white-space: nowrap; }
+@media (max-width: 575.98px) { .sp-key dd > span { white-space: normal; } }  /* phones: long meanings wrap */
 .sp-sw { display: inline-block; min-width: 1.1rem; height: 1.1rem; margin-right: .35rem; padding: 0 .25rem; border: 1px solid transparent;
   border-radius: .2rem; font-size: var(--sp-fs-xs); font-weight: 600; line-height: calc(1.1rem - 2px); text-align: center;
   vertical-align: -.2rem; }
@@ -1011,25 +1000,74 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-plain .sp-sub { display: block; color: var(--sp-muted); }  /* a second line in a cell: an rs ID, the alleles */
 .sp .sp-examples { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; padding: 0; list-style: none; }
 .sp-examples li { margin: 0; }
-/* chromatin states on Methods: a swatch with the state's short name, then its name in words */
-.sp-states .sp-state { display: inline-block; min-width: 2.6rem; margin-right: .5rem; padding: 0 .3rem; border: 1px solid transparent;
-  border-radius: .25rem; font-size: var(--sp-fs-xs); font-weight: 600; text-align: center; }
-.sp-states .sp-state:not([class*="st-"]) { border-color: var(--sp-line-2); }
 .sp-section > .sp-figure { margin: .5rem 0 1rem; }
 .sp-section > .sp-more { margin-top: 1rem; }
-.sp-section > .sp-more:last-child, .sp-folds > .sp-more:last-child { border-bottom: 1px solid var(--sp-line); }
-.sp-folds { margin-top: 2.5rem; }
-.sp-folds > .sp-more > :not(summary) { max-width: 70ch; }
-.sp-methods { max-width: 60rem; }  /* Methods: one column, wide enough for its tables */
-/* How scores are made: prose at reading width beside wide tables; each kind of evidence a heading with its weight now */
-.sp-scoring .sp-section > p, .sp-scoring .sp-section > ul, .sp-scoring dl.sp-terms { max-width: 70ch; }
-.sp-scoring .sp-section > h3 { scroll-margin-top: 1rem; }
+.sp-section > .sp-more:last-child { border-bottom: 1px solid var(--sp-line); }
 .sp-weight-now { margin-left: .4rem; color: var(--sp-muted); font-size: var(--sp-fs-sm); font-weight: 400; }
 .sp .sp-glance td { white-space: nowrap; }
 .sp-refs { font-size: var(--sp-fs-sm); }
 .sp-refs li { margin-bottom: .35rem; }
-.sp-methods .sp-section:first-child { margin-top: 0; }
-@media print { .sp-toc { display: none; } }
+
+/* == help (G, 2026-11-28: the About pages folded into Help). Every Help page has the contents box at its left (above
+   the page on phones): the pages, the open one with its sections, the one in view marked (portal.js: help). The
+   page beside it: sections spaced rather than ruled, prose about 70 characters a line, tables as wide as they need;
+   folds (.sp-fold) a chevron and a title, without lines. == */
+.sp-help { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.sp-help-nav { padding: .85rem 1rem .9rem; border-radius: var(--sp-radius); background: var(--sp-grey-50); font-size: var(--sp-fs-sm); }
+.sp-help-nav-h { margin: 0 0 .3rem; color: var(--sp-muted); font-size: var(--sp-fs-xs); font-weight: 600; }
+.sp-help-nav ol { margin: 0; padding: 0; list-style: none; }
+.sp .sp-help-nav a { display: block; padding: .2rem 0; color: var(--sp-ink-2); text-decoration: none; }
+.sp .sp-help-nav a:hover { color: var(--sp-link); }
+.sp .sp-help-nav a[aria-current="page"] { color: var(--sp-ink); font-weight: 600; }
+.sp-help-nav ol ol { margin: .1rem 0 .4rem .1rem; border-left: 1px solid var(--sp-line-2); }
+.sp .sp-help-nav ol ol a { margin-left: -1px; padding: .13rem 0 .13rem .75rem; border-left: 2px solid transparent; }
+.sp .sp-help-nav ol ol a.sp-here { border-left-color: var(--sp-accent); color: var(--sp-ink); }
+.sp .sp-help-nav .sp-help-tour { display: inline-flex; align-items: center; gap: .4rem; margin-top: .5rem; }
+.sp-help-body { min-width: 0; }
+.sp-help-body > .sp-page-header { margin-bottom: .6rem; }
+.sp-help-body > .sp-lead { margin-bottom: 1rem; }
+.sp-help-body > .sp-caveat { margin-bottom: 0; }
+.sp-help-body [id] { scroll-margin-top: calc(var(--sp-nav-h) + 1rem); }
+.sp-help .sp-section { margin-top: 2.5rem; }
+.sp-help .sp-section + .sp-section { margin-top: 2.75rem; padding-top: 0; border-top: 0; }
+.sp-help .sp-section > h2 { margin-bottom: .7rem; }
+.sp-help .sp-section > h3 { margin: 1.4rem 0 .35rem; font-size: var(--sp-fs-md); }
+.sp-help .sp-section > :is(p, ul, ol, dl), .sp-help .sp-fold > :is(p, ul, dl) { max-width: 70ch; }
+.sp-help .sp-plain { margin-bottom: .5rem; }
+.sp-help .sp-section > .sp-key { max-width: none; }
+.sp-help .sp-section > ol.sp-cmds { max-width: 52rem; }  /* commands: the text at reading width, the code wider */
+.sp-cmds > li > p { max-width: 70ch; margin-bottom: .4rem; }
+.sp-cmds > li { margin-bottom: 1rem; }
+.sp .sp-cites { max-width: 70ch; padding: 0; list-style: none; font-size: var(--sp-fs-sm); }
+.sp-cites li { margin-bottom: .7rem; }
+.sp-cites li > span { display: block; color: var(--sp-ink); font-weight: 600; }
+.sp .sp-bands { display: grid; gap: .35rem; margin: 0 0 .9rem; padding: 0; list-style: none; }
+.sp-bands li { display: flex; align-items: baseline; gap: .6rem; margin: 0; }
+.sp-bands .sp-badge { min-width: 2.4rem; text-align: center; }
+.sp-help-pair { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 2.5rem; }
+@media (min-width: 992px) {
+  .sp-help { grid-template-columns: 14rem minmax(0, 1fr); column-gap: 3.5rem; }
+  .sp-help-nav { position: sticky; top: calc(var(--sp-nav-h) + .75rem); align-self: start;
+    max-height: calc(100vh - var(--sp-nav-h) - 1.5rem); overflow-y: auto; }
+}
+@media (max-width: 991.98px) {  /* phones and tablets: the pages in a row, each page's own sections under its title */
+  .sp-help-nav > ol { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+  .sp-help-nav ol ol { display: none; }
+}
+/* a fold: a chevron, then its title; open, its text under the title. No lines. */
+.sp-fold > summary { display: flex; align-items: baseline; gap: .55rem; width: fit-content; max-width: 100%; padding: .22rem 0;
+  list-style: none; cursor: pointer; font-weight: 500; }
+.sp-fold > summary::-webkit-details-marker { display: none; }
+.sp-fold > summary::before { content: ""; flex: none; width: .42rem; height: .42rem; border-right: 1.5px solid var(--sp-muted);
+  border-bottom: 1.5px solid var(--sp-muted); transform: translateY(-.12em) rotate(-45deg); transition: transform .15s ease; }
+.sp-fold[open] > summary::before { transform: translateY(-.25em) rotate(45deg); }
+.sp-fold > summary:hover { color: var(--sp-link); }
+.sp-fold > :not(summary) { margin-left: 1rem; }
+.sp-fold > :first-child + * { margin-top: .3rem; }
+.sp-fold[open] { margin-bottom: .75rem; }
+.sp-section > .sp-fold:first-of-type, .sp-section > p + .sp-fold, .sp-section > div + .sp-fold, .sp-section > dl + .sp-fold { margin-top: .4rem; }
+@media (prefers-reduced-motion: reduce) { .sp-fold > summary::before { transition: none; } }
+@media print { .sp-help { display: block; } .sp-help-nav { display: none; } }
 /* end content pages */
 
 /* == gwas: the Association page. The Manhattan in its figure card, then the loci table on the page (its own scroll box),

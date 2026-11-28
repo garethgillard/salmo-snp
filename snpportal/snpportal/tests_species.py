@@ -71,4 +71,9 @@ class SpeciesTest(SimpleTestCase):
         self.assertIn("AQUA-FAANG rainbow trout BodyMap", data)
         self.assertIn("PRJEB109732", data)
         self.assertNotRegex(data, r"\b504\b")  # salmon's 504-fish panel (not a hash that happens to contain 504)
+        scores = self.page("snpportal:methods")  # How scores are made, in the trout release's words (layers.yaml wording)
+        self.assertIn("tissues (brain, liver, muscle;", scores)
+        self.assertIn("(the ImmunoMap: PBS, Vibrio)", scores)
+        self.assertNotIn("gill (2026", scores)
+        self.assertIn("ImmunoMap has one model for each treatment", scores)
         self.assertEqual(self.client.get(reverse("snpportal:releases")).status_code, 404)  # the Releases page is a local install's

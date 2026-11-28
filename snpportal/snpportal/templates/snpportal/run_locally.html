@@ -1,43 +1,52 @@
-{% extends 'snpportal/base_portal.html' %}
-{% block main %}
-{% if local %}<p class="sp-lead">This copy of the portal already runs on your computer: your lists and results never leave it.
-  Below: how to install it elsewhere, and how to score from the command line in a pipeline.</p>
-{% else %}<p class="sp-lead">Confidential lists never need to leave your computer: install the portal itself and run it there,
-  with the same release and rules, so it gives the same scores. Nothing you score is sent anywhere.</p>{% endif %}
+{% extends 'snpportal/_help.html' %}
+{% load snpportal_tags %}
+{% comment %}Run it locally (/snp/help/run-locally/): the whole portal on your own computer, snpscore from the command
+   line, and on a local install the data releases it holds.{% endcomment %}
+{% block help %}
+{% if local %}<p class="sp-lead">This copy of the portal already runs on your computer: your lists and results never
+  leave it. Below: how to install it elsewhere, and how to score from the command line in a pipeline.</p>
+{% else %}<p class="sp-lead">Confidential lists never need to leave your computer: install the portal there and run
+  it with the same release and rules, so it gives the same scores. Nothing you score is sent anywhere.</p>{% endif %}
 
-<section class="sp-section sp-prose">
-  <h2>The whole portal on your computer</h2>
-  <ol class="sp-small mb-0">
-    <li class="mb-2">Install it (Python 3.11 or newer, in a fresh conda environment or venv):
-      <pre class="sp-mono mb-0">pip install "git+https://github.com/garethgillard/salmo-snp#subdirectory=snpscore" \
+<section class="sp-section" id="install" aria-labelledby="install-h"><h2 id="install-h">On your computer</h2>
+  <ol class="sp-cmds">
+    <li><p>Install it (Python 3.11 or newer, in a fresh conda environment or venv):</p>
+      <pre class="sp-mono">pip install "git+https://github.com/garethgillard/salmo-snp#subdirectory=snpscore" \
             "git+https://github.com/garethgillard/salmo-snp#subdirectory=snpportal"</pre></li>
-    <li class="mb-2">Get the data once: the release and its genome (about 1.3 GB) from <code>{{ data_url }}</code>,
-      every file checked against its sha256 (<code>--species all</code> adds every species; <code>--from
-      &lt;folder&gt;</code> reads a copy on a disk):
-      <pre class="sp-mono mb-0">salmo-snp download</pre></li>
-    <li class="mb-2">Start it, then open <code>http://127.0.0.1:8000/snp/</code> (only this computer can reach it):
-      <pre class="sp-mono mb-0">salmo-snp serve</pre></li>
+    <li><p>Get the data once: the release and its genome (about 1.3 GB) from <code>{{ data_url }}</code>, every file
+      checked against its sha256 (<code>--species all</code> adds every species; <code>--from &lt;folder&gt;</code> reads
+      a copy on a disk):</p>
+      <pre class="sp-mono">salmo-snp download</pre></li>
+    <li><p>Start it, then open <code>http://127.0.0.1:8000/snp/</code> (only this computer can reach it):</p>
+      <pre class="sp-mono">salmo-snp serve</pre></li>
   </ol>
-  <p class="sp-small sp-muted mt-2 mb-0"><code>salmo-snp info</code> shows where the data and your results are kept; they stay
-    until you delete them.</p>
+  <p><code>salmo-snp info</code> shows where the data and your results are kept; they stay until you delete them.</p>
 </section>
 
-<section class="sp-section sp-prose">
-  <h2>From the command line</h2>
-  <ol class="sp-small mb-0">
-    <li class="mb-2">Score a list (VCF, SNP table, PLINK .bim/.map or chip manifest) against a release folder
-      (<code>salmo-snp info</code> prints it), scores for all 27 conditions as in the portal:
-      <pre class="sp-mono mb-0">{{ command }}</pre>
-      Add <code>--threads 4 --memory 4GB</code> to change DuckDB's limits, or <code>-o my_snps.parquet</code> for Parquet.
-      Next to the output come <code>.validation.json</code> (the upload QC) and <code>.rejects.tsv</code> (rows not annotated).</li>
-    <li class="mb-2">snpscore can also count one tissue's conditions only, with <code>--trait</code>: {% for name, label in cli %}<code>{{ name }}</code> ({{ label }}){% if not forloop.last %}, {% endif %}{% endfor %}. Those scores differ from the portal's.</li>
-    <li>A release you build yourself from the public sources (several GB of downloads; the salmo-snp repository's snpdata/
-      folder: <code>snpdata fetch</code>, <code>snpdata build --out {{ folder }}</code>) has its own manifest.json (build date,
-      genome path){% if layers_sha256 %}; check its layers and the rules instead, both commands must print the value after the #:
-      <pre class="sp-mono mb-0">{{ layers_check }}   # {{ layers_sha256 }}{% if weights_sha256 %}
-shasum -a 256 "$(python3 -c 'import snpscore; print(snpscore.WEIGHTS)')"   # {{ weights_sha256 }}{% endif %}</pre>{% else %}.{% endif %}</li>
+<section class="sp-section" id="command-line" aria-labelledby="command-line-h"><h2 id="command-line-h">From the command line</h2>
+  <ol class="sp-cmds">
+    <li><p>Score a list (VCF, SNP table, PLINK .bim/.map or chip manifest) against a release folder (<code>salmo-snp
+      info</code> prints it), counting all 27 conditions as the portal does:</p>
+      <pre class="sp-mono">{{ command }}</pre>
+      <p>Add <code>--threads 4 --memory 4GB</code> to change DuckDB's limits, or <code>-o my_snps.parquet</code> for
+      Parquet. Beside the output come <code>.validation.json</code> (the upload check) and <code>.rejects.tsv</code>
+      (rows not annotated).</p></li>
+    <li><p>snpscore can also count one tissue's conditions only, with <code>--trait</code>: {% for name, label in cli %}<code>{{ name }}</code> ({{ label }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+      Those scores differ from the portal's.</p></li>
+    <li><p>A release you build yourself from the public sources (several GB of downloads; the repository's snpdata/
+      folder: <code>snpdata fetch</code>, <code>snpdata build --out {{ folder }}</code>) has its own manifest.json (build
+      date, genome path){% if layers_sha256 %}; check its layers and the rules instead: both commands must print the
+      value after the #:</p>
+      <pre class="sp-mono">{{ layers_check }}   # {{ layers_sha256 }}{% if weights_sha256 %}
+shasum -a 256 "$(python3 -c 'import snpscore; print(snpscore.WEIGHTS)')"   # {{ weights_sha256 }}{% endif %}</pre>{% else %}.</p>{% endif %}</li>
   </ol>
-  <p class="sp-small sp-muted mt-2 mb-0">Every portal download starts with &lsquo;#&rsquo; lines naming the release, the manifest and
-    weights sha256 and the equivalent snpscore command, so a result can be reproduced and checked.</p>
+  <p>Every portal download starts with &lsquo;#&rsquo; lines naming the release, the manifest and weights sha256 and the
+    equivalent snpscore command, so a result can be reproduced and checked.</p>
 </section>
-{% endblock main %}
+
+{% if local %}<section class="sp-section" id="releases" aria-labelledby="releases-h"><h2 id="releases-h">Data releases</h2>
+  <p>New lists are scored with the release in use; results, Design panels and saved panels keep the release they were
+    made with. <a href="{% url 'snpportal:releases' %}">The releases on this computer</a> lists them and switches the one
+    in use; <code>salmo-snp download &lt;version&gt;</code> adds another.</p>
+</section>{% endif %}
+{% endblock help %}
