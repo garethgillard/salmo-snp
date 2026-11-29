@@ -1,7 +1,9 @@
+{% load snpportal_tags %}
 {% comment %}The sequence models' predictions for one SNP (predict.fragment): they replace the card's button. A row per
    model, the effect first (G, 2026-11-26): the predicted ATAC signal with each allele as two bars on one scale, the
-   change, then its rank; each model's profiles under them. Context: rows [{model, short, problem | predict.result's
-   fields}], family, p (the first prediction), sources, methods, licences, local.{% endcomment %}
+   change, and its log2, rank and peak in an (i) bubble so the rows stay one line high (G, 2026-11-29); each model's
+   profiles under them. Context: rows [{model, short, problem | predict.result's fields}], family, p (the first
+   prediction), sources, methods, licences, local.{% endcomment %}
 <table class="sp-predict">
   <thead><tr><th scope="col">{{ family }}</th><th scope="col">Predicted ATAC signal, each allele</th><th scope="col">Change</th></tr></thead>
   <tbody>{% for r in rows %}<tr>
@@ -9,7 +11,7 @@
     {% if r.problem %}<td colspan="2" class="sp-muted">{{ r.problem }}</td>
     {% else %}<td>{{ r.bars }}</td>
     <td><strong class="sp-effect-{% if r.up %}up{% else %}down{% endif %}-text">{{ r.arrow }} {{ r.change }}</strong> {{ r.way }}
-      <span class="sp-muted d-block">log2 {{ r.effect }}; {% if r.top %}top {{ r.top }}%{% else %}larger than {{ r.percentile }}%{% endif %} of random SNPs; {{ r.peak }}</span></td>{% endif %}
+      <span class="sp-tip sp-tip-end" tabindex="0" aria-label="{{ r.short }}: the change in detail">{% icon 'info' %}<span class="sp-tip-box" role="tooltip">log2 {{ r.effect }}; {% if r.top %}top {{ r.top }}%{% else %}larger than {{ r.percentile }}%{% endif %} of random SNPs; {{ r.peak }}</span></span></td>{% endif %}
   </tr>{% endfor %}</tbody>
 </table>
 {% for r in rows %}{% if r.figure %}<p class="sp-small mb-0 mt-1"><strong>{{ r.short }}</strong>: the predicted signal per base, each allele</p>

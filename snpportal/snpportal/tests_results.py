@@ -480,6 +480,7 @@ class ResultsTest(SimpleTestCase):
                      f"43 predicted cuts with {ref}, 37 with {alt}", "log2 -0.21; top 1% of random SNPs", "a peak like the model&#x27;s top 90%",
                      "not counted in the tier", "on this server for this SNP alone"):
             self.assertIn(text, page)
+        self.assertIn('<span class="sp-tip-box" role="tooltip">log2 -0.21; top 1% of random SNPs', page)  # in an (i) bubble (G, 2026-11-29)
         self.assertEqual(len(svgs(page)), 10)  # per model: the two alleles' bars and their predicted profiles, valid SVGs
         self.assertIn(palette.EFFECTS["down"], page)
         with mock.patch.object(lp, "predict", stand_in):  # one model alone, by its name
