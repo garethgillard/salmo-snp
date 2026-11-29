@@ -203,6 +203,11 @@ time, to stay inside the usage allowance). The research is done: [SCORING.md](SC
       (2026-11-26), and the uniform prior is shown beside it; the calibration per tier and the cap wait for S6.
 - [ ] S6 Evidence at the base: the ChromBPNet scores and allelic imbalance in the 12 fish (both from the Orion
       repository, docs/CHROMBPNET.md), tested for what they add among SNPs inside peaks; then a bonus G sets (#53)
+  - [ ] The significance of a ChromBPNet effect (G, 2026-11-29, DECISIONS #80): empirical p-values against a
+        dinucleotide-shuffled null, as Marderstein, Kundu et al. 2025 made them with variant-scorer. The request is
+        docs/CHROMBPNET.md, "Significance". When the nulls are published, the card's predictions and the score
+        layers show p (lib/predict.py reads `scorer/null.npz`; snpdata reads `pvalue` and `jsd_pvalue`). G sets
+        the cut-off (#81) and the folds (#82)
 - [ ] S7 Customisation: a supported own-weights file, named profiles, the rules stated in every export, and an
       enrichment-per-tier report from the user's own GWAS. Still to do: named profiles in the portal and the
       enrichment report

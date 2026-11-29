@@ -25,6 +25,9 @@ build", below). What waits for a build, each when G says:
   not counted. The ovary model's own card finds its Tn5 bias not fully removed (at most 0.005, where ChromBPNet's test
   asks below 0.003). A head kidney model (`HeadKidney_invivo_pbs`) was in progress there on 2026-11-28: its folder
   had no scorer and no benchmark yet.
+- The score layers' p-values against a shuffled null (G, 2026-11-29; [CHROMBPNET.md](CHROMBPNET.md), "Significance"):
+  the `pvalue` and `jsd_pvalue` columns of the score files, once the ChromBPNet chat hands them back. A release takes
+  them when snpdata reads them.
 - The missense run ([MISSENSE.md](MISSENSE.md)), the ChromBPNet scores of every public site, and allelic imbalance in
   the 12 fish (the tests that decide DECISIONS #53 and #58).
 

@@ -376,6 +376,12 @@ Decided:
   card's Predict button runs five. None of the new models has a score file yet, so none is a release layer.
   `salmo-snp download` takes the pool published with a release when it fits the rules in use, and builds one with
   the genome only otherwise.
+- The significance of a ChromBPNet effect (G, 2026-11-29: "We need some indication of the significance of the
+  difference", then "write the brief, and make sure you do it correctly like was done in the paper"): empirical
+  p-values against a dinucleotide-shuffled null, as Marderstein, Kundu et al. 2025 made them with variant-scorer
+  (commit 0e1e341). Per fold model, 1,000,000 null variants from the benchmark's random public SNPs, and the right
+  tail for |logFC| and JSD. The request to the ChromBPNet chat is docs/CHROMBPNET.md "Significance" (DECISIONS #80);
+  the cut-off (#81) and the folds shown (#82) are open.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.

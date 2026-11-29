@@ -52,6 +52,10 @@ Not part of this work:
     and its profile output depend on both.
   - Its training commands accept only `-ibam`, `-ifrag` or `-itag`. A bigWig is only used as the observed data for its
     QC.
+- Significance (G, 2026-11-29: "We need some indication of the significance of the difference", then "write the
+  brief, and make sure you do it correctly like was done in the paper"): empirical p-values against a
+  dinucleotide-shuffled null, made as Marderstein, Kundu et al. 2025 made them, with the same code. The request is
+  the section "Significance: p-values against a shuffled null" below.
 
 ## Questions for G
 
@@ -288,6 +292,132 @@ Work in steps. Report to G after steps 1, 4 and 6, and don't start the full run 
   - Keep the test chromosomes held out: score with the fold whose test set holds the site.
 - **Rules:** never tune on the caQTL or allelic-imbalance sets; they are tests. State every choice in the report.
 
+## Significance: p-values against a shuffled null (G, 2026-11-29)
+
+G asked for "some indication of the significance of the difference" in the SNP card's ChromBPNet predictions. On how
+the field reports it, G then said: "write the brief, and make sure you do it correctly like was done in the paper".
+The released models give each SNP its change (logFC), the rank of |logFC| among 100,000 random public SNPs and the
+active-allele quantile, but no p-value. Their benchmark ran variant-scorer with `-n 0`, which makes no shuffled null:
+its default is 10 shuffles a SNP.
+
+**The method, as the paper and its code have it.** The paper is Marderstein, Kundu et al. 2025, "Mapping the regulatory
+effects of common and rare non-coding variants across cellular and developmental contexts in the brain and heart"
+(bioRxiv, doi:10.1101/2025.02.18.638922). It is the Kundaje lab's ChromBPNet variant study of 132 brain and heart
+contexts. Its Methods section "Predicting variant effects using ChromBPNet models" says:
+- the null is made of "empirical null distributions constructed by shuffling the 2114 bp sequence around each variant
+  multiple times while preserving dinucleotide frequency";
+- each shuffled sequence takes the variant's reference or alternate allele "at the center, resulting in a total of one
+  million null variants" for each set of variants scored;
+- "Each null variant was scored with the same procedure as the observed variants";
+- the empirical P-value is "the proportion of null variants with an equally high or higher (more extreme) score", "for
+  both the log2 fold change and JSD scores";
+- the code is variant-scorer ("The code repository for scoring variants is at
+  https://github.com/kundajelab/variant-scorer").
+
+variant-scorer's commit 0e1e341 is the one the models' own benchmark used. In that commit (read 2026-11-29):
+- **Drawing the null variants.** `create_shuffle_table` (src/utils/helpers.py) draws them from the run's own variant
+  list. With `--total_shuf 1000000` it draws one million: without replacement when the list is longer than that, with
+  replacement otherwise. Each null variant gets its own seed, a permutation of 0..n-1 made after
+  `np.random.seed(--random_seed)` (default 1234).
+- **Making each null variant.** `VariantGenerator(shuf=True)` (src/generators/variant_generator.py) takes the
+  variant's 2,114-bp window from the genome. It shuffles the window with `deeplift.dinuc_shuffle`, using that seed, then
+  puts the variant's own allele1 and allele2 at the centre (index 1,057). A null variant is thus the same substitution
+  in a dinucleotide-shuffled copy of its own context.
+- **Scoring.** Null variants are scored as the observed ones are: the same fold model, both strands averaged, and the
+  same `--peaks` for the active-allele quantile.
+- **P-values.** `get_pvals` (helpers.py), with N null scores:
+  - right tail: p = (the number of null scores at least the variant's + 1) / (N + 1);
+  - left tail: the same with at most;
+  - both tails: twice the smaller of the two.
+
+  `variant_scoring.per_chrom.py` writes right-tail p-values for the unsigned scores (`abs_logfc.pval`, `jsd.pval`,
+  `abs_logfc_x_jsd.pval`, `active_allele_quantile.pval` and the other unsigned products). It writes two-tailed ones
+  for the signed scores (`logfc.pval`, `logfc_x_jsd.pval` and the other signed products). With N = 1,000,000 the
+  smallest p is about 1e-6.
+- **Across folds.** `variant_summary_across_folds.py` averages each score over the five fold models
+  (`<score>.mean`) and takes the geometric mean of their p-values (`<score>.mean.pval`). The Kundaje lab's own variant
+  annotations carry these columns.
+- **Reusing a null.** `--shuffled_scores` (`-sh`) gives a run a null that was already scored, so one null per fold
+  model serves every set that fold scores.
+- **The paper's cut-offs.** P < 0.01 for an effect in a context, P < 0.05 in some analyses, and P > 0.05 or 0.1 for no
+  effect. Its analyses kept only variants in accessible chromatin. salmo-snp's cut-off is G's to set (salmo-snp
+  DECISIONS #81).
+
+**What to make**, for each model released (gill, liver, brain, ovary and testis now, and every later one the same way):
+1. **One null per fold model, made by variant-scorer itself.** Use commit 0e1e341 and the fold's Keras
+   `chrombpnet_nobias.h5`, as in the model card's command, but without `-n 0`:
+   `variant_scoring.per_chrom.py -l <the benchmark's 100,000 random public SNPs> -sc chrombpnet -g <Ssal_v3.1
+   chr1-chr29 FASTA> -s <chrom sizes> -m folds/fold_<k>/chrombpnet_nobias.h5 -p training_peaks.narrowPeak.gz -o
+   <out>/fold_<k> --no_hdf5 --total_shuf 1000000 --random_seed 1234 --merge`.
+
+   The 100,000 random public SNPs are the set behind `scorer/background.npz`. The run writes
+   `fold_<k>.variant_scores.shuffled.tsv`, the null: 1,000,000 variants, about ten shuffles of each random SNP. It also
+   writes the random SNPs' own scores with their p-values.
+
+   Why the random SNPs: the paper drew its null from the sets it scored, which were genome-wide common and rare SNPs.
+   The benchmark's random public SNPs are that kind of set. One null per fold then serves the score layers and the
+   card's prediction of any SNP alike, so a p-value means the same everywhere.
+2. **A pilot first.** Run one model, one fold, with `--total_shuf 10000`. Report the time to G, with the estimate for
+   the whole run, before starting it. The whole run is 5 models × 5 folds × 1,000,000 null variants, each predicted 4
+   times (both alleles on both strands).
+3. **The score layers' p-values.** Score each layer's SNP set again with `-sh <out>/fold_<k>.variant_scores.shuffled.tsv`:
+   the gill layer's 216,592 SNPs now, and liver's, brain's, ovary's and testis's when they are made. Score each SNP by
+   its held-out fold, as before, and also by all five folds summarised with `variant_summary_across_folds.py`.
+4. **Publish the null** in each model's release folder on salmobase, as new files, with G's go-ahead. Nothing that is
+   there changes; its SHA256SUMS gains the new files.
+   - `scorer/null.npz`: each fold's sorted null scores as float32 arrays `fold_<k>_logfc`, `fold_<k>_abs_logfc` and
+     `fold_<k>_jsd` (about 60 MB a model).
+   - `scorer/manifest.json` gains a `null` block: the file, its arrays, n (1,000,000), the base set, `total_shuf`,
+     `random_seed`, variant-scorer's commit, and the p-value rule (`get_pvals` with the tails above).
+   - `scorer/chrombpnet_predict.py` computes `logfc_pval`, `abs_logfc_pval` and `jsd_pval` from the null by the same
+     rule: per fold, and as their geometric mean with `--folds all`.
+   - `--self-test` checks those p-values against variant-scorer's `.pval` columns for the release's test variants.
+     `scorer/test_variants.tsv` gains them, from a variant-scorer run with `-sh`.
+5. **A report for G's cut-off.** Give the share with P < 0.01 and with P < 0.05, for the 100,000 random public SNPs
+   and for each layer's SNPs, both by the held-out fold and by the mean of five. Show the null's |logFC| and JSD
+   quantiles beside the random SNPs'.
+
+**Hand back:**
+- the files above;
+- the variant-scorer commands with their SLURM job IDs;
+- the pilot's timing;
+- the table of step 5;
+- each score file with two more columns, from the same scoring as the file's `score`:
+  - `pvalue`: the empirical p-value of `score`, i.e. of |logFC| (variant-scorer's `abs_logfc.pval`);
+  - `jsd_pvalue`: the same for the JSD (`jsd.pval`).
+
+salmo-snp reads these two columns once it supports them, in its next pull request; until then they are kept.
+
+**What salmo-snp then does** (the cloud chat's work, by pull request):
+- the card's predictions give each model's p-value (`lib/predict.py` reads `scorer/null.npz`);
+- the score layers carry `pvalue`, and the Table, the card and the Locus browser show it;
+- what counts as significant waits for G (DECISIONS #81), and so does whether the held-out fold or the mean of five
+  is shown (#82).
+
+The request, as text for that chat:
+
+```
+Add empirical p-values to the ChromBPNet variant scores, made exactly as Marderstein, Kundu et al. 2025 made them with
+variant-scorer (salmo-snp docs/CHROMBPNET.md, "Significance: p-values against a shuffled null").
+1. Per model (gill, liver, brain, ovary, testis) and fold (0-4): variant-scorer commit 0e1e341, variant_scoring.per_chrom.py
+   on the benchmark's 100,000 random public SNPs, with the fold's chrombpnet_nobias.h5, training_peaks.narrowPeak.gz as
+   --peaks, and --no_hdf5 --total_shuf 1000000 --random_seed 1234 --merge (not -n 0). Keep
+   fold_<k>.variant_scores.shuffled.tsv: the fold's null of 1,000,000 dinucleotide-shuffled variants.
+   Pilot first: one model, one fold, --total_shuf 10000. Report the time and the full estimate to G before the full run.
+2. Score the gill layer's 216,592 SNPs again with -sh <that fold's shuffled table>: by the held-out fold, and by all
+   five folds summarised with variant_summary_across_folds.py (mean scores, geometric-mean p-values).
+3. With G's go-ahead, publish in each model's release folder, as new files:
+   - scorer/null.npz: per fold, the sorted float32 arrays logfc, abs_logfc and jsd;
+   - a null block in scorer/manifest.json;
+   - chrombpnet_predict.py computing the same p-values: get_pvals, (number at least as extreme + 1) / (N + 1); the
+     right tail for abs_logfc and jsd, both tails for logfc;
+   - test_variants.tsv with variant-scorer's .pval columns, for --self-test.
+4. Hand back:
+   - the commands and SLURM job IDs;
+   - the share of the random public SNPs and of the gill layer's SNPs with P < 0.01 and with P < 0.05;
+   - the gill score file with two more columns: pvalue (abs_logfc.pval) and jsd_pvalue (jsd.pval).
+```
+
 ## What to hand back to salmo-snp
 
 1. **Score files** in salmo-snp's format (its `snpdata/README.md`, "A per-variant score"):
@@ -302,6 +432,9 @@ Work in steps. Report to G after steps 1, 4 and 6, and don't start the full run 
      `percentile`, the scorer's rank of |logFC| among its 100,000 random public SNPs, which then replaces the rank
      salmo-snp would compute within the file. The first such file is the gill model's: the request, with the SNP
      set and the address, is in salmo-snp's docs/ORION.md ("The next build", What it needs first).
+   - since 2026-11-29, `pvalue` and `jsd_pvalue`: the empirical p-values of |logFC| and of the JSD against a shuffled
+     null, from the same scoring as `score` ("Significance: p-values against a shuffled null", above). salmo-snp reads
+     them once it supports them.
 2. **A layers.yaml entry** for each file, written for G to add:
    ```yaml
      - name: chrombpnet
@@ -345,7 +478,10 @@ Work in steps. Report to G after steps 1, 4 and 6, and don't start the full run 
 - ChromBPNet: [repository](https://github.com/kundajelab/chrombpnet) (MIT),
   [wiki](https://github.com/kundajelab/chrombpnet/wiki) (preprocessing, training, output format, FAQ),
   [preprint](https://www.biorxiv.org/content/10.1101/2024.12.25.630221v1)
-- variant-scorer: [repository](https://github.com/kundajelab/variant-scorer) (MIT)
+- variant-scorer: [repository](https://github.com/kundajelab/variant-scorer) (MIT); commit 0e1e341 made the models'
+  benchmark and makes the shuffled null
+- Marderstein, Kundu et al. 2025, the shuffled null's method:
+  [preprint](https://www.biorxiv.org/content/10.1101/2025.02.18.638922v1.full)
 - AQUA-FAANG on salmobase: [README](https://salmobase.org/datafiles/datasets/Aqua-Faang/README.html) and the
   [nf-core results](https://salmobase.org/datafiles/datasets/Aqua-Faang/nfcore/)
 - DeepFARM: [preprint](https://www.biorxiv.org/content/10.1101/2025.02.21.639224) (a possible baseline)
