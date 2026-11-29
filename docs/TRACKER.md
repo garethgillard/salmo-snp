@@ -5,7 +5,14 @@ sections after it record what was built (ticked when built and tested), and thei
 Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DECISIONS.md) (ask, don't decide).
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
-## Where things stand (2026-11-28)
+## Where things stand (2026-11-29)
+- **The NREC demo runs main 491afef since 2026-11-29** (G: "OK to merge and deploy on the NREC"; the checkout's
+  deploy, PRs #48 and #49): the predictions in an (i) bubble, the mean of five fold models with the folds as dots,
+  the one-line install from the repository's root, and the GWAS results' Association and Locus tabs (no Overview).
+  The smoke test: health ok (release atlantic_salmon-Ssal_v3.1-2026-11-26, both species, genome local, the pool
+  fits, the five models with their packages), Known loci scored for salmon (37 s) and trout (13 s). The GWAS
+  example, scored on the demo in 148 s, showed the four tabs, every figure of the Association tab, the Locus tab's
+  plot and credible set, and the old regional-plot address redirected to the Locus tab; it was then deleted.
 - **Releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26 are named in
   serve.py** (G, 2026-11-28: "Now we need to add in the latest data that is on salmobase"; built on Orion and
   published on 2026-11-26: [ORION.md](ORION.md) "The latest build"): G's scoring rules with the `cne` layer, pools with coding consequences, the benchmark's v0.1 check passing (eQTL leads in tiers 1-2:
