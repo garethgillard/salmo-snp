@@ -597,6 +597,10 @@ First push = waves A-C (items marked **now**), then wave D (GWAS, M7). Ticked wh
 - [x] P7.2 Manhattan plot, tier-stratified QQ plot and loci table (M, must)
 - [x] P7.3 LocusZoom-style regional association plot on the locus browser (S, must)
 - [x] P7.4 Wakefield ABF fine-mapping with uniform vs functional priors (M, must) (synthetic GWAS; planted vgll3 Met54Thr rises under the functional prior)
+- [x] The GWAS results' tabs (G, 2026-11-29: "update the gwas association page to match the style and setup of the overview
+      tab ... remove the overview tab ... Have a locus tab, that shows the locus viewer"): Association (the summary in one
+      row above the Manhattan plot, the loci with a Settings menu, More charts and Upload check as fold rows), Locus (a
+      button per locus, its regional plot and credible set), Table, Export
 - [ ] P7.5 Enrichment vs matched background and 21-condition relevance heatmap (M, should)
 - [ ] P7.6 Public LD reference from the 504-fish phased panel (L, should): also for I14's LD-aware thinning
 - [ ] P7.7 Functional proxy finder for array lead SNPs (M, should)

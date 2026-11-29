@@ -652,12 +652,13 @@ TOUR = [  # One slide each: a title (<= 6 words), text (<= 2 sentences, <= 40 wo
     {"slug": "gwas", "title": "Analyse GWAS summary statistics",
      "text": "Upload GWAS results for a Manhattan plot, the loci and fine-mapping that weights SNPs by their functional "
              "evidence (one causal variant per locus, no LD). The example is synthetic.",
-     "alt": "Association page of the synthetic maturation GWAS, labelled SYNTHETIC: Manhattan plot and the loci table.",
+     "alt": "Association tab of the synthetic maturation GWAS, labelled SYNTHETIC: the summary, the Manhattan plot and "
+            "the loci table.",
      "callouts": [("Click a lead SNP for its regional plot", "#fig-manhattan svg a[href*='locus=1']"),
-                  ("Loci, strongest first", ["#loci-h ~ * thead th:nth-child(1)", "#loci-h ~ * tbody tr:nth-child(3) td:nth-child(3)"]),
-                  ("Top SNP after fine-mapping", ["text=Top SNP by PIP", "#loci-h ~ * tbody tr:nth-child(3) td:nth-child(6)"])],
-     "shot": {"path": "results/{gwas}/association/", "width": 1280,
-              "crop": [".sp-page-header", "#loci-h ~ * tbody tr:nth-child(3)"]}},
+                  ("Loci, strongest first", ["#loci thead th:nth-child(1)", "#loci tbody tr:nth-child(3) td:nth-child(3)"]),
+                  ("Top SNP after fine-mapping", ["text=Top SNP by PIP", "#loci tbody tr:nth-child(3) td:nth-child(6)"])],
+     "shot": {"path": "results/{gwas}/", "width": 1280,
+              "crop": [".nav-tabs", "#loci tbody tr:nth-child(3)"]}},
     {"slug": "more", "title": "Browse and get help",
      "text": "Known loci lists the published SNPs, and the locus browser shows any region. Search finds a gene, rs ID or "
              "position; Run locally, at the foot of every page, scores a confidential list on your own computer.",

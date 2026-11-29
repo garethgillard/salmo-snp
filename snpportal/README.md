@@ -4,8 +4,8 @@ The salmo-snp web portal (a Django app, linked from salmobase.org): score a SNP 
 sample conditions, then explore the result (overview, a table filtered on its columns, an evidence card per SNP in the
 table's drawer), collect selections in a Design panel, compare it with an existing chip, export it (TSV, Parquet, BED, Illumina-, Axiom- and KASP-style files, genomic-prediction priors, or a zip bundle) and
 print a one-page report.
-GWAS summary statistics get an Association page (Manhattan, tier-stratified QQ, loci, regional plot and fine-mapping
-with a functional prior). Without a list: search (genes, NCBI LOC symbols, rs IDs, positions), gene pages, a locus
+GWAS summary statistics get Association and Locus tabs in place of the Overview (the summary, Manhattan, loci,
+tier-stratified QQ and fine-mapping with a functional prior; a regional plot per locus). Without a list: search (genes, NCBI LOC symbols, rs IDs, positions), gene pages, a locus
 browser with live salmobase signal, published associations and molQTL leads, the known-loci catalogue (39 published SNPs
 and a gene region across 8 traits, with evidence badges) and a guided tour (an illustrated slide show). Scoring lives in
 [snpscore/](../snpscore) and the release it reads is built by [snpdata/](../snpdata) (same repository); this app handles
@@ -198,7 +198,8 @@ Pages (under `/snp/`; view state lives in whitelisted URL parameters, so every v
 | `` (the home page) | the Score page: 'Your results' (a green box, only when there are any), the examples and one tab per input, each with the same hint line and Score button; beside them the tour (a screenshot of a SNP's card); it sends `no-store` when it lists results. Delete and Clear panel ask in a small dialog (`data-confirm` on the form, portal.js). 'Your results': the results this browser opened (an HttpOnly cookie, newest first; named by the uploaded file, or 'Pasted' and the time), each with its SNPs, time, a link and Delete (`results/<key>/delete/` with `next=score` comes back here) |
 | `results/<key>/report/?[filters][&panel=<hash>]` | one-page printable report (two A4 pages): the Overview's numbers and the top 20 SNPs of the Table's selection, tiers for all 27 conditions |
 | `results/<key>/figure/<name>.svg`, `results/<key>/tools/<name>.svg` | Overview and (unlinked) Panel-tab figures (`&format=tsv` for their data) |
-| `results/<key>/association/` (+ `<name>.svg`, `download/`, `region/`) | GWAS jobs: QC, Manhattan, QQ, loci, fine-mapping, regional plot |
+| `results/<key>/?tab=association\|locus` | GWAS jobs' tabs (G, 2026-11-29; no Overview): Association (the summary in one row above the Manhattan plot, the loci with a Settings menu, then More charts and Upload check), Locus (a button per locus, its regional plot and credible set) |
+| `results/<key>/association/` (+ `<name>.svg`, `download/`, `region/?download=1`) | GWAS figures and downloads; `association/` and `region/` without `download` redirect to the tabs |
 | `results/<key>/snp/<row>/`, `variant/<chrom>-<pos>[-ref-alt]/`, `locus/?r=[&key=]`, `gene/<id>/` | a job's SNP (opens its card in the Table's drawer, `?snp=`), variant page, locus browser (with a GWAS job's key it draws the association lane; `&embed=1`: without the site's chrome and with no Back steps, as the card drawer shows it), gene page |
 | `tour/?slide=N` | the guided tour: 8 slides (overview, Score, Table, card, locus browser, Design panel, GWAS, browse and help), each a card with a screenshot and numbered callouts, between two large arrows; a click on the slide's right half goes on, on its left half back, and the arrow keys and dots work too (the last arrow is 'Start scoring', and 'Back to Score' sits by the dots) |
 | `gwas/` (POST), `candidates/`, `known-loci/`, `search/` | the other pages |
@@ -365,8 +366,8 @@ Modules: `views.py` (score page, job status, results shell, downloads, delete), 
 filters, figures), `locus.py` (locus browser, evidence card, variant page; `locus_svg.py` draws them), `explore.py`
 (gene pages, known loci, candidate jobs, tour), `search.py` (resolver), `about.py` (the Help pages; `scoring.py`
 has Why these weights), `panel.py` (the Design panel: Add to panel, sources, chip, SNP list, downloads), `tools.py` (the unlinked Panel
-tab's designer and chip comparison; Export tab and every export format, via `snpportal.lib.panel` and `snpportal.lib.export`), `report.py` (printable report), `association.py` (GWAS upload, Association
-page, regional plot), `figures.py` (pure functions data -> SVG), `palette.py` (every colour). Templates extend `base_portal.html` and use the partials `_page_header`,
+tab's designer and chip comparison; Export tab and every export format, via `snpportal.lib.panel` and `snpportal.lib.export`), `report.py` (printable report), `association.py` (GWAS upload, the Association
+and Locus tabs, regional plot), `figures.py` (pure functions data -> SVG), `palette.py` (every colour). Templates extend `base_portal.html` and use the partials `_page_header`,
 `_figure`, `_badges` and `_footer`; styles are in `static/snpportal/portal.css`, small enhancements in `portal.js`.
 
 **Design rules.** Colours come only from `palette.py`: HTML gets CSS custom properties, SVGs embed literal hex (so

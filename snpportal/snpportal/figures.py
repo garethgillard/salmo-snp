@@ -166,7 +166,7 @@ def bar(parts, title, desc="", synthetic=False, marks=None, outline=False):
     return svg(width, bottom + 4, title, desc, "".join(body) + legend, synthetic)
 
 
-def summary(head, groups, title, desc="", synthetic=False, width=580, row=False):
+def summary(head, groups, title, desc="", synthetic=False, width=580, row=False, columns=False):
     """The Overview's summary, drawn to sit beside the ideogram: key numbers, then one stacked bar per way of grouping
     the SNPs, with its title and note above and a two-column legend of counts and shares below. head: [(number,
     label, note, href)], a note's lines split by '\\n'; groups: [{title, note, parts: [(name, n, fill, href)],
@@ -174,7 +174,10 @@ def summary(head, groups, title, desc="", synthetic=False, width=580, row=False)
     public sites. Parts with an href link to the table filtered to them. Labels and legends have class sp-ph, which
     portal.css enlarges on phones (the figure is drawn at about half size there), so lines are spaced for that; the
     notes beside the titles (class sp-fnote) are left out there. row: each legend in one row (the Design panel's At a
-    glance), not two columns."""
+    glance), not two columns. columns: the key numbers and the groups side by side in one short, wide box (a GWAS
+    job's summary above its Manhattan plot, G 2026-11-29: draw it at the page's width; summary_columns)."""
+    if columns:
+        return summary_columns(head, groups, title, desc, synthetic, width)
     out, col, line = [], width / max(len(head), 1), 22  # a line holds a phone's enlarged text
     ph = {"class": "sp-ph"}
     bottom = 0
@@ -220,6 +223,56 @@ def summary(head, groups, title, desc="", synthetic=False, width=580, row=False)
                                 + _text(lx + 18, ly + 10.5, f"{name}: {n:,} ({share_label(n, total)})", font_size=12, **ph)))
         y += 12 + (len(g["parts"]) + 1) // 2 * line + 26
     return svg(width, y - 22, title, desc, "".join(out), synthetic)
+
+
+def summary_columns(head, groups, title, desc="", synthetic=False, width=1200):
+    """summary() in one row: the key numbers in a narrow first column, then each group in a column of its own (its
+    title, its note under it, its stacked bar over the public sites' and its legend in two columns, the second as far right as the first's
+    longest item needs, or one when they do not fit), so the whole is about 130 px high at a page's width."""
+    out, gap, line = [], 32, 20
+    first = 120 if head else 0
+    col = (width - first - gap * max(len(groups) - (0 if head else 1), 0)) / max(len(groups), 1)
+    bottom = 0
+    for i, (number, label, note, href) in enumerate(head):
+        y = 30 + i * 70
+        out.append(_a(href, _text(0, y, number, font_size=28, font_weight=600) + _text(0, y + 20, label, font_size=13)))
+        for k, text in enumerate((note or "").split("\n") if note else ()):
+            out.append(_text(0, y + 20 + 16 * (k + 1), text, font_size=12, fill=palette.GREY[700]))
+        bottom = max(bottom, y + 20 + 16 * len((note or "").split("\n")))
+    for j, g in enumerate(groups):
+        x0 = first + (gap if head else 0) + j * (col + gap)
+        total = sum(n for _, n, _, _ in g["parts"]) or 1
+        out.append(_text(x0, 14, g["title"], font_size=13, font_weight=600)
+                   + _text(x0, 30, g["note"], font_size=11.5, fill=palette.GREY[700]))
+        x, y = x0, 40
+        edge = f' stroke="{palette.GREY[900]}" stroke-width="0.75"' if g.get("outline") else None
+        for name, n, fill, href in g["parts"]:
+            w = col * n / total
+            out.append(_rect(x, y, w, 24, fill, f"{g['title']}: {name}, {n:,} SNP{'' if n == 1 else 's'} ({share_label(n, total)})",
+                             href, edge or f' stroke="{palette.edge(fill) or palette.WHITE}"'))
+            if w > 8.5 * len(f"{n:,}") + 8:
+                out.append(_text(x + w / 2, y + 16.5, f"{n:,}", "middle", fill=palette.text_on(fill), font_weight=600,
+                                 font_size=12, pointer_events="none"))
+            x += w
+        y += 24
+        if g.get("background"):
+            x = x0
+            for name, share, fill in g["background"]:
+                out.append(_rect(x, y + 3, col * share, 5, fill, f"Public sites: {name}, {share_label(share, 1)}",
+                                 extra=f' stroke="{palette.WHITE}" stroke-width="0.5"'))
+                x += col * share
+            y += 8
+        labels = [f"{name}: {n:,} ({share_label(n, total)})" for name, n, _, _ in g["parts"]]
+        wide = lambda text: 16 + 5.6 * len(text)  # a swatch and the text, a little wider than it draws at 11.5 px
+        second = max([col / 2] + [wide(t) + 16 for t in labels[::2]])  # two columns when they fit, else one
+        cols = 2 if all(second + wide(t) <= col for t in labels[1::2]) else 1
+        for i, ((name, n, fill, href), label) in enumerate(zip(g["parts"], labels)):
+            lx, ly = x0 + (i % cols) * second, y + 12 + (i // cols) * line
+            out.append(_a(href, f'<rect x="{lx:.0f}" y="{ly}" width="11" height="11" fill="{fill}" '
+                                f'stroke="{palette.GREY[900 if g.get("outline") else 500]}"/>'
+                                + _text(lx + 16, ly + 9.5, label, font_size=11.5)))
+        bottom = max(bottom, y + 12 + -(-len(labels) // cols) * line)
+    return svg(width, bottom + 4, title, desc, "".join(out), synthetic)
 
 
 def ideogram(chroms, bins, chrom_tiers, title, desc="", synthetic=False, link=None, chip=None, chip_label="chip", width=580):

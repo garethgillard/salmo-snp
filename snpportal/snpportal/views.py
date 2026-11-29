@@ -31,6 +31,7 @@ SV_SUFFIXES = (".vcf.gz", ".vcf", ".bed.gz", ".bed", ".tsv.gz", ".tsv", ".csv.gz
 PASTE_LINES = 10_000
 SV_PASTE_LINES = 10_000  # pasted regions (structural variants)
 TABS = ("overview", "table", "panel", "export")  # panel: the automatic designer, unlinked (testing only; the Design panel page is curated)
+GWAS_TABS = ("association", "locus", "table", "export")  # GWAS jobs (G, 2026-11-29): no Overview; the Association tab has its summary
 CURRENT = "snpportal_current"  # cookie: the results this browser last opened
 MINE = "snpportal_results"  # cookie: the results this browser opened, newest first: the Score page lists them
 MAX_MINE = 30
@@ -335,12 +336,10 @@ def results(request, key):
     job = jobs.status(key)
     if job is None:
         return render(request, "snpportal/expired.html", {"nav": "score", "title": "Results expired or deleted"}, status=404)
-    gwas = job.get("input_kind") == "gwas"  # GWAS jobs: Association first (its own page), no Panel tab
+    gwas = job.get("input_kind") == "gwas"  # GWAS jobs: Association, Locus, Table, Export (no Overview, no Panel)
     sv = job.get("input_kind") == "sv"  # SV jobs: no Panel tab either (panels are SNP markers)
-    if gwas and job["state"] == "done" and "tab" not in request.GET:
-        return redirect(f"{reverse('snpportal:association', args=[key])}?{urlencode({'trait': request.GET.get('trait', 'all'), **result_views.gwas_settings(request)})}")
-    tab = request.GET.get("tab", "overview")
-    tab = tab if tab in TABS and not ((gwas or sv) and tab == "panel") else "overview"
+    tab = request.GET.get("tab", "association" if gwas else "overview")
+    tab = (tab if tab in GWAS_TABS else "association") if gwas else tab if tab in TABS and not (sv and tab == "panel") else "overview"
     synthetic = bool(job.get("synthetic_input") or job.get("synthetic_layers"))
     label = job.get("label") or "Results"
     name = label + (" (synthetic data)" if synthetic and "synthetic" not in label.lower() else "")
@@ -354,7 +353,10 @@ def results(request, key):
         trait = "all"  # tiers always count all 27 conditions
         settings = result_views.gwas_settings(request) if gwas else {}
         context.update(trait=trait, query=urlencode(settings), release_changed=jobs.release_changed(job))
-        if tab == "table":
+        if tab in ("association", "locus"):
+            from . import association  # imported here: association imports this module
+            context.update(association.tab(request, key, job) if tab == "association" else association.locus_tab(request, key, job))
+        elif tab == "table":
             context.update(result_views.table(request, key, job))  # keeps the selection it shows
         elif tab == "overview":
             context.update(result_views.overview(request, key, job))

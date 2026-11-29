@@ -79,7 +79,7 @@ def report(request, key):
     filters = {k: v for k, v in best["chosen"].items() if k != "trait"}
     shown = {k: ("one of your own tracks" if k == "track" else v) for k, v in filters.items()}  # printed: not a track's id
     finemap = None
-    if job.get("input_kind") == "gwas" and (d / "gwas.parquet").exists():  # the Association page's settings (kept in its links)
+    if job.get("input_kind") == "gwas" and (d / "gwas.parquet").exists():  # the Association tab's settings (kept in its links)
         finemap = association.finemap_used(association.analyse(request, key))
     _, refs = methods(job, d, trait, finemap)
     base = reverse("snpportal:results", args=[key])

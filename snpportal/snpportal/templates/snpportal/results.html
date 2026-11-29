@@ -29,8 +29,10 @@
         <input type="hidden" name="label" value="{{ job.label|default:'Results' }}">
         <button class="sp-iconbtn" type="submit" title="Rename these results" aria-label="Rename these results">{% icon 'edit' %}</button></form>
     <ul class="nav nav-tabs" hx-boost="true" hx-swap="outerHTML show:window:top">{# a tab never scrolls the page down #}
-      {% if gwas %}<li class="nav-item"><a class="nav-link" hx-boost="false" href="{% url 'snpportal:association' key %}?{{ query }}">Association</a></li>{% endif %}
-      <li class="nav-item"><a class="nav-link{% if tab == 'overview' %} active{% endif %}"{% if tab == 'overview' %} aria-current="page"{% endif %} href="?{{ query }}&amp;tab=overview">Overview</a></li>
+      {% if gwas %}{# GWAS jobs (G, 2026-11-29): Association (the summary above the Manhattan plot) and Locus, no Overview #}
+      <li class="nav-item"><a class="nav-link{% if tab == 'association' %} active{% endif %}"{% if tab == 'association' %} aria-current="page"{% endif %} href="?{{ query }}&amp;tab=association">Association</a></li>
+      <li class="nav-item"><a class="nav-link{% if tab == 'locus' %} active{% endif %}"{% if tab == 'locus' %} aria-current="page"{% endif %} href="?{{ query }}&amp;tab=locus">Locus</a></li>
+      {% else %}<li class="nav-item"><a class="nav-link{% if tab == 'overview' %} active{% endif %}"{% if tab == 'overview' %} aria-current="page"{% endif %} href="?{{ query }}&amp;tab=overview">Overview</a></li>{% endif %}
       <li class="nav-item"><a class="nav-link{% if tab == 'table' %} active{% endif %}"{% if tab == 'table' %} aria-current="page"{% endif %} href="?{{ table_query }}&amp;tab=table">Table</a></li>
       <li class="nav-item"><a class="nav-link{% if tab == 'export' or tab == 'panel' %} active{% endif %}"{% if tab == 'export' %} aria-current="page"{% endif %} href="?{{ query }}&amp;tab=export">Export</a></li>{# the picker (panel) opens from Export #}
     </ul>
@@ -39,7 +41,9 @@
 
     {% if weights.custom and tab != 'table' %}<p class="sp-weights-note">{% icon 'info' %} {{ weights.note }}
       <button class="btn btn-link btn-sm p-0 align-baseline" type="button" data-bs-toggle="modal" data-bs-target="#sp-mixer">Change</button></p>{% endif %}{# the Table: on its Weights button #}
-    {% if tab == 'table' %}{% include 'snpportal/_table.html' %}
+    {% if tab == 'association' %}{% include 'snpportal/_association.html' %}
+    {% elif tab == 'locus' %}{% include 'snpportal/_gwas_locus.html' %}
+    {% elif tab == 'table' %}{% include 'snpportal/_table.html' %}
     {% elif tab == 'panel' %}{% include 'snpportal/_panel.html' %}
     {% elif tab == 'export' %}{% include 'snpportal/_exports.html' %}
     {% else %}{% include 'snpportal/_overview.html' %}{% endif %}

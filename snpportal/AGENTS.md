@@ -174,7 +174,11 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   has `end` and `length` (`results.is_sv`), which the pages check. Write SNP wording plainly: `jobs.sv_wording` turns
   "SNPs" into "SVs" on an SV job's pages (not "published SNP", "SNP chip", the site's name). No panels, vendor files or
   priors for SVs.
-- Results tabs: Overview | Table | Export; GWAS jobs: Association | Overview | Table | Export. Tiers count all 27
+- Results tabs: Overview | Table | Export; GWAS jobs (G, 2026-11-29): Association | Locus | Table | Export, no Overview.
+  Association has the Overview's look: the summary in one row above the Manhattan plot (`results.gwas_figures`,
+  'summary_wide'; stacked under 992 px), the loci with a Settings menu, then More charts and Upload check as fold rows
+  (`_association.html`); Locus a button per locus, its regional plot and credible set (`_gwas_locus.html`). The old
+  `association/` and `association/region/` addresses redirect to them. Tiers count all 27
   conditions unless the user's tier rules focus on some (the mixer's Focus: tissues, maturity and sex, G, 2026-11-28;
   the job's presets.all; no trait picker otherwise); the curated panel is its own page (Design panel, `panel.py`). Two ways fill it, side by
   side at the top of the Export tab (G, 2026-11-27): Add your Table selection, or Pick markers automatically (the

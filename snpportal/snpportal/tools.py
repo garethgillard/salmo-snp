@@ -1034,7 +1034,7 @@ def exports(request, key, job):
     con, view, types = _open(d, trait, weights)
     gwas = job.get("input_kind") == "gwas"
     sv = job.get("input_kind") == "sv"  # structural variants: the table, BED and Parquet; no vendor files or priors
-    settings = results.gwas_settings(request) if gwas else {}  # the loci and credible sets of the Association page's settings
+    settings = results.gwas_settings(request) if gwas else {}  # the loci and credible sets of the Association tab's settings
     conds = results.filters(results.selection_request(results.selection(d)), types, weights, d) + [m for m in [results.manual(d)] if m]
     chosen = {k: v for params, _, _ in conds for k, v in params.items()}
     chip = chip_info(d)
