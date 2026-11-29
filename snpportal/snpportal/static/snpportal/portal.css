@@ -484,6 +484,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
   background: var(--sp-white); box-shadow: 0 6px 20px var(--sp-grey-300); color: var(--sp-ink-2); font-size: var(--sp-fs-xs);
   font-weight: 400; white-space: normal; text-align: left; }
 .sp-tip:hover .sp-tip-box, .sp-tip:focus .sp-tip-box, .sp-tip:focus-within .sp-tip-box { display: flex; }
+.sp-tip-end .sp-tip-box { right: -.5rem; left: auto; }  /* opens leftwards: an (i) near a panel's right edge (the card's predictions) */
 .sp-tip-box b { color: var(--sp-ink); font-weight: 600; }
 .sp-tkey-sw { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
 /* the Table's score-band chips: each switches its SNPs on or off; off ones greyed */

@@ -11,7 +11,13 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
   published on 2026-11-26: [ORION.md](ORION.md) "The latest build"): G's scoring rules with the `cne` layer, pools with coding consequences, the benchmark's v0.1 check passing (eQTL leads in tiers 1-2:
   enrichment 1.50, 95% 1.27-1.77) and the release test passing. The card's Predict button runs five ChromBPNet models
   (gill, liver, brain, ovary, testis); only gill has a score layer. `salmo-snp download` takes the pool published
-  with a release instead of building one without the genome. Not on the NREC demo until G asks for a deploy.
+  with a release instead of building one without the genome. **On the NREC demo since 2026-11-28** (G: "OK to merge
+  and deploy on the nrec (previous method)": the checkout's deploy, main at b8928d0, PRs #44 to #47): the smoke test's
+  health line (release atlantic_salmon-Ssal_v3.1-2026-11-26, both species, genome local, the pool fits, the five models
+  with their packages) and Known loci scored for both species; a prediction made on the server for vgll3_Met54Thr
+  (25:28996360 C>T) gave the five rows of a cloud session to the last digit (26 s the first time, while the models'
+  files were fetched; 1 s after). The deploy removed releases 2026-11-24, trout-2026-11-24, trout-2026-11-25 and
+  2026-11-25, nothing kept on the VM having been made with them: 6.3 GB free after.
 - **Releases 2026-11-25 and trout-2026-11-25 are on salmobase** (G, 2026-11-25: "plan the next build using the new
   gill salmo-chrombpnet model available, and the new trout immunomap data on salmobase"; planned, built on Orion and
   published the same day: [ORION.md](ORION.md) "The build before"; Next, S3f). Salmon has the gill ChromBPNet
@@ -197,6 +203,11 @@ time, to stay inside the usage allowance). The research is done: [SCORING.md](SC
       (2026-11-26), and the uniform prior is shown beside it; the calibration per tier and the cap wait for S6.
 - [ ] S6 Evidence at the base: the ChromBPNet scores and allelic imbalance in the 12 fish (both from the Orion
       repository, docs/CHROMBPNET.md), tested for what they add among SNPs inside peaks; then a bonus G sets (#53)
+  - [ ] The significance of a ChromBPNet effect (G, 2026-11-29, DECISIONS #80): empirical p-values against a
+        dinucleotide-shuffled null, as Marderstein, Kundu et al. 2025 made them with variant-scorer. The request is
+        docs/CHROMBPNET.md, "Significance". When the nulls are published, the card's predictions and the score
+        layers show p (lib/predict.py reads `scorer/null.npz`; snpdata reads `pvalue` and `jsd_pvalue`). G chose
+        P < 0.01 marked (#81) and the mean of five folds on the card and in the layers (#82), 2026-11-29
 - [ ] S7 Customisation: a supported own-weights file, named profiles, the rules stated in every export, and an
       enrichment-per-tier report from the user's own GWAS. Still to do: named profiles in the portal and the
       enrichment report
