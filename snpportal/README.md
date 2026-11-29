@@ -13,8 +13,8 @@ upload, jobs, display and export, with its plain-Python parts in `snpportal/lib/
 
 ## Run locally
 
-As users run it (the root README's guide; `snpportal/serve.py`): `pip install` snpscore and this folder (the
-`salmo-snp` package), `salmo-snp download` (the release and genome from salmobase, serve.py `DATA_URL`, or a copy
+As users run it (the root README's guide; `snpportal/serve.py`): `pip install "git+https://github.com/garethgillard/salmo-snp"`
+(the repository's root: one package, salmo-snp, with this folder's packages and snpscore; G, 2026-11-29), `salmo-snp download` (the release and genome from salmobase, serve.py `DATA_URL`, or a copy
 with `--from <folder>`, checked against SHA256SUMS and the manifest, into the platform data folder) and `salmo-snp
 serve` (http://127.0.0.1:8000/snp/, this computer only). serve sets `SNPPORTAL_LOCAL`: results are never expired (`jobs.keep_seconds()` is None, cleanup deletes nothing) and the
 Score, Help, Design panel and Run locally pages say the results stay on this computer. `salmo-snp serve --release

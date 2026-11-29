@@ -35,11 +35,8 @@ CHUNK = 1_500_000  # sites per annotate run (3.4M salmon sites at once need more
 def stamp():
     """What a pool depends on besides the release: the sha256 of the rules in use (score.rules_file), the snpscore
     version and the site rule."""
-    from importlib.metadata import PackageNotFoundError, version
-    try:
-        v = version("snpscore")
-    except PackageNotFoundError:
-        v = "unknown"
+    from . import package_version
+    v = package_version()
     return {"weights_sha256": hashlib.sha256(rules_file().read_bytes()).hexdigest(), "snpscore_version": v,
             "sites_rule": f"{SITES}: public MAF >= design.min_maf, at most {MAX_SITES}"}  # a new rule: every pool stale
 

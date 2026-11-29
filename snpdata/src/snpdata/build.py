@@ -710,11 +710,8 @@ def build(layers_yaml, data_dir, out_dir, reuse=None, memory=None, threads=None,
     if temp:
         Path(temp).mkdir(parents=True, exist_ok=True)
         con.execute(f"SET temp_directory = {lit(str(temp))}")
-    try:
-        from importlib.metadata import version
-        snpscore_version = version("snpscore")  # motif scoring and file readers come from snpscore
-    except Exception:  # not installed, e.g. run from a source tree
-        snpscore_version = "unknown"
+    from snpscore import package_version
+    snpscore_version = package_version()  # motif scoring and file readers come from snpscore
     manifest = {
         "version": out.name,
         "assembly": cfg["assembly"],

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# The new user's path, as the README gives it, on the test fixture: install the built wheels (not the source folders)
-# into a fresh venv with the newest dependencies they allow, publish the fixture release as the data folder, then
-# salmo-snp download (release and genome), snpscore annotate, salmo-snp serve and salmo-snp info.
+# The new user's path, as the README gives it, on the test fixture: install the app from the repository's root, as
+# `pip install "git+https://github.com/garethgillard/salmo-snp"` does (one package, salmo-snp: snpscore and the portal),
+# into a fresh venv with the newest dependencies it allows; publish the fixture release as the data folder (snpdata,
+# installed beside it only for that); then salmo-snp download (release and genome), snpscore annotate, salmo-snp serve
+# and salmo-snp info.
 #   bash tools/user_install_test.sh [python]      (default python3; CI: Linux on every pull request, macOS and Windows
 #                                                  in .github/workflows/platforms.yml; on Windows it runs in Git Bash)
 # It caught DuckDB 2.0 and a hand-edited manifest; it needs no network beyond PyPI.
@@ -15,11 +17,12 @@ trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$T" 2>/dev/null || true' EXIT
 E="$T/env/bin"
 [ -d "$E" ] || E="$T/env/Scripts"  # a Windows venv keeps its programs in Scripts\
 "$E/python" -m pip install -q --upgrade pip build
-for d in snpscore snpdata snpportal; do  # setuptools leaves build/ in the source folder: removed (it confuses grep)
+for d in . snpdata; do  # setuptools leaves build/ in the source folder: removed (it confuses grep)
   "$E/python" -m build -q --wheel --outdir "$T/dist" "$REPO/$d" > "$T/build.log" 2>&1 || { cat "$T/build.log"; exit 1; }
   rm -rf "$REPO/$d/build"
 done
-"$E/python" -m pip install -q "$T"/dist/*.whl
+"$E/python" -m pip install -q "$T"/dist/salmo_snp-*.whl  # the app, as the README's one command installs it
+"$E/python" -m pip install -q --no-deps "$T"/dist/snpdata-*.whl  # only to publish the fixture; its snpscore is the app's
 "$E/python" -c "import sys, duckdb, django; print('python', sys.version.split()[0], '| duckdb', duckdb.__version__, '| django', django.get_version())"
 
 cd "$T"  # the published data folder, made from the fixture as snpdata publish makes the real one
@@ -50,5 +53,6 @@ for _ in $(seq 60); do
 done
 echo "portal job: $state"
 [ "$state" = done ] || { cat "$T/serve.log"; exit 1; }
-"$E/salmo-snp" info
+"$E/salmo-snp" info | tee "$T/info.txt"
+if grep -q "snpscore unknown" "$T/info.txt"; then echo "snpscore's version is unknown in the app's install"; exit 1; fi
 echo "user install: ok"

@@ -173,3 +173,38 @@ def test_the_newest_salmon_release_without_this_versions(tmp_path, monkeypatch):
     monkeypatch.setattr(serve, "HOME", tmp_path)
     monkeypatch.setattr(serve, "RELEASE", "atlantic_salmon-Ssal_v3.1-2099-01-01")
     assert serve.pick_release().name == "atlantic_salmon-Ssal_v3.1-2026-11-26"
+
+
+def test_one_install_from_the_root():
+    """`pip install git+https://github.com/garethgillard/salmo-snp` (G, 2026-11-29: "just be the repo, not sub
+    directories") builds the root's pyproject.toml: one distribution, salmo-snp, with snpscore's and the portal's
+    packages. It must say what the folders' own pyproject.toml files say (versions, dependencies, extras, commands,
+    package files), which stay for installing one alone."""
+    import tomllib
+    repo = DATA.parent
+    root, portal, score = (tomllib.loads((d / "pyproject.toml").read_text())
+                           for d in (repo, repo / "snpportal", repo / "snpscore"))
+    r, p, s = root["project"], portal["project"], score["project"]
+    assert r["name"] == p["name"] == "salmo-snp" and r["version"] == p["version"] == s["version"]
+    assert r["requires-python"] == p["requires-python"] == s["requires-python"]
+    assert sorted(r["dependencies"]) == sorted({*p["dependencies"], *s["dependencies"]} - {"snpscore"})
+    assert r["optional-dependencies"] == p["optional-dependencies"]
+    assert r["scripts"] == {**p["scripts"], **s["scripts"]}
+    data = root["tool"]["setuptools"]["package-data"]
+    assert data == {**portal["tool"]["setuptools"]["package-data"], **score["tool"]["setuptools"]["package-data"]}
+    assert root["tool"]["setuptools"]["packages"]["find"]["where"] == ["snpscore/src", "snpportal"]
+
+
+def test_snpscore_version_however_installed(monkeypatch):
+    """Pools, jobs and releases record snpscore's version: from the root's single distribution it is salmo-snp's."""
+    import importlib.metadata
+    import snpscore
+    from snpscore.pool import stamp
+    real = importlib.metadata.version
+
+    def only_the_app(name):  # as after `pip install git+https://github.com/garethgillard/salmo-snp`
+        if name == "snpscore":
+            raise importlib.metadata.PackageNotFoundError(name)
+        return real(name) if name != "salmo-snp" else "0.1.0"
+    monkeypatch.setattr(importlib.metadata, "version", only_the_app)
+    assert snpscore.package_version() == "0.1.0" and stamp()["snpscore_version"] == "0.1.0"

@@ -34,8 +34,9 @@ Each folder has its own AGENTS.md (CLAUDE.md imports it). docs/TRACKER.md says w
 3. Scoring rules stay out of the release: weights.yaml lives in snpscore, and whatever depends on the weights (the
    public pool's tiers, `snpscore pool`) is a cache built from the release, rebuilt after a weight changes.
 4. The local install is the main product (G, 2026-11-03): users install from this GitHub repository and run the
-   portal on their own computer, safe for industry SNPs. `pip install` snpscore and snpportal (the `salmo-snp`
-   package), `salmo-snp download` (a release snapshot and the genome, every file checked), `salmo-snp serve`
+   portal on their own computer, safe for industry SNPs. `pip install "git+https://github.com/garethgillard/salmo-snp"`
+   (G, 2026-11-29: "just be the repo, not sub directories": the root's pyproject.toml builds one package, salmo-snp,
+   with snpscore's and snpportal's packages; the folders keep their own for installing one alone), `salmo-snp download` (a release snapshot and the genome, every file checked), `salmo-snp serve`
    (127.0.0.1 only; `SNPPORTAL_LOCAL`: results kept in the platform data folder until deleted, never expired, pages say
    so), `salmo-snp info`. snpscore installs alone for pipelines; snpdata is only for whoever builds releases. The
    README's "Run it on your own computer" is the user guide; tools/user_install_test.sh is that path as a test (CI).

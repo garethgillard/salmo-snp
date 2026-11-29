@@ -1,0 +1,36 @@
+# The whole app from the repository's root, so that one command installs it (G, 2026-11-29: "just be the repo, not
+# sub directories"):
+#     pip install "git+https://github.com/garethgillard/salmo-snp"
+# One wheel, salmo-snp, with the packages of two folders: snpscore (snpscore/src) and the portal (snpportal/). The
+# folders keep their own pyproject.toml for those who install one alone (snpscore for pipelines, the release's
+# wheels, the Docker image); snpdata stays apart (only for whoever builds releases). The fields below must match the
+# folders' (the same versions and dependencies): snpportal/tests/test_tools.py checks it.
+[project]
+name = "salmo-snp"
+version = "0.1.0"
+description = "Functional SNP portal for Atlantic salmon and rainbow trout: score SNP lists against AQUA-FAANG and public data, on your own computer"
+requires-python = ">=3.11"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE"]
+dependencies = ["django>=5.2,<6", "duckdb>=2.0,<3", "pyyaml>=6"]
+
+[project.optional-dependencies]
+# the SNP card's 'Predict' button (the ChromBPNet models run for one SNP): not needed for anything else
+chrombpnet = ["numpy>=2", "onnxruntime>=1.19"]
+
+[project.scripts]
+salmo-snp = "snpportal.serve:main"
+snpscore = "snpscore.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["snpscore/src", "snpportal"]
+include = ["snpscore*", "snpportal*", "snpsite*"]
+
+[tool.setuptools.package-data]
+snpscore = ["weights.yaml"]
+snpportal = ["templates/snpportal/*.html", "static/snpportal/*", "static/snpportal/*/*", "lib/*.yaml"]
+snpsite = ["templates/salmobase/*.html"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
