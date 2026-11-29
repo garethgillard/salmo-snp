@@ -459,29 +459,34 @@ class ResultsTest(SimpleTestCase):
             card = self.client.get(card_url, HTTP_HX_REQUEST="true").content.decode()
         self.assertNotIn("Predict with ChromBPNet", card)
         self.assertIn("needs onnxruntime in this install: pip install numpy onnxruntime", card)
-        canned = {"model": "Gill", "version": "v1", "fold": 2, "chrom": chrom, "pos": pos, "ref": ref, "alt": alt, "other_strand": False,
-                  "ref_counts": 43.25, "alt_counts": 37.35, "effect": -0.21179, "score": 0.21179, "percentile": 0.9922, "jsd": 0.0574,
-                  "jsd_percentile": 0.99967, "active_allele_quantile": 0.1, "ref_profile": [0.04] * 1000, "alt_profile": [0.03] * 1000}
+        canned = {"model": "Gill", "version": "v1", "fold": "all", "chrom": chrom, "pos": pos, "ref": ref, "alt": alt, "other_strand": False,
+                  "ref_counts": 43.25, "alt_counts": 37.35, "effect": -0.21179, "score": 0.21179, "percentile": None, "jsd": 0.0574,
+                  "jsd_percentile": None, "active_allele_quantile": 0.1, "ref_profile": [0.04] * 1000, "alt_profile": [0.03] * 1000,
+                  "fold_effects": [-0.3, -0.25, -0.2, -0.17, -0.14], "heldout_fold": 2, "heldout_effect": -0.2,  # the mean of five (#82)
+                  "heldout_percentile": 0.9922, "pvalue": 0.004, "jsd_pvalue": 0.2}  # the p-value once the null is published (#81)
         asked = []
 
-        def stand_in(model, folder, sequence, chrom, pos, ref, alt, threads=1):
-            asked.append((model["name"], Path(folder).parts[-2:], chrom, pos, ref, alt))
+        def stand_in(model, folder, sequence, chrom, pos, ref, alt, threads=1, folds="heldout"):
+            asked.append((model["name"], Path(folder).parts[-2:], chrom, pos, ref, alt, folds))
             return canned
         predict._CACHE.clear()
         with mock.patch.object(lp, "predict", stand_in):
             page = self.client.get(url, HTTP_HX_REQUEST="true").content.decode()
             again = self.client.get(url, HTTP_HX_REQUEST="true").content.decode()  # from this process's memory
-        self.assertEqual(asked, [(m, (m, "v1"), chrom, pos, ref, alt) for m in ("chrombpnet_gill", "chrombpnet_liver", "chrombpnet_brain",
-                                                                                "chrombpnet_ovary", "chrombpnet_testis")])
+        self.assertEqual(asked, [(m, (m, "v1"), chrom, pos, ref, alt, "all") for m in ("chrombpnet_gill", "chrombpnet_liver",  # every fold
+                                                                                       "chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis")])
         self.assertEqual(page, again)
         for text in ('<th scope="row">Gill</th>', '<th scope="row">Liver</th>', '<th scope="row">Brain</th>', '<th scope="row">Ovary</th>',
                      '<th scope="row">Testis</th>', "↓ 14%</strong> less accessible",  # the effect first
                      "Tn5 bias not fully removed",  # the ovary model's caveat, from its model card
-                     f"43 predicted cuts with {ref}, 37 with {alt}", "log2 -0.21; top 1% of random SNPs", "a peak like the model&#x27;s top 90%",
+                     f"43 predicted cuts with {ref}, 37 with {alt}", "a peak like the model&#x27;s top 90%",
+                     "log2 -0.21, the mean of the 5 fold models (-0.30 to -0.14); the held-out fold&#x27;s change: top 1% of random SNPs",
+                     "p = 0.004 against the model&#x27;s shuffled null", '<span class="sp-sig"',  # P < 0.01 marked (#81)
+                     "its 5 fold models: -19%, -16%, -13%, -11%, -9%; the line, their mean: -14%",  # G: the mean as a line among them
                      "not counted in the tier", "on this server for this SNP alone"):
             self.assertIn(text, page)
-        self.assertIn('<span class="sp-tip-box" role="tooltip">log2 -0.21; top 1% of random SNPs', page)  # in an (i) bubble (G, 2026-11-29)
-        self.assertEqual(len(svgs(page)), 10)  # per model: the two alleles' bars and their predicted profiles, valid SVGs
+        self.assertIn('<span class="sp-tip-box" role="tooltip">log2 -0.21, the mean', page)  # in an (i) bubble (G, 2026-11-29)
+        self.assertEqual(len(svgs(page)), 15)  # per model: the two alleles' bars, the folds' strip and the profiles, valid SVGs
         self.assertIn(palette.EFFECTS["down"], page)
         with mock.patch.object(lp, "predict", stand_in):  # one model alone, by its name
             one = self.client.get(reverse("snpportal:predict_job", args=[self.key, 0, "chrombpnet_gill"]), HTTP_HX_REQUEST="true").content.decode()

@@ -49,7 +49,7 @@
     {% for m in predict %}<div id="predict-{{ m.name }}" class="mb-2">{% if m.missing %}<p class="sp-muted mb-1">{{ m.label }} ({{ m.what }}) {{ m.missing }}</p>
       {% else %}<button type="button" class="btn btn-sm btn-outline-secondary" hx-get="{{ m.url }}" hx-target="#predict-{{ m.name }}" hx-swap="innerHTML"
               hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-indicator="#predict-busy-{{ m.name }}" hx-disabled-elt="this">Predict with {{ m.label }}{% if m.what %} ({{ m.what }}){% endif %}</button>
-      <span class="sp-muted ms-1">{{ m.what }}, with each allele: a few seconds (longer the first time on a chromosome, while the models' files are fetched)</span>
+      <span class="sp-muted ms-1">{{ m.what }}, with each allele, by each model's five fold models: some seconds (longer the first time, while their files are fetched)</span>
       <span class="spinner-border sp-spin htmx-indicator" id="predict-busy-{{ m.name }}" role="status" aria-label="Predicting"></span>{% endif %}</div>{% endfor %}
   </details>{% endif %}
 

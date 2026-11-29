@@ -403,6 +403,24 @@ def allele_bars(ref_counts, alt_counts, ref_allele, alt_allele, colour, scale, t
     return "".join(out) + "</svg>"
 
 
+def fold_strip(values, mean, colour, scale, title, width=120):
+    """A sequence model's fold models on one axis (G, 2026-11-29: "show the mean point as a line among the 5 fold
+    values"): each fold model's log2 fold change a grey dot, their mean a line in `colour`, no change a thin grey
+    line. `scale` is the largest |value| of the models shown, so the rows compare. An inline SVG with a title."""
+    h, pad = 16, 4
+    half = (width - 2 * pad) / 2
+    x = lambda v: pad + half * (1 + (max(-1.0, min(1.0, v / scale)) if scale else 0.0))
+    out = [f'<svg class="sp-folds" viewBox="0 0 {width} {h}" width="{width}" height="{h}" role="img" aria-label="{escape(title)}">'
+           f'<title>{escape(title)}</title>',
+           f'<line x1="{pad}" x2="{width - pad}" y1="{h / 2}" y2="{h / 2}" stroke="{palette.GREY[200]}"/>',
+           f'<line x1="{x(0):.1f}" x2="{x(0):.1f}" y1="2" y2="{h - 2}" stroke="{palette.GREY[500]}" stroke-width="0.8"/>']
+    for i, v in enumerate(values):  # a little apart in height, so that folds that agree stay visible
+        out.append(f'<circle cx="{x(v):.1f}" cy="{h / 2 + (-2.5, 2.5, -1, 1, 0)[i % 5]:.1f}" r="2.4" fill="{palette.GREY[700]}" '
+                   f'fill-opacity="0.7"/>')
+    out.append(f'<line x1="{x(mean):.1f}" x2="{x(mean):.1f}" y1="1" y2="{h - 1}" stroke="{colour}" stroke-width="2"/>')
+    return "".join(out) + "</svg>"
+
+
 def profiles(ref, alt, ref_allele, alt_allele, colour, title, desc="", zoom=75, smooth=11, width=580):
     """A sequence model's predicted signal around a SNP with each allele: the ref allele as a grey area and the alt
     allele as a line in `colour`. Left: the model's whole output window (the SNP at its middle, marked), as a running

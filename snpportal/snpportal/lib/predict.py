@@ -10,8 +10,11 @@ model's input length centred on the SNP, once with each allele and each also on 
 exp(log counts), the two strands averaged, and the profile logits likewise (the other strand's reversed); effect =
 log2(alt counts / ref counts); jsd = the Jensen-Shannon distance of the two predicted profiles; the more accessible
 allele's quantile among the model's predictions over its own training peaks; the percentile of |effect| and of jsd
-among the model's 100,000 random public SNPs. The fold model used is the one that held the SNP's chromosome out of
-training. self_test() compares this module with the release's own test SNPs."""
+among the model's 100,000 random public SNPs. The card uses all five fold models and their mean, as variant-scorer's
+variant_summary_across_folds.py takes it (G, 2026-11-29: salmo-snp DECISIONS #82); with folds='heldout' only the fold
+that held the SNP's chromosome out of training, as the release's benchmark and its test SNPs. When the release
+publishes them, the empirical p-values against its shuffled null (scorer/null.npz, DECISIONS #80) and the percentiles
+of the mean (scorer/background_mean.npz). self_test() compares this module with the release's own test SNPs."""
 from __future__ import annotations
 
 import hashlib
@@ -31,8 +34,8 @@ PACKAGES = ("numpy", "onnxruntime")
 INSTALL = "pip install numpy onnxruntime"  # or the extra: pip install "salmo-snp[chrombpnet]"
 BASES = "ACGT"
 COMPLEMENT = str.maketrans(BASES, BASES[::-1])
-_LOCK = threading.Lock()  # one download or prediction at a time in a process: each takes a core for a second or two
-WAIT = 30  # seconds a prediction waits for the ones before it, then says the model is busy
+_LOCK = threading.Lock()  # one download or prediction at a time in a process: each takes the cores it is given
+WAIT = 120  # seconds a prediction waits for the ones before it (all five folds of a model: some seconds), then says busy
 
 
 class Unavailable(Exception):
@@ -155,14 +158,26 @@ def oriented(base, ref, alt):
     raise NotScored(f"Neither allele ({ref}, {alt}) is the genome's base here ({base or 'none'}): another assembly's position?")
 
 
-def predict(model, folder, sequence, chrom, pos, ref, alt, threads=1, runners=None):
+def pvalue(null, value):
+    """variant-scorer's right-tail empirical p-value (get_pvals, tail='right'): (the number of null scores at least
+    `value` + 1) / (the null's size + 1); `null` sorted."""
+    import numpy as np
+    return float((len(null) - np.searchsorted(null, value, side="left") + 1) / (len(null) + 1))
+
+
+def predict(model, folder, sequence, chrom, pos, ref, alt, threads=1, runners=None, folds="heldout"):
     """The model's prediction for one SNP: a dict of what was scored (chrom, pos, ref, alt as on the genome's strand,
-    `other_strand` when the input's alleles were read on the other one), the fold model, ref_counts and alt_counts
-    (predicted Tn5 cuts in the output window around the SNP), effect (log2 alt/ref), score (|effect|), percentile,
-    jsd, jsd_percentile, active_allele_quantile, and ref_profile and alt_profile (predicted cuts per base over the
-    output window, the SNP at its middle). `sequence(chrom, start, end)` gives the genome's bases (BED coordinates);
-    `folder` holds the model's files (fetch); `runners` ({fold: run}) keeps fold models between calls, and tests give
-    their own. Raises Unavailable (packages or files) or NotScored (this variant)."""
+    `other_strand` when the input's alleles were read on the other one), the fold model (or 'all'), ref_counts and
+    alt_counts (predicted Tn5 cuts in the output window around the SNP), effect (log2 alt/ref), score (|effect|),
+    percentile, jsd, jsd_percentile, active_allele_quantile, and ref_profile and alt_profile (predicted cuts per base
+    over the output window, the SNP at its middle). `folds`: 'heldout', the fold model that held the SNP's chromosome
+    out; or 'all', every fold model and their mean as variant-scorer's summary across folds (each score, the counts and
+    the profiles averaged; score = the mean of |effect|), with fold_effects (each fold's effect), heldout_fold,
+    heldout_effect and heldout_percentile. pvalue and jsd_pvalue: the empirical p-values of score and jsd against the
+    release's shuffled null (the fold's, or the geometric mean of the folds'), None without one; a percentile of the
+    mean needs the release's background_mean (else None). `sequence(chrom, start, end)` gives the genome's bases (BED
+    coordinates); `folder` holds the model's files (fetch); `runners` ({fold: run}) keeps fold models between calls,
+    and tests give their own. Raises Unavailable (packages or files) or NotScored (this variant)."""
     ref, alt = str(ref or "").upper(), str(alt or "").upper()
     if len(ref) != 1 or len(alt) != 1 or ref not in BASES or alt not in BASES or ref == alt:
         raise NotScored("Only single-base changes (A, C, G, T) are predicted")
@@ -185,35 +200,59 @@ def predict(model, folder, sequence, chrom, pos, ref, alt, threads=1, runners=No
         if len(window) != length:
             raise Unavailable("The genome sequence around the SNP could not be read")
         ref, alt, other = oriented(window[flank], ref, alt)
-        fold = next(int(k) for k, f in m["folds"].items() if chrom in f["test"])
-        run = (runners or {}).get(fold)
-        if run is None:
-            run = onnx_runner(fetch(model, folder, m["folds"][str(fold)]["onnx"]), out_length, threads)
-            if runners is not None:
-                runners[fold] = run
+        heldout = next(int(k) for k, f in m["folds"].items() if chrom in f["test"])
+        use = sorted(int(k) for k in m["folds"]) if folds == "all" else [heldout]
         both = one_hot(np, [window[:flank] + ref + window[flank + 1:], window[:flank] + alt + window[flank + 1:]])
-        logits, logcounts = run(np.ascontiguousarray(np.concatenate([both, both[:, ::-1, ::-1]])))
-        counts = np.exp(logcounts.astype(np.float32)).astype(np.float64)
-        ref_counts, alt_counts = (counts[0] + counts[2]) / 2, (counts[1] + counts[3]) / 2
-        ref_logits = ((logits[0] + logits[2, ::-1]) / 2).astype(np.float64)
-        alt_logits = ((logits[1] + logits[3, ::-1]) / 2).astype(np.float64)
-        effect = float(np.log2(alt_counts / ref_counts))
-        ref_profile, alt_profile = softmax(np, ref_logits), softmax(np, alt_logits)
-        jsd = js_distance(np, alt_profile, ref_profile)
+        x = np.ascontiguousarray(np.concatenate([both, both[:, ::-1, ::-1]]))
         with np.load(fetch(model, folder, m["peak_counts"]["file"])) as z:
-            peaks = np.sort(z[f"fold_{fold}"].astype(np.float64))
+            peaks = {k: np.sort(z[f"fold_{k}"].astype(np.float64)) for k in use}
+        per = {}
+        for k in use:  # one fold model at a time: each holds about 150 MB while it runs
+            run = (runners or {}).get(k)
+            if run is None:
+                run = onnx_runner(fetch(model, folder, m["folds"][str(k)]["onnx"]), out_length, threads)
+                if runners is not None:
+                    runners[k] = run
+            logits, logcounts = run(x)
+            counts = np.exp(logcounts.astype(np.float32)).astype(np.float64)
+            rc, ac = (counts[0] + counts[2]) / 2, (counts[1] + counts[3]) / 2
+            rp = softmax(np, ((logits[0] + logits[2, ::-1]) / 2).astype(np.float64))
+            ap = softmax(np, ((logits[1] + logits[3, ::-1]) / 2).astype(np.float64))
+            quantile = lambda c, k=k: max(float(np.searchsorted(peaks[k], c, side="left")) / len(peaks[k]), 1 / len(peaks[k]))
+            per[k] = {"ref_counts": float(rc), "alt_counts": float(ac), "effect": float(np.log2(ac / rc)), "jsd": js_distance(np, ap, rp),
+                      "active_allele_quantile": max(quantile(rc), quantile(ac)), "ref_profile": rp * rc, "alt_profile": ap * ac}
         with np.load(fetch(model, folder, m["background"]["file"])) as z:
-            background = {k: np.sort(z[k].astype(np.float64)) for k in ("abs_logfc", "jsd")}
+            background = {key: np.sort(z[key].astype(np.float64)) for key in ("abs_logfc", "jsd")}
+        mean_bg = null = None
+        if folds == "all" and m.get("background_mean"):
+            with np.load(fetch(model, folder, m["background_mean"]["file"])) as z:
+                mean_bg = {key: np.sort(z[key].astype(np.float64)) for key in ("abs_logfc", "jsd")}
+        if m.get("null"):  # 1,000,000 scores a fold, published sorted (checked: a sort only when they are not)
+            with np.load(fetch(model, folder, m["null"]["file"])) as z:
+                null = {(k, key): z[f"fold_{k}_{key}"] for k in use for key in ("abs_logfc", "jsd")}
+            null = {key: a if bool(np.all(a[:-1] <= a[1:])) else np.sort(a) for key, a in null.items()}
     finally:
         _LOCK.release()
-    quantile = lambda c: max(float(np.searchsorted(peaks, c, side="left")) / len(peaks), 1 / len(peaks))
-    share = lambda key, v: float(np.searchsorted(background[key], v, side="left")) / len(background[key])
-    return {"model": m["model"], "version": m["version"], "fold": fold, "chrom": chrom, "pos": int(pos), "ref": ref, "alt": alt,
-            "other_strand": other, "ref_counts": float(ref_counts), "alt_counts": float(alt_counts), "effect": effect,
-            "score": abs(effect), "percentile": share("abs_logfc", abs(effect)), "jsd": jsd, "jsd_percentile": share("jsd", jsd),
-            "active_allele_quantile": max(quantile(ref_counts), quantile(alt_counts)),
-            "ref_profile": [round(float(v), 5) for v in ref_profile * ref_counts],
-            "alt_profile": [round(float(v), 5) for v in alt_profile * alt_counts]}
+    share = lambda values, v: float(np.searchsorted(values, v, side="left")) / len(values)
+    mean = lambda key: float(np.mean([per[k][key] for k in use]))
+    score = float(np.mean([abs(per[k]["effect"]) for k in use]))
+    pvalues = lambda key, value: (float(np.exp(np.mean([np.log(pvalue(null[(k, key)], value(k))) for k in use])))
+                                  if null else None)  # the folds' geometric mean, as variant_summary_across_folds.py
+    out = {"model": m["model"], "version": m["version"], "fold": "all" if folds == "all" else heldout, "chrom": chrom,
+           "pos": int(pos), "ref": ref, "alt": alt, "other_strand": other, "ref_counts": mean("ref_counts"),
+           "alt_counts": mean("alt_counts"), "effect": mean("effect"), "score": score, "jsd": mean("jsd"),
+           "active_allele_quantile": mean("active_allele_quantile"),
+           "pvalue": pvalues("abs_logfc", lambda k: abs(per[k]["effect"])), "jsd_pvalue": pvalues("jsd", lambda k: per[k]["jsd"]),
+           "ref_profile": [round(float(v), 5) for v in np.mean([per[k]["ref_profile"] for k in use], axis=0)],
+           "alt_profile": [round(float(v), 5) for v in np.mean([per[k]["alt_profile"] for k in use], axis=0)]}
+    if folds == "all":
+        out.update(fold_effects=[per[k]["effect"] for k in use], heldout_fold=heldout, heldout_effect=per[heldout]["effect"],
+                   heldout_percentile=share(background["abs_logfc"], abs(per[heldout]["effect"])),
+                   percentile=share(mean_bg["abs_logfc"], score) if mean_bg else None,
+                   jsd_percentile=share(mean_bg["jsd"], out["jsd"]) if mean_bg else None)
+    else:
+        out.update(percentile=share(background["abs_logfc"], score), jsd_percentile=share(background["jsd"], out["jsd"]))
+    return out
 
 
 def self_test(model, folder, sequence, limit=None, threads=1):

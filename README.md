@@ -55,7 +55,7 @@ You need:
    ```bash
    pip install numpy onnxruntime
    ```
-   The models' files (about 130 MB a model) are fetched from salmobase as SNPs first need them.
+   The models' files (about 130 MB a model) are fetched from salmobase the first time a SNP is predicted.
 
 - **Where things are kept**: one data folder, shown by `salmo-snp info`: `~/Library/Application Support/salmo-snp`
   (macOS), `~/.local/share/salmo-snp` (Linux) or `%LOCALAPPDATA%\salmo-snp` (Windows); set `SALMO_SNP_HOME` to use

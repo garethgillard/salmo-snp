@@ -420,14 +420,18 @@ G, 2026-11-25: "see the effect with a button in the snp card ... on demand from 
 drawer and the variant page) has a section 'Predicted allele effect' with one button for the sequence models of the
 release's assembly (`lib/models.yaml`: the ChromBPNet models of gill, liver, brain, ovary and testis for Ssal_v3.1, G
 2026-11-25 to 2026-11-28; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
-the result replaces it, a row per model: whether the alt allele is predicted more or less accessible, the log2 fold
-change of the predicted counts, its rank among the model's 100,000 random public SNPs, how much the profile's shape
-changes, and a figure of the predicted signal with each allele (the model's 1,000 bp as an 11-bp running mean, and 75 bp
-either side of the SNP base by base). It is shown, never counted in a tier, and works for any SNP, in the release's
-score layer or not.
+the result replaces it, a row per model: whether the alt allele is predicted more or less accessible, by the mean of the
+model's five fold models (G, 2026-11-29: DECISIONS #82, variant-scorer's summary across folds), with each fold model's
+change as a dot and the mean as a line under it; in an (i) bubble the log2 fold change and the folds' range, the held-out
+fold's rank among the model's 100,000 random public SNPs (the mean's own once the release has `background_mean.npz`),
+how peak-like the place is, and the p-value against the model's shuffled null once the release has `null.npz` (P < 0.01
+marked, #81; docs/CHROMBPNET.md "Significance"); and a figure of the predicted signal with each allele (the model's
+1,000 bp as an 11-bp running mean, and 75 bp either side of the SNP base by base). It is shown, never counted in a tier,
+and works for any SNP, in the release's score layer or not.
 
 - **The model's rules** are its release's own (`lib/predict.py`, after the release's `scorer/chrombpnet_predict.py`):
-  both alleles in a 2,114-bp window, both strands averaged, the fold model that never saw the SNP's chromosome. The
+  both alleles in a 2,114-bp window, both strands averaged, every fold model and their mean (`--folds all`; the counts,
+  each score and the profiles averaged; `folds='heldout'` gives the fold model that never saw the SNP's chromosome). The
   effect is the row's alt allele against its ref allele, whichever of the two the genome has; alleles written on
   the other strand are read on the genome's. `predict.self_test` compares it with the release's 200 test SNPs (the
   largest difference of the effect was 0.000005 on 2026-11-25).
@@ -435,11 +439,11 @@ score layer or not.
   extra `salmo-snp[chrombpnet]`). Without them the card says so instead of offering the button. The demo's
   `deploy/update.sh` and the container install them.
 - **The model's files** are fetched from the model's release on salmobase the first time they are needed (a manifest,
-  two small reference files, and 25 MB for each of the five fold models, by the SNP's chromosome), checked against
+  two small reference files, and 25 MB for each of the five fold models), checked against
   the release's SHA256SUMS, and kept in `models/` beside the results folder (`SNPPORTAL_MODELS_DIR`). The SNP goes
   nowhere, and a job's SNP is named in the button's address by its job and row only.
-- **Cost**: under a second a model on one core and 150 MB while it runs (the five salmon models: about 3 s on 4 cores,
-  2026-11-28); one prediction at a time in a process. The last results stay in the process's memory, nothing is written.
+- **Cost**: a fold model takes about 0.35 s on 4 cores and 0.85 s on one, and 150 MB while it runs; the five salmon
+  models' 25 fold models about 9 s on 4 cores (2026-11-29); one prediction at a time in a process. The last results stay in the process's memory, nothing is written.
   `/snp/health/` says under `predict` which models the assembly has and whether the packages are installed.
 
 ## Breeder tools: assay QC, panel designer, chip comparison, exports

@@ -625,6 +625,9 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-cs-h4 { margin: .6rem 0 .3rem; font-size: var(--sp-fs-sm); font-weight: 600; }
 .sp-predict { margin-bottom: .5rem; }
 .sp-predict p { margin: .3rem 0 0; }
+.sp-predict .sp-folds { display: block; margin-top: .15rem; }  /* the fold models' changes under the mean's (G, 2026-11-29) */
+.sp-sig { padding: 0 .3rem; border: 1px solid var(--sp-line-2); border-radius: .25rem; color: var(--sp-ink); font-size: var(--sp-fs-xs);
+  white-space: nowrap; }  /* P < 0.01 against the model's shuffled null (DECISIONS #81) */
 .sp-flank-row { display: flex; align-items: center; gap: .35rem; margin-bottom: .5rem; }
 .sp-flank { font-size: var(--sp-fs-sm); line-height: 1.7; word-break: break-all; }
 .sp-flank-box { min-width: 0; padding: .3rem .55rem; border-radius: .3rem; background: var(--sp-grey-50); }

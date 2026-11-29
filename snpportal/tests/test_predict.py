@@ -116,6 +116,41 @@ def test_the_rules(tmp_path):
             predict.predict(TOY, folder, sequence, *args, runners={1: run})
 
 
+def test_the_mean_of_the_folds(tmp_path):
+    """The card's predictions (G, 2026-11-29: DECISIONS #82): every fold model, their mean as variant-scorer's summary
+    across folds (each score, the counts and the profiles averaged); and, once the release has them, the percentiles of
+    the mean and the p-values against its shuffled null (variant-scorer's get_pvals; the folds' geometric mean, #80)."""
+    np = pytest.importorskip("numpy")
+    folder, run = toy_model(tmp_path)
+    pos = next(p for p in range(900, 1100) if GENOME[p - 1] == "A")
+    window = GENOME[pos - 1 - LENGTH // 2:pos - 1 + LENGTH // 2]
+    at = window.count("A") + window.count("T")
+
+    def other(x):  # fold 0: another model, with 4 more cuts whatever the alleles
+        logits, logcounts = run(x)
+        return logits, np.log(4 + np.exp(logcounts))
+    got = predict.predict(TOY, folder, sequence, "1", pos, "A", "C", runners={0: other, 1: run}, folds="all")
+    e0, e1 = math.log2((4 + at) / (5 + at)), math.log2(at / (1 + at))
+    assert got["fold"] == "all" and got["heldout_fold"] == 1 and math.isclose(got["heldout_effect"], e1, rel_tol=1e-4)
+    assert [round(v, 6) for v in got["fold_effects"]] == [round(e0, 6), round(e1, 6)]
+    assert math.isclose(got["effect"], (e0 + e1) / 2, rel_tol=1e-4) and math.isclose(got["score"], (abs(e0) + abs(e1)) / 2, rel_tol=1e-4)
+    assert math.isclose(got["ref_counts"], ((5 + at) + (1 + at)) / 2, rel_tol=1e-5)
+    assert math.isclose(sum(got["ref_profile"]), got["ref_counts"], rel_tol=1e-3)  # the folds' profiles averaged
+    assert got["percentile"] is None and 0 <= got["heldout_percentile"] <= 1 and got["pvalue"] is None  # none published yet
+    null = np.linspace(0, 0.2, 1001, dtype=np.float32)  # as docs/CHROMBPNET.md "Significance" asks the release for them
+    np.savez(folder / "scorer" / "null.npz", **{f"fold_{k}_{key}": null for k in (0, 1) for key in ("logfc", "abs_logfc", "jsd")})
+    np.savez(folder / "scorer" / "background_mean.npz", abs_logfc=np.linspace(0, 0.1, 1000), jsd=np.linspace(0, 0.5, 1000))
+    m = json.loads((folder / "scorer" / "manifest.json").read_text())
+    m.update(null={"file": "scorer/null.npz"}, background_mean={"file": "scorer/background_mean.npz"})
+    (folder / "scorer" / "manifest.json").write_text(json.dumps(m))
+    got = predict.predict(TOY, folder, sequence, "1", pos, "A", "C", runners={0: other, 1: run}, folds="all")
+    right = lambda v: (np.sum(null >= np.float32(v)) + 1) / (len(null) + 1)  # variant-scorer's get_pvals, tail='right'
+    assert math.isclose(got["pvalue"], math.sqrt(right(abs(e0)) * right(abs(e1))), rel_tol=1e-6)
+    assert got["percentile"] is not None and got["jsd_pvalue"] is not None
+    held = predict.predict(TOY, folder, sequence, "1", pos, "A", "C", runners={1: run})  # the held-out fold: its own p-value
+    assert held["fold"] == 1 and math.isclose(held["pvalue"], right(abs(e1)), rel_tol=1e-6)
+
+
 @pytest.mark.skipif(not (os.environ.get("SNPPORTAL_MODEL_TEST") and os.environ.get("SNPPORTAL_MODEL_GENOME")),
                     reason="set SNPPORTAL_MODEL_TEST (a folder for the models' files) and SNPPORTAL_MODEL_GENOME (Ssal_v3.1 fa.gz)")
 @pytest.mark.parametrize("name", ["chrombpnet_gill", "chrombpnet_liver", "chrombpnet_brain", "chrombpnet_ovary",
