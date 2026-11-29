@@ -886,7 +886,7 @@ def create(src, suffix, input_kind="snps", preset="all", label="", input_format=
         "standard_sha256": rules_sha256(), "custom_rules": bool(rules),  # the rules in use now; the job's own or those
         "focus": focus(d),  # the conditions its own rules focus on ([]: every condition)
         **({"cuts": {"source": "public"}} if rules and cuts_auto else {}),  # cut-offs to set from the public SNPs
-        "snpscore_version": _version("snpscore"), "duckdb_version": duckdb.__version__,
+        "snpscore_version": snpscore.package_version(), "duckdb_version": duckdb.__version__,
         "created": now, "created_utc": utc(now), "started": None, "heartbeat": now, "timings": {},
         "error_code": None, "error": None, **({"positions": positions} if positions and positions in dict(position_choices()) else {}),
     })
@@ -1431,14 +1431,6 @@ def lock_down(d):
     d.chmod(0o700)
     for p in d.iterdir():
         p.chmod(0o600)
-
-
-def _version(package):
-    try:
-        from importlib.metadata import version
-        return version(package)
-    except Exception:  # noqa: BLE001 - not installed as a distribution
-        return None
 
 
 def create_from_rows(rows, label, preset="all", kind="from_rows", input_format="rows", synthetic=False, rules=None,

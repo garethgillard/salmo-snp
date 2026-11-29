@@ -22,6 +22,8 @@ from .lib import predict as lp
 from .views import private
 
 CACHE_SIZE = 256
+SIGNIFICANT = 0.01  # the p-value a prediction is marked under (G, 2026-11-29: DECISIONS #81, the paper's cut-off)
+FOLD_SCALE = 0.1  # the fold strips' least half-width in log2 (about 7%): no change looks small however the folds scatter
 _CACHE = OrderedDict()  # (model, version, chrom, pos, ref, alt) -> lib.predict.predict's result
 
 
@@ -58,24 +60,53 @@ def share(x):
     return ">99.9" if x >= 0.9995 else f"{100 * x:.1f}"
 
 
-def result(model, p, ref, alt, scale):
+def rank(x):
+    """A percentile among random SNPs, in words: 'top 1%', or 'larger than 38.7%' for the lower half."""
+    return f"top {max(1, round(100 * (1 - x)))}%" if x >= 0.5 else f"larger than {share(x)}%"
+
+
+def percent(effect):
+    """A log2 fold change as a signed change in percent: -0.093 -> '-6%'."""
+    change = 100 * (2 ** effect - 1)
+    return f"{change:+.0f}%" if abs(change) >= 1 else f"{change:+.1f}%"
+
+
+def result(model, p, ref, alt, scale, fold_scale=FOLD_SCALE):
     """What the result shows of one prediction `p` (lib.predict.predict) for the row's alleles ref>alt, the effect
     first (G, 2026-11-26: "make it obvious the size difference in the atac peak, not just p-value significance of
-    it"): the predicted signal with each allele as bars on `scale`, the change in percent and log2, then its rank."""
+    it"): the predicted signal with each allele as bars on `scale`, the change in percent, the five fold models' changes
+    as dots with their mean as a line on `fold_scale` (G, 2026-11-29), and in an (i) bubble its log2, the folds' range,
+    its rank, the peak and the p-value against the model's shuffled null (when the release has one; P < 0.01 marked,
+    DECISIONS #81)."""
     up = p["effect"] > 0
     words = model.get("direction") or ["higher", "lower"]
     colour = palette.EFFECTS["up" if up else "down"]
     change = 100 * (2 ** p["effect"] - 1)
+    folds = p.get("fold_effects") or []
+    by = f"the mean of the {len(folds)} fold models" if len(folds) > 1 else f"fold {p['fold']} model"
     title = f"{model['label']}: predicted signal with each allele at {p['chrom']}:{p['pos']:,}"
-    desc = (f"{model['label']} {p['version']} (fold {p['fold']} model): predicted Tn5 cuts per base with the ref allele {p['ref']} "
+    desc = (f"{model['label']} {p['version']} ({by}): predicted Tn5 cuts per base with the ref allele {p['ref']} "
             f"and the alt allele {p['alt']}. A model's prediction, not a measurement.")
+    detail = [f"log2 {results.score_number(p['effect'], sign=True)}"
+              + (f", {by} ({results.score_number(min(folds), sign=True)} to {results.score_number(max(folds), sign=True)})"
+                 if len(folds) > 1 else "")]
+    if p.get("percentile") is not None:
+        detail.append(f"{rank(p['percentile'])} of random SNPs")
+    elif p.get("heldout_percentile") is not None:  # the mean has no percentiles until the release has them
+        detail.append(f"the held-out fold's change: {rank(p['heldout_percentile'])} of random SNPs")
+    detail.append(f"a peak like the model's top {max(1, round(100 * (1 - p['active_allele_quantile'])))}%"
+                  if p["active_allele_quantile"] >= 0.05 else "little predicted signal here")  # the more accessible allele's
+    pv = p.get("pvalue")
+    if pv is not None:
+        detail.append(f"p = {pv:.2g} against the model's shuffled null")
     return {"p": p, "up": up, "way": words[0 if up else 1] if p["effect"] else "the same", "arrow": "↑" if up else "↓" if p["effect"] else "",
             "change": f"{abs(change):.0f}%" if abs(change) >= 1 else f"{abs(change):.1f}%",  # the arrow and the words say which way
-            "effect": results.score_number(p["effect"], sign=True), "window": f"{len(p['ref_profile']):,}",
-            "top": max(1, round(100 * (1 - p["percentile"]))) if p["percentile"] >= 0.5 else None, "percentile": share(p["percentile"]),
-            "peak": (f"a peak like the model's top {max(1, round(100 * (1 - p['active_allele_quantile'])))}%"
-                     if p["active_allele_quantile"] >= 0.05 else "little predicted signal here"),  # the more accessible allele's
-            "other_strand": f"{ref}>{alt}" if p["other_strand"] else "",
+            "detail": "; ".join(detail), "significant": pv is not None and pv < SIGNIFICANT,
+            "window": f"{len(p['ref_profile']):,}", "other_strand": f"{ref}>{alt}" if p["other_strand"] else "",
+            "strip": mark_safe(figures.fold_strip(folds, p["effect"], colour, fold_scale,
+                                                  f"{model['label']}, its {len(folds)} fold models: "
+                                                  + ", ".join(percent(v) for v in folds) + f"; the line, their mean: {percent(p['effect'])}"))
+            if len(folds) > 1 else "",
             "bars": mark_safe(figures.allele_bars(p["ref_counts"], p["alt_counts"], p["ref"], p["alt"], colour, scale,
                                                   f"{model['label']}: {p['ref_counts']:,.0f} predicted cuts with {p['ref']}, "
                                                   f"{p['alt_counts']:,.0f} with {p['alt']}")),
@@ -88,9 +119,9 @@ def run(model, chrom, pos, ref, alt):
     key = (model["name"], model.get("version"), str(chrom), int(pos), str(ref).upper(), str(alt).upper())
     p = _CACHE.get(key)
     if p is None:
-        threads = 2 if (os.cpu_count() or 1) > 1 else 1
+        threads = max(1, min(4, os.cpu_count() or 1))  # 25 fold models a click: about 0.35 s each on 4 cores, 0.85 s on 1
         p = lp.predict(model, models_dir() / model["name"] / str(model.get("version", "")), locus.reference, chrom, int(pos),
-                       ref, alt, threads)
+                       ref, alt, threads, folds="all")  # every fold model, their mean (G, 2026-11-29: DECISIONS #82)
         _CACHE[key] = p
         while len(_CACHE) > CACHE_SIZE:
             _CACHE.popitem(last=False)
@@ -111,9 +142,10 @@ def fragment(request, name, chrom, pos, ref, alt):
         except (lp.NotScored, lp.Unavailable) as e:
             done.append((model, None, str(e)))
     scale = max([max(p["ref_counts"], p["alt_counts"]) for _, p, _ in done if p] or [0])
+    fold_scale = max([FOLD_SCALE] + [abs(v) for _, p, _ in done if p for v in p.get("fold_effects") or []])
     family, _ = label_parts(found)
     rows = [{"model": m, "short": m["label"][len(family):].strip() or m["label"], "problem": problem,
-             **(result(m, p, ref, alt, scale) if p else {})} for m, p, problem in done]
+             **(result(m, p, ref, alt, scale, fold_scale) if p else {})} for m, p, problem in done]
     return render(request, "snpportal/_predict.html", {
         "rows": rows, "family": family, "local": bool(jobs.setting("SNPPORTAL_LOCAL", False)), "p": next((p for _, p, _ in done if p), None),
         "sources": [m.get("source") or m["label"] for m in found], "methods": list(dict.fromkeys(m["method"] for m in found if m.get("method"))),

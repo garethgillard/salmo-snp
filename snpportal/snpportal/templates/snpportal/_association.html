@@ -1,0 +1,64 @@
+{% load snpportal_tags %}
+{% comment %}Association tab of a GWAS job (G, 2026-11-29: the Overview's look; no Overview tab for GWAS jobs): the summary in
+   one row above the Manhattan plot (stacked under 992 px), the loci with their settings, then 'More charts' and the
+   upload check as fold rows, the check open by itself on a problem. Settings are plain GET parameters (whitelisted
+   in association.py); every link and form works without JavaScript.{% endcomment %}
+<div class="sp-stack">
+  {% if qc_line.1 %}<a class="sp-status sp-status-warn d-block" href="#qc">{% icon 'warn' %} Upload check: {{ qc_line.0 }}</a>{% endif %}
+  {% if figs.summary_wide %}<div class="d-none d-lg-block">{% include 'snpportal/_figure.html' with fig=figs.summary_wide %}</div>
+  <div class="d-lg-none">{% include 'snpportal/_figure.html' with fig=figs.summary %}</div>{% endif %}
+
+  {% include 'snpportal/_figure.html' with fig=figs.manhattan %}
+
+  <section class="sp-card" id="loci" aria-labelledby="loci-h">
+    <div class="sp-card-head">
+      <h2 id="loci-h">Loci</h2>
+      <details class="sp-info"><summary aria-label="About the loci" title="About the loci">{% icon 'info' %}</summary>
+        <p>The SNPs within &plusmn;{{ values.window }} kb of each lead with p &lt; {{ values.sugg }}, strongest first, by distance
+          only (no LD): long-range LD in farmed lines can split or merge loci. Fine-mapping assumes one causal variant
+          per locus and no LD, so PIPs depend on the prior SD and &lambda;, and the functional prior on provisional weights.
+          <a href="{% url 'snpportal:methods' %}#finemap" hx-boost="false">Method</a></p></details>
+      <details class="sp-dlmenu sp-settings"><summary title="Fine-mapping settings">Settings{% if changed %} &middot; {{ changed }} changed{% endif %}</summary>
+        <form method="get" class="sp-dlmenu-items sp-settings-form" aria-label="Fine-mapping settings" hx-boost="true">
+          <input type="hidden" name="trait" value="{{ trait }}"><input type="hidden" name="tab" value="association">
+          {% for name, label, value, tip in fields %}<label{% if tip %} title="{{ tip }}"{% endif %}>{{ label }} <input class="form-control form-control-sm" name="{{ name }}" value="{{ value }}" inputmode="decimal"></label>{% endfor %}
+          <div class="sp-settings-act"><button class="btn btn-sm btn-primary" type="submit">Apply</button>
+            <a class="btn btn-sm btn-outline-secondary" href="?trait={{ trait }}&amp;tab=association" hx-boost="true">Defaults</a>
+            <span class="sp-muted">Defaults are provisional.</span></div>
+        </form>
+      </details>
+    </div>
+    {% if total > max_loci %}<p class="sp-status sp-status-warn" role="status">{{ total|thousands }} loci at these settings: the {{ max_loci }}
+      strongest are listed, fine-mapped and downloaded.</p>{% endif %}
+    {% if loci %}<div class="sp-scroll"><table class="table table-sm sp-small sp-table mb-0">
+      <thead><tr><th scope="col">Locus</th><th scope="col">Lead SNP</th><th scope="col" class="sp-num">p</th><th scope="col" class="sp-num">beta (se)</th>
+        <th scope="col" class="sp-num" title="SNPs in the locus window (below the significance threshold)">SNPs (sig.)</th>
+        <th scope="col" title="Highest PIP under the uniform prior; the functional prior's pick where it differs">Top SNP by PIP</th>
+        <th scope="col">Gene</th><th scope="col" class="sp-num" title="95% credible set size: uniform &rarr; functional prior">95% credible set</th></tr></thead>
+      <tbody>{% for x in loci %}<tr>
+        <th scope="row"><a href="{{ x.region }}" title="Open on the Locus tab">{{ x.locus }}</a>{% if not x.significant %} <span class="sp-badge sp-badge-flag" title="lead p above the significance threshold">suggestive</span>{% endif %}{% if x.lore %} <span class="sp-badge sp-badge-flag" title="region where the duplicated chromosomes still pair; probes may cross-hybridise">LORe</span>{% endif %}</th>
+        <td>{% if x.card %}<a href="{{ x.card }}">{{ x.id }}</a>{% else %}{{ x.id }}{% endif %}</td>
+        <td class="sp-num">{{ x.p }}</td>
+        <td class="sp-num">{% if x.beta is not None %}{{ x.beta|floatformat:3 }} ({{ x.se|floatformat:3 }}){% else %}&ndash;{% endif %}</td>
+        <td class="sp-num">{{ x.n_snps|thousands }} ({{ x.n_significant|thousands }})</td>
+        <td>{% if x.top %}{% include 'snpportal/_badges.html' with kind='tier' value=x.top.tier %} <a href="{{ x.top.card }}">{{ x.top.id }}</a>
+          {% if x.top_f %}&rarr; {% include 'snpportal/_badges.html' with kind='tier' value=x.top_f.tier %} <a href="{{ x.top_f.card }}">{{ x.top_f.id }}</a> <span class="sp-muted">(functional)</span>{% endif %}
+          {% else %}<span class="sp-muted">n/a</span>{% endif %}</td>
+        <td{% if x.gene_tip %} title="{{ x.gene_tip }}"{% endif %}>{{ x.gene|default_if_none:"" }}</td>
+        <td class="sp-num text-nowrap">{% if x.fm.n %}{{ x.fm.size_uniform }} &rarr; {{ x.fm.size_functional }}{% else %}<span class="sp-muted">n/a</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if not finemapped %}<p class="sp-status sp-status-not_checked mt-2 mb-0" role="status">No locus could be fine-mapped: that needs se
+      (with beta or z), or N and allele frequencies, for each SNP.</p>{% endif %}
+    {% else %}<p class="sp-status sp-status-not_checked mb-0" role="status">No SNP reaches p &lt; {{ values.sugg }}: no loci to show.</p>{% endif %}
+  </section>
+
+  <div>
+    {% if more_figs %}<details class="sp-more"><summary><span class="sp-fold-title">More charts</span><span class="sp-fold-what">{% for fig in more_figs %}{{ fig.title }}{% if not forloop.last %} &middot; {% endif %}{% endfor %}</span></summary>
+      <div class="row g-3 mb-3">{% for fig in more_figs %}<div class="{% if fig.name == 'pip' %}col-12{% else %}col-lg-6{% endif %}">{% include 'snpportal/_figure.html' with fig=fig %}</div>{% endfor %}</div>
+    </details>{% endif %}
+    <details class="sp-more" id="qc"{% if qc_line.1 %} open{% endif %}><summary><span class="sp-fold-title">Upload check</span><span class="sp-fold-what">{{ qc_line.0 }}</span></summary>
+      <dl class="sp-dl sp-small mb-2">{% for name, value in qc %}<dt>{{ name }}</dt><dd>{{ value|thousands }}</dd>{% endfor %}</dl>
+    </details>
+  </div>
+</div>

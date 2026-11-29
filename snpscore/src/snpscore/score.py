@@ -169,12 +169,8 @@ def scoring_rules(weights=None, trait="all"):
         return None, None
     if trait not in rules["presets"]:
         raise InputError(f"Unknown trait preset '{trait}'. Choose from: {', '.join(rules['presets'])}")
-    try:
-        from importlib.metadata import version
-        snpscore_version = version("snpscore")
-    except Exception:  # not installed, e.g. run from a source tree
-        snpscore_version = "unknown"
-    return rules, {**describe_rules(path), "trait": trait, "snpscore_version": snpscore_version}
+    from . import package_version
+    return rules, {**describe_rules(path), "trait": trait, "snpscore_version": package_version()}
 
 
 def output_options(out, described):

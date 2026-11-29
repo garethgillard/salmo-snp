@@ -1182,8 +1182,8 @@ def _fig_summary(c, link, desc):
     n, href = s.get("n_rows") or sum(tiers.values()), link or (lambda **_: None)
     public = _shares((bg.get("tiers") or {}).get(trait))
     head = []  # G, 2026-11-27: no key number above the bars (the title says how many SNPs)
-    if c.get("loci"):
-        head.append((f"{c['loci'][0]:,}", "loci", "on the Association tab", c["loci"][1]))
+    if c.get("loci"):  # a GWAS job's Association tab: its loci, listed under the Manhattan plot
+        head.append((f"{c['loci'][0]:,}", "loci", "listed below", c["loci"][1]))
     names = {t: f"Score {b}" for t, b in figures.bands().items()}
     groups = [{"title": "Score", "note": "the sum of the evidence weights" + (" · thin bar: public sites" if public else ""),
                "parts": [(names[t], int(tiers.get(str(t), 0)), palette.TIERS[t][0], href(tier=str(t))) for t in (1, 2, 3, 4)],
@@ -1206,7 +1206,8 @@ def _fig_summary(c, link, desc):
         g["parts"] = [p for p in g["parts"] if p[1]]
         if g.get("background"):
             g["background"] = [b for b in g["background"] if b[1]]
-    svg = figures.summary(head, [g for g in groups if g["parts"]], "Summary", desc, c["synthetic"])
+    svg = figures.summary(head, [g for g in groups if g["parts"]], "Summary", desc, c["synthetic"],
+                          width=1200 if c.get("columns") else 580, columns=bool(c.get("columns")))
     return svg, ["group", "category", "snps", "public_share"], \
         [(g["title"], p[0], p[1], next((f"{b[1]:.5f}" for b in g.get("background") or () if b[0] == p[0]), "")) for g in groups for p in g["parts"]]
 
@@ -1446,28 +1447,38 @@ def figure_card(c, name, svg):
             "tsv_url": f"{url}?{query}&format=tsv", "info": FIGURES[name][1]}
 
 
+def gwas_figures(key, job, loci):
+    """The figures a GWAS job's Association tab takes from the Overview (G, 2026-11-29: no Overview tab for GWAS jobs):
+    the summary twice, in one row above the Manhattan plot ('summary_wide') and stacked for narrow screens, its key
+    number the `loci` found; and the active chromatin per condition, for 'More charts'."""
+    d = jobs.folder(key)
+    trait = "all"
+    c = {**_figure_context(key, job, trait, summary_of(d), d), "loci": (loci, "#loci")}
+    link, figs = table_link(trait), {}
+    for name, extra in (("summary", {}), ("summary_wide", {"columns": True}), ("conditions", {})):
+        base = "summary" if name == "summary_wide" else name
+        built = FIGURES[base][2]({**c, **extra}, link, FIGURES[base][1])
+        if built:
+            figs[name] = {**figure_card(c, base, built[0]), "name": name}
+    return figs
+
+
 def overview(request, key, job):
     """Context for the Overview tab, the landing page of the whole list (no Table filters, tiers for all conditions):
     the summary (key numbers and how the SNPs split), the other figures whose data exist, upload warnings and the
-    upload QC line. Reads summary.json and validation.json (GWAS jobs: their loci)."""
+    upload QC line. Reads summary.json and validation.json. GWAS jobs have no Overview: their summary is on the
+    Association tab (gwas_figures)."""
     d = jobs.folder(key)
     trait, s = "all", summary_of(d)
-    gwas = job.get("input_kind") == "gwas"
     c = _figure_context(key, job, trait, s, d)
-    if gwas:  # the summary's headline counts the loci and links the Association tab
-        from . import association
-        c["loci"] = (len(association.analyse(request, key)["loci"]),
-                     f"{reverse('snpportal:association', args=[key])}?{urlencode({'trait': trait, **gwas_settings(request)})}")
     link = table_link(trait)
     figs = {}
     for name, (_, info, build) in FIGURES.items():
-        if gwas and name not in ("summary", "conditions"):
-            continue
         built = build(c, link, info)
         if built:
             figs[name] = figure_card(c, name, built[0])
-    pair = OPEN if "ideogram" in figs else ("summary", "conditions")  # GWAS jobs have no ideogram here
-    validation = {} if gwas else jobs.read_json(d / "validation.json")
+    pair = OPEN if "ideogram" in figs else ("summary", "conditions")
+    validation = jobs.read_json(d / "validation.json")
     qc_items, qc_warning = qc(validation)
     rejected = sum(v for v in (validation.get("rejected") or {}).values() if isinstance(v, int))
     return {

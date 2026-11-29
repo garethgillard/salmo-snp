@@ -4,8 +4,8 @@ The salmo-snp web portal (a Django app, linked from salmobase.org): score a SNP 
 sample conditions, then explore the result (overview, a table filtered on its columns, an evidence card per SNP in the
 table's drawer), collect selections in a Design panel, compare it with an existing chip, export it (TSV, Parquet, BED, Illumina-, Axiom- and KASP-style files, genomic-prediction priors, or a zip bundle) and
 print a one-page report.
-GWAS summary statistics get an Association page (Manhattan, tier-stratified QQ, loci, regional plot and fine-mapping
-with a functional prior). Without a list: search (genes, NCBI LOC symbols, rs IDs, positions), gene pages, a locus
+GWAS summary statistics get Association and Locus tabs in place of the Overview (the summary, Manhattan, loci,
+tier-stratified QQ and fine-mapping with a functional prior; a regional plot per locus). Without a list: search (genes, NCBI LOC symbols, rs IDs, positions), gene pages, a locus
 browser with live salmobase signal, published associations and molQTL leads, the known-loci catalogue (39 published SNPs
 and a gene region across 8 traits, with evidence badges) and a guided tour (an illustrated slide show). Scoring lives in
 [snpscore/](../snpscore) and the release it reads is built by [snpdata/](../snpdata) (same repository); this app handles
@@ -13,8 +13,8 @@ upload, jobs, display and export, with its plain-Python parts in `snpportal/lib/
 
 ## Run locally
 
-As users run it (the root README's guide; `snpportal/serve.py`): `pip install` snpscore and this folder (the
-`salmo-snp` package), `salmo-snp download` (the release and genome from salmobase, serve.py `DATA_URL`, or a copy
+As users run it (the root README's guide; `snpportal/serve.py`): `pip install "git+https://github.com/garethgillard/salmo-snp"`
+(the repository's root: one package, salmo-snp, with this folder's packages and snpscore; G, 2026-11-29), `salmo-snp download` (the release and genome from salmobase, serve.py `DATA_URL`, or a copy
 with `--from <folder>`, checked against SHA256SUMS and the manifest, into the platform data folder) and `salmo-snp
 serve` (http://127.0.0.1:8000/snp/, this computer only). serve sets `SNPPORTAL_LOCAL`: results are never expired (`jobs.keep_seconds()` is None, cleanup deletes nothing) and the
 Score, Help, Design panel and Run locally pages say the results stay on this computer. `salmo-snp serve --release
@@ -198,7 +198,8 @@ Pages (under `/snp/`; view state lives in whitelisted URL parameters, so every v
 | `` (the home page) | the Score page: 'Your results' (a green box, only when there are any), the examples and one tab per input, each with the same hint line and Score button; beside them the tour (a screenshot of a SNP's card); it sends `no-store` when it lists results. Delete and Clear panel ask in a small dialog (`data-confirm` on the form, portal.js). 'Your results': the results this browser opened (an HttpOnly cookie, newest first; named by the uploaded file, or 'Pasted' and the time), each with its SNPs, time, a link and Delete (`results/<key>/delete/` with `next=score` comes back here) |
 | `results/<key>/report/?[filters][&panel=<hash>]` | one-page printable report (two A4 pages): the Overview's numbers and the top 20 SNPs of the Table's selection, tiers for all 27 conditions |
 | `results/<key>/figure/<name>.svg`, `results/<key>/tools/<name>.svg` | Overview and (unlinked) Panel-tab figures (`&format=tsv` for their data) |
-| `results/<key>/association/` (+ `<name>.svg`, `download/`, `region/`) | GWAS jobs: QC, Manhattan, QQ, loci, fine-mapping, regional plot |
+| `results/<key>/?tab=association\|locus` | GWAS jobs' tabs (G, 2026-11-29; no Overview): Association (the summary in one row above the Manhattan plot, the loci with a Settings menu, then More charts and Upload check), Locus (a button per locus, its regional plot and credible set) |
+| `results/<key>/association/` (+ `<name>.svg`, `download/`, `region/?download=1`) | GWAS figures and downloads; `association/` and `region/` without `download` redirect to the tabs |
 | `results/<key>/snp/<row>/`, `variant/<chrom>-<pos>[-ref-alt]/`, `locus/?r=[&key=]`, `gene/<id>/` | a job's SNP (opens its card in the Table's drawer, `?snp=`), variant page, locus browser (with a GWAS job's key it draws the association lane; `&embed=1`: without the site's chrome and with no Back steps, as the card drawer shows it), gene page |
 | `tour/?slide=N` | the guided tour: 8 slides (overview, Score, Table, card, locus browser, Design panel, GWAS, browse and help), each a card with a screenshot and numbered callouts, between two large arrows; a click on the slide's right half goes on, on its left half back, and the arrow keys and dots work too (the last arrow is 'Start scoring', and 'Back to Score' sits by the dots) |
 | `gwas/` (POST), `candidates/`, `known-loci/`, `search/` | the other pages |
@@ -365,8 +366,8 @@ Modules: `views.py` (score page, job status, results shell, downloads, delete), 
 filters, figures), `locus.py` (locus browser, evidence card, variant page; `locus_svg.py` draws them), `explore.py`
 (gene pages, known loci, candidate jobs, tour), `search.py` (resolver), `about.py` (the Help pages; `scoring.py`
 has Why these weights), `panel.py` (the Design panel: Add to panel, sources, chip, SNP list, downloads), `tools.py` (the unlinked Panel
-tab's designer and chip comparison; Export tab and every export format, via `snpportal.lib.panel` and `snpportal.lib.export`), `report.py` (printable report), `association.py` (GWAS upload, Association
-page, regional plot), `figures.py` (pure functions data -> SVG), `palette.py` (every colour). Templates extend `base_portal.html` and use the partials `_page_header`,
+tab's designer and chip comparison; Export tab and every export format, via `snpportal.lib.panel` and `snpportal.lib.export`), `report.py` (printable report), `association.py` (GWAS upload, the Association
+and Locus tabs, regional plot), `figures.py` (pure functions data -> SVG), `palette.py` (every colour). Templates extend `base_portal.html` and use the partials `_page_header`,
 `_figure`, `_badges` and `_footer`; styles are in `static/snpportal/portal.css`, small enhancements in `portal.js`.
 
 **Design rules.** Colours come only from `palette.py`: HTML gets CSS custom properties, SVGs embed literal hex (so
@@ -420,14 +421,18 @@ G, 2026-11-25: "see the effect with a button in the snp card ... on demand from 
 drawer and the variant page) has a section 'Predicted allele effect' with one button for the sequence models of the
 release's assembly (`lib/models.yaml`: the ChromBPNet models of gill, liver, brain, ovary and testis for Ssal_v3.1, G
 2026-11-25 to 2026-11-28; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
-the result replaces it, a row per model: whether the alt allele is predicted more or less accessible, the log2 fold
-change of the predicted counts, its rank among the model's 100,000 random public SNPs, how much the profile's shape
-changes, and a figure of the predicted signal with each allele (the model's 1,000 bp as an 11-bp running mean, and 75 bp
-either side of the SNP base by base). It is shown, never counted in a tier, and works for any SNP, in the release's
-score layer or not.
+the result replaces it, a row per model: whether the alt allele is predicted more or less accessible, by the mean of the
+model's five fold models (G, 2026-11-29: DECISIONS #82, variant-scorer's summary across folds), with each fold model's
+change as a dot and the mean as a line under it; in an (i) bubble the log2 fold change and the folds' range, the held-out
+fold's rank among the model's 100,000 random public SNPs (the mean's own once the release has `background_mean.npz`),
+how peak-like the place is, and the p-value against the model's shuffled null once the release has `null.npz` (P < 0.01
+marked, #81; docs/CHROMBPNET.md "Significance"); and a figure of the predicted signal with each allele (the model's
+1,000 bp as an 11-bp running mean, and 75 bp either side of the SNP base by base). It is shown, never counted in a tier,
+and works for any SNP, in the release's score layer or not.
 
 - **The model's rules** are its release's own (`lib/predict.py`, after the release's `scorer/chrombpnet_predict.py`):
-  both alleles in a 2,114-bp window, both strands averaged, the fold model that never saw the SNP's chromosome. The
+  both alleles in a 2,114-bp window, both strands averaged, every fold model and their mean (`--folds all`; the counts,
+  each score and the profiles averaged; `folds='heldout'` gives the fold model that never saw the SNP's chromosome). The
   effect is the row's alt allele against its ref allele, whichever of the two the genome has; alleles written on
   the other strand are read on the genome's. `predict.self_test` compares it with the release's 200 test SNPs (the
   largest difference of the effect was 0.000005 on 2026-11-25).
@@ -435,11 +440,11 @@ score layer or not.
   extra `salmo-snp[chrombpnet]`). Without them the card says so instead of offering the button. The demo's
   `deploy/update.sh` and the container install them.
 - **The model's files** are fetched from the model's release on salmobase the first time they are needed (a manifest,
-  two small reference files, and 25 MB for each of the five fold models, by the SNP's chromosome), checked against
+  two small reference files, and 25 MB for each of the five fold models), checked against
   the release's SHA256SUMS, and kept in `models/` beside the results folder (`SNPPORTAL_MODELS_DIR`). The SNP goes
   nowhere, and a job's SNP is named in the button's address by its job and row only.
-- **Cost**: under a second a model on one core and 150 MB while it runs (the five salmon models: about 3 s on 4 cores,
-  2026-11-28); one prediction at a time in a process. The last results stay in the process's memory, nothing is written.
+- **Cost**: a fold model takes about 0.35 s on 4 cores and 0.85 s on one, and 150 MB while it runs; the five salmon
+  models' 25 fold models about 9 s on 4 cores (2026-11-29); one prediction at a time in a process. The last results stay in the process's memory, nothing is written.
   `/snp/health/` says under `predict` which models the assembly has and whether the packages are installed.
 
 ## Breeder tools: assay QC, panel designer, chip comparison, exports

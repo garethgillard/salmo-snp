@@ -76,7 +76,7 @@ urlpatterns = [
     # printable one-page report of a job
     path("results/<uuid:key>/report/", report.report, name="report"),
     path("results/<uuid:key>/tools/<slug:name>.svg", tools.figure, name="tool_figure"),  # the (unlinked) Panel tab's figures
-    # GWAS summary statistics -> Association page, figures, downloads, regional plot
+    # GWAS summary statistics -> the results' Association and Locus tabs; figures, downloads, the regional plot's SVG
     path("gwas/", association.score, name="gwas_score"),
     path("results/<uuid:key>/association/", association.association, name="association"),
     path("results/<uuid:key>/association/<slug:name>.svg", association.figure, name="association_figure"),

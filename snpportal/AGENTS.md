@@ -51,7 +51,8 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   card's chip, with an arrow (results.score_text). The words come from the layer's `direction` and `reference` in
   layers.yaml (jobs.score_words); nothing is counted until weights.yaml says so.
 - Predictions on demand (G, 2026-11-25; one button for every model, effects first: G, 2026-11-26; gill and liver, then
-  brain, ovary and testis: G, 2026-11-28): the card's 'Predict' button runs every sequence model of the assembly (name
+  brain, ovary and testis: G, 2026-11-28; the mean of each model's five fold models, the folds as dots and the mean
+  as a line: G, 2026-11-29, DECISIONS #82): the card's 'Predict' button runs every sequence model of the assembly (name
   'all'; one model by its name) for one SNP in this process (predict.py; lib/predict.py holds the model's rules,
   lib/models.yaml the models by assembly). numpy and onnxruntime are imported only then and are an optional extra:
   nothing else may import them, and the pages must work without them (the card then says how to get them). A job's SNP
@@ -173,7 +174,11 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   has `end` and `length` (`results.is_sv`), which the pages check. Write SNP wording plainly: `jobs.sv_wording` turns
   "SNPs" into "SVs" on an SV job's pages (not "published SNP", "SNP chip", the site's name). No panels, vendor files or
   priors for SVs.
-- Results tabs: Overview | Table | Export; GWAS jobs: Association | Overview | Table | Export. Tiers count all 27
+- Results tabs: Overview | Table | Export; GWAS jobs (G, 2026-11-29): Association | Locus | Table | Export, no Overview.
+  Association has the Overview's look: the summary in one row above the Manhattan plot (`results.gwas_figures`,
+  'summary_wide'; stacked under 992 px), the loci with a Settings menu, then More charts and Upload check as fold rows
+  (`_association.html`); Locus a button per locus, its regional plot and credible set (`_gwas_locus.html`). The old
+  `association/` and `association/region/` addresses redirect to them. Tiers count all 27
   conditions unless the user's tier rules focus on some (the mixer's Focus: tissues, maturity and sex, G, 2026-11-28;
   the job's presets.all; no trait picker otherwise); the curated panel is its own page (Design panel, `panel.py`). Two ways fill it, side by
   side at the top of the Export tab (G, 2026-11-27): Add your Table selection, or Pick markers automatically (the

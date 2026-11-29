@@ -15,48 +15,68 @@ Public demo: https://158.39.75.9/snp/ (public data only: don't upload confidenti
 
 The portal runs on your own computer, so confidential SNP lists (breeding companies' included) never leave it.
 
-You need:
-- Python 3.11 or newer (3.12 recommended; tested on 3.11 and 3.14 too). Linux is tested on every change; macOS and
-  Windows aren't tested automatically yet.
-- About 2 GB of disk: the release (~300 MB), the genome (~800 MB) and your results.
+You need Python 3.11 or newer (3.12 recommended), git, and about 2.5 GB of disk. Linux is tested on every change,
+macOS and Windows weekly and whenever the install changes.
 
-1. Make a Python environment and install the two packages (one command, so pip takes both from GitHub):
-   ```bash
-   conda create -n salmo-snp -c conda-forge --override-channels python=3.12   # or: python3 -m venv salmo-snp-env
-   conda activate salmo-snp                                                    #     . salmo-snp-env/bin/activate
-   pip install "git+https://github.com/garethgillard/salmo-snp#subdirectory=snpscore" \
-               "git+https://github.com/garethgillard/salmo-snp#subdirectory=snpportal"
-   ```
-   Use conda-forge, not Anaconda's default channel, which needs a paid licence at larger organisations.
-   Once versions are tagged, install one by its tag (add `@v0.1.0` after `salmo-snp` in both lines) and, to get
-   exactly the versions it was checked with, its `constraints.txt` from the GitHub Release: `pip install -c
-   constraints.txt ...`. `salmo-snp info` and every exported file name the versions in use.
-2. Get the data, once: the release this version of salmo-snp expects (`salmo-snp info` names it) and its genome, from
-   salmobase (https://salmobase.org/datafiles/datasets/salmo-snp), every file checked against its sha256:
-   ```bash
-   salmo-snp download      # about 1.4 GB: checks every file and copies it into the data folder, with the public
-                           # sites scored for comparison (scored here instead when you use your own tier rules)
-   ```
-   In a clone of the repository, `bash tools/get_data.sh` does the same. `--from <folder>` reads a copy of the
-   published folder on a disk or a share instead, for computers without internet. A later release downloads faster:
-   the files that did not change since a release you have (most of them) are copied from it, and checked the same.
-   **Rainbow trout** (USDA_OmykA_1.1) is a second release, `rainbow_trout-USDA_OmykA_1.1-2026-11-26`: `salmo-snp
-   download --species rainbow_trout` (or `--species all` for both). With both installed, the species bar at the top right of every page
-   picks the species new lists are scored against; results keep the species they were scored for.
-3. Start it, and open http://127.0.0.1:8000/snp/ (only this computer can reach it; Ctrl-C stops it):
-   ```bash
-   salmo-snp serve
-   ```
-   The Score page has examples to try; Help lists the input formats (VCF, tables, PLINK, chip manifests, rs IDs,
-   GWAS summary statistics) and the guided tour shows the rest.
-4. Optional: so that a SNP's card can run the ChromBPNet models for that SNP ('Predict with ChromBPNet': what each
-   allele is predicted to do to open chromatin in gill, liver, brain, ovary and testis), add two packages to the
-   environment:
-   ```bash
-   pip install numpy onnxruntime
-   ```
-   The models' files (about 130 MB a model) are fetched from salmobase as SNPs first need them.
+**1. Install it**, once, in a new environment. Copy the three lines for your computer:
 
+macOS or Linux:
+```bash
+python3 -m venv ~/salmo-snp-env
+source ~/salmo-snp-env/bin/activate
+pip install "git+https://github.com/garethgillard/salmo-snp"
+```
+
+Windows (Command Prompt):
+```bat
+py -m venv %USERPROFILE%\salmo-snp-env
+%USERPROFILE%\salmo-snp-env\Scripts\activate
+pip install "git+https://github.com/garethgillard/salmo-snp"
+```
+
+With conda instead (conda-forge: Anaconda's default channel needs a paid licence at larger organisations):
+```bash
+conda create -y -n salmo-snp -c conda-forge --override-channels python=3.12 git
+conda activate salmo-snp
+pip install "git+https://github.com/garethgillard/salmo-snp"
+```
+
+**2. Get the data**, once: about 1.4 GB from salmobase, every file checked against its sha256.
+```bash
+salmo-snp download
+```
+
+**3. Start it**, then open http://127.0.0.1:8000/snp/ in your browser (only this computer can reach it; Ctrl-C
+stops it).
+```bash
+salmo-snp serve
+```
+
+Next time: open a terminal, activate the environment (the second line of step 1), and run `salmo-snp serve`.
+
+**Optional: predictions.** For the SNP card's 'Predict with ChromBPNet' (what each allele is predicted to do to open
+chromatin in gill, liver, brain, ovary and testis), add two packages:
+```bash
+pip install numpy onnxruntime
+```
+The models' files (about 130 MB a model) are fetched from salmobase the first time a SNP is predicted.
+
+**More on each step**
+- **The install** is one package, salmo-snp, with the portal and snpscore (the command-line scorer). Once versions
+  are tagged, install one by its tag, `pip install "git+https://github.com/garethgillard/salmo-snp@v0.1.0"`, and to
+  get exactly the versions it was checked with, add the GitHub Release's `constraints.txt`: `pip install -c
+  constraints.txt "git+https://github.com/garethgillard/salmo-snp@v0.1.0"`. `salmo-snp info` and every exported
+  file name the versions in use.
+- **The data**: `salmo-snp download` fetches the release this version of salmo-snp expects (`salmo-snp info` names
+  it), its genome and its public pool. In a clone of the repository, `bash tools/get_data.sh` does the same.
+  `--from <folder>` reads a copy of the published folder on a disk or a share instead, for computers without
+  internet. A later release downloads faster: the files that did not change since a release you have (most of them)
+  are copied from it, and checked the same.
+- **Rainbow trout** (USDA_OmykA_1.1) is a second release, `rainbow_trout-USDA_OmykA_1.1-2026-11-26`: `salmo-snp
+  download --species rainbow_trout` (or `--species all` for both). With both installed, the species bar at the top
+  right of every page picks the species new lists are scored against; results keep the species they were scored for.
+- **Using it**: the Score page has examples to try; Help lists the input formats (VCF, tables, PLINK, chip manifests,
+  rs IDs, GWAS summary statistics) and the guided tour shows the rest.
 - **Where things are kept**: one data folder, shown by `salmo-snp info`: `~/Library/Application Support/salmo-snp`
   (macOS), `~/.local/share/salmo-snp` (Linux) or `%LOCALAPPDATA%\salmo-snp` (Windows); set `SALMO_SNP_HOME` to use
   another. It holds `releases/`, `genome/` and `results/` (and `models/`, once a card has run a model). Results stay
@@ -66,11 +86,14 @@ You need:
   checks also read the genome from salmobase, near your SNPs' positions; the default download avoids that. The
   details are under "What is stored, and what goes over the network" below.
 - **Scripts and pipelines**: `snpscore annotate my_snps.vcf --release <release folder> -o out.tsv` scores without the
-  portal (`snpscore -h`; the release folder is the one `salmo-snp info` lists). snpscore installs on its own too.
-- **Updating**: rerun the `pip install` with `--force-reinstall` (pip skips a GitHub install whose version number
-  hasn't changed). When the new version expects a newer release, `salmo-snp serve` says so and uses the old one until
-  you get the new one as in step 2 (the genome is kept if it hasn't changed).
-- **Removing**: `pip uninstall salmo-snp snpscore`, then delete the data folder.
+  portal (`snpscore -h`; the release folder is the one `salmo-snp info` lists). It comes with salmo-snp; to install
+  it alone, `pip install "git+https://github.com/garethgillard/salmo-snp#subdirectory=snpscore"`.
+- **Updating**: in the activated environment, `pip install --force-reinstall "git+https://github.com/garethgillard/salmo-snp"`
+  (pip skips a GitHub install whose version number hasn't changed). Installed before 2026-11-29, as two packages?
+  Run `pip uninstall -y salmo-snp snpscore` first. When the new version expects a newer release, `salmo-snp serve` says
+  so and uses the old one until you get the new one as in step 2 (the genome is kept if it hasn't changed).
+- **Removing**: delete the environment (the `salmo-snp-env` folder, or `conda env remove -n salmo-snp`), then the
+  data folder.
 
 ### What is stored, and what goes over the network
 For a company's IT or security review (draft: the wording is to be approved).

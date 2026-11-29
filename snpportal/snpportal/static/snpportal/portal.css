@@ -241,6 +241,12 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp .sp-dlmenu-items a, .sp-dlmenu-items button { display: block; padding: .25rem .8rem; border: 0; background: none; text-align: left;
   color: var(--sp-ink); font-size: var(--sp-fs-sm); text-decoration: none; }
 .sp .sp-dlmenu-items a:hover, .sp-dlmenu-items button:hover { background: var(--sp-grey-100); }
+/* the Loci card's fine-mapping settings (a GWAS job's Association tab): a quiet button opening the form under it */
+.sp-settings summary { width: auto; padding: 0 .6rem; font-size: var(--sp-fs-sm); color: var(--sp-ink-2); }
+.sp .sp-settings-form { width: min(26rem, 90vw); padding: .75rem; gap: .5rem; }
+.sp-settings-form label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: var(--sp-fs-sm); }
+.sp-settings-form input { width: 9rem; }
+.sp-settings-act { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .25rem; font-size: var(--sp-fs-xs); }
 .sp-info { position: relative; }
 .sp-info summary { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; list-style: none;
   border-radius: 50%; color: var(--sp-muted); cursor: pointer; }
@@ -625,6 +631,9 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-cs-h4 { margin: .6rem 0 .3rem; font-size: var(--sp-fs-sm); font-weight: 600; }
 .sp-predict { margin-bottom: .5rem; }
 .sp-predict p { margin: .3rem 0 0; }
+.sp-predict .sp-folds { display: block; margin-top: .15rem; }  /* the fold models' changes under the mean's (G, 2026-11-29) */
+.sp-sig { padding: 0 .3rem; border: 1px solid var(--sp-line-2); border-radius: .25rem; color: var(--sp-ink); font-size: var(--sp-fs-xs);
+  white-space: nowrap; }  /* P < 0.01 against the model's shuffled null (DECISIONS #81) */
 .sp-flank-row { display: flex; align-items: center; gap: .35rem; margin-bottom: .5rem; }
 .sp-flank { font-size: var(--sp-fs-sm); line-height: 1.7; word-break: break-all; }
 .sp-flank-box { min-width: 0; padding: .3rem .55rem; border-radius: .3rem; background: var(--sp-grey-50); }

@@ -93,13 +93,12 @@ def is_synthetic(manifest, meta=None):
 def installed():
     """{name: version} of the installed salmo-snp, snpscore and DuckDB (I4: every export names them)."""
     from importlib.metadata import PackageNotFoundError, version
-    out = {}
-    for name in ("salmo-snp", "snpscore"):
-        try:
-            out[name] = version(name)
-        except PackageNotFoundError:
-            out[name] = "unknown"
-    return {**out, "duckdb": duckdb.__version__}
+    from snpscore import package_version
+    try:
+        portal = version("salmo-snp")
+    except PackageNotFoundError:
+        portal = "unknown"
+    return {"salmo-snp": portal, "snpscore": package_version(), "duckdb": duckdb.__version__}
 
 
 def provenance(manifest, weights, meta=None):

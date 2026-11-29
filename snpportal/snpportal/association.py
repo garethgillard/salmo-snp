@@ -1,7 +1,8 @@
-"""GWAS summary statistics (ROADMAP M7, Wave D): the GWAS upload and example (P7.1), the Association page with a
-one-line upload QC, a Manhattan plot, the loci table and a closed tier-stratified QQ plot (P7.2), the regional
-association plot over the locus browser's lanes with the locus's credible sets (P7.3), Wakefield ABF fine-mapping with
-uniform vs functional priors (P7.4) and the GWAS line of a SNP's evidence card.
+"""GWAS summary statistics (ROADMAP M7, Wave D): the GWAS upload and example (P7.1), the results' Association tab
+(G, 2026-11-29: in place of the Overview) with the summary, a Manhattan plot, the loci table, a tier-stratified QQ plot
+and the upload check (P7.2), the Locus tab's regional association plot over the locus browser's lanes with the locus's
+credible sets (P7.3), Wakefield ABF fine-mapping with uniform vs functional priors (P7.4) and the GWAS line of a SNP's
+evidence card.
 
 A GWAS job is an ordinary job with input_kind 'gwas': jobs.run reads the statistics (snpscore.gwas.prepare:
 sumstats.parquet, gwas.json), annotates their positions, and snpscore.gwas.attach writes gwas.parquet (alleles turned
@@ -78,7 +79,7 @@ def suffix_of(name):
 
 @csrf_exempt  # so the upload handler can be set before the body is read; _score checks the CSRF token
 def score(request):
-    """POST a summary-statistics file (or the example) -> a GWAS job -> its Association page. Errors re-show the Score
+    """POST a summary-statistics file (or the example) -> a GWAS job -> its Association tab. Errors re-show the Score
     page on its GWAS tab."""
     if request.method != "POST":
         return redirect(f"{reverse('snpportal:upload')}?input=gwas")
@@ -135,7 +136,7 @@ def _score(request):
                                     503, "gwas")
         response["Retry-After"] = "60"
         return response
-    return redirect(f"{reverse('snpportal:association', args=[key])}?{urlencode({'trait': preset})}")
+    return redirect(f"{reverse('snpportal:results', args=[key])}?{urlencode({'trait': preset})}")  # its Association tab
 
 
 # ---- settings, data and analysis for one request ----
@@ -182,6 +183,11 @@ def query_of(request):
 def url(name, key, a, **params):
     """A link to page `name` of job `key` that keeps the analysis' trait and settings."""
     return f"{reverse(name, args=[key])}?{urlencode({'trait': a['trait'], **a['query'], **params})}"
+
+
+def locus_url(key, a, **params):
+    """The results' Locus tab (G, 2026-11-29) at a locus (locus=N) or region (r=chrom:start-end), with the settings."""
+    return url("snpportal:results", key, a, tab="locus", **params)
 
 
 def gwas_job(key):
@@ -348,7 +354,7 @@ def manhattan_svg(points, sizes, lines, leads, title, desc, synthetic=False):
     body += labels
     body.append(figures._text((left + width - right) / 2, height - 8, "chromosome (Ssal_v3.1)", "middle", font_size=11, fill=G[700]))
     body.append(figures._legend([(palette.TIERS[1][0], f"score {figures.bands()[1]}"), (palette.TIERS[2][0], f"score {figures.bands()[2]} (p <= 0.01, drawn on top)"),
-                                 (palette.WHITE, "diamond: locus lead, opens its regional plot")], left + 4, 6))
+                                 (palette.WHITE, "diamond: locus lead, opens it on the Locus tab")], left + 4, 6))
     return figures.svg(width, height, title, desc, "".join(body), synthetic)
 
 
@@ -435,7 +441,7 @@ FIGURES = {  # name -> (title, definition)
     "manhattan": ("Manhattan plot", "-log10 p of every SNP along the genome. SNPs with p > 0.01 are thinned to the strongest per "
                   "50 kb; SNPs scoring 3 or more are drawn on top in their band's colour. Lines: genome-wide significance, "
                   "Bonferroni and suggestive thresholds (conventions, not rules for salmon). Diamonds mark locus leads: click "
-                  "one for its regional plot."),
+                  "one for its regional plot on the Locus tab."),
     "qq": ("QQ plot by score band", "Observed against expected -log10 p per score band, each thinned to about 2,000 "
            "quantiles, with lambda_GC = median(z^2)/0.4549 per band. Grey band: 95% interval of the expected order "
            "statistics for all SNPs. A band lifting off the diagonal earlier than others is enriched for association, but "
@@ -456,7 +462,7 @@ def figure_data(a, name, job, key, link=True):
         sizes = {c: int(s) for c, s in (jobs.manifest(a["d"]).get("chrom_sizes") or {}).items()}
         leads = [{"chrom": x["chrom"], "pos": x["lead"], "neglog10p": x["neglog10p"],
                   "label": f"Locus {x['locus']}: {x['id']} p {sg.p_text(x['neglog10p'])}",
-                  "url": url("snpportal:association_region", key, a, locus=x["locus"]) if link else None}
+                  "url": locus_url(key, a, locus=x["locus"]) if link else None}
                  for x in a["loci"]]
         svg = manhattan_svg(points, sizes, lines_of(cfg, a["n"]), leads, FIGURES[name][0], desc, synthetic)
         return svg, ["chrom", "pos", "neglog10p", "tier"], sorted(points, key=lambda p: (chrom_key(p[0]), p[1]))
@@ -512,7 +518,7 @@ def loci_rows(a, key):
         f = {"id": top[5], "tier": top[4], "card": card_url(key, top[3], a)} if top and top[3] != top[0] else None
         out.append({**x, "p": sg.p_text(x["neglog10p"]), "fm": a["fm"].get(x["locus"], {}), "top": u, "top_f": f,
                     "card": card_url(key, x["row"], a) if x.get("row") is not None else None,
-                    "region": url("snpportal:association_region", key, a, locus=x["locus"]),
+                    "region": locus_url(key, a, locus=x["locus"]),
                     "gene_tip": explore.UNNAMED_TIP if (x.get("gene") or "").startswith("~") else ""})
     return out
 
@@ -553,36 +559,36 @@ def qc_line(report, cfg):
     return " · ".join(parts), problem
 
 
+def tab(request, key, job):
+    """The Association tab of a GWAS job's results (G, 2026-11-29: the Overview's look, no Overview tab): the summary in
+    one row above the Manhattan plot, the loci with their fine-mapping settings, then 'More charts' (QQ plot, active
+    chromatin per condition, the functional prior's shift of PIPs) and the upload check as fold rows, the check
+    open by itself on a problem. The settings are a menu on the Loci card, whose button counts the changed ones."""
+    gwas_job(key)
+    a = analyse(request, key)
+    values, defaults = form_values(a["cfg"]), form_values(a["defaults"])
+    report = a["report"]
+    figs = {name: figure_card(a, name, figure_data(a, name, job, key)[0], key) for name in FIGURES}
+    figs.update(results.gwas_figures(key, job, len(a["loci"])))
+    more = [figs[n] for n in ("qq", "conditions", "pip")  # two half-width charts side by side, then the PIPs' full width
+            if n in figs and (n != "pip" or any(s.get("n") for s in a["fm"].values()))]
+    return {"loci": loci_rows(a, key), "figs": figs, "more_figs": more,
+            "fields": [(k, LABELS[k][0], values[k], LABELS[k][1]) for k in FIELDS], "values": values,
+            "changed": sum(values[k] != defaults[k] for k in FIELDS), "qc": qc_items(report, a["cfg"]),
+            "qc_line": qc_line(report, a["cfg"]), "finemapped": any(s.get("n") for s in a["fm"].values()),
+            "total": a["total"], "max_loci": MAX_LOCI}
+
+
 @views.private
 def association(request, key):
-    """The Association page: progress while the job runs, the error if it failed, else the QC line, Manhattan, loci,
-    PIPs and a closed QQ plot; the fine-mapping settings are closed (and open by themselves when changed)."""
-    jobs.cleanup()
+    """The Association page's old address: the results page's Association tab, with the same settings (a SNP list's
+    results have none: 404)."""
     job = jobs.status(key)
     if job is None:
         return render(request, "snpportal/expired.html", {"nav": "score", "title": "Results expired or deleted"}, status=404)
-    ctx = {"nav": "score", "job": job, "key": key, "synthetic": bool(job.get("synthetic_input") or job.get("synthetic_layers")),
-           "title": " · ".join(x for x in [job.get("label") or "Results", f"{job['n_rows']:,} SNPs" if job.get("n_rows") is not None else None] if x),
-           "meta": jobs.deleted_after(key)}
     if job["state"] == "done":
         gwas_job(key)
-        a = analyse(request, key)
-        query = urlencode({"trait": a["trait"], **a["query"]})
-        values, defaults = form_values(a["cfg"]), form_values(a["defaults"])
-        report = a["report"]
-        ctx.update(trait=a["trait"], query=query, loci=loci_rows(a, key), release_changed=jobs.release_changed(job),
-                   figs={name: figure_card(a, name, figure_data(a, name, job, key)[0], key) for name in FIGURES},
-                   fields=[(k, LABELS[k][0], values[k], LABELS[k][1]) for k in FIELDS], values=values,
-                   changed=sum(values[k] != defaults[k] for k in FIELDS), settings=a["query"].items(),
-                   qc=qc_items(report, a["cfg"]), qc_line=qc_line(report, a["cfg"]), finemapped=any(s.get("n") for s in a["fm"].values()),
-                   total=a["total"], max_loci=MAX_LOCI)
-        ctx["actions"] = [{"label": "Print report", "url": f"{reverse('snpportal:report', args=[key])}?{query}"},
-                          {"label": "Score another list", "url": reverse("snpportal:upload")}]
-    ctx.setdefault("actions", []).append(
-        {"label": "Delete", "url": reverse("snpportal:delete", args=[key]), "post": True, "style": "btn-outline-danger",
-         "confirm": "Delete these results now? This can't be undone."})
-    response = render(request, "snpportal/association.html", ctx)  # the Score page lists it
-    return views.keep_mine(response, [str(key)] + [k for k in views._mine_keys(request) if k != str(key)])
+    return redirect(f"{reverse('snpportal:results', args=[key])}?{urlencode({'trait': request.GET.get('trait', 'all'), **query_of(request), 'tab': 'association'})}")
 
 
 def snp_line(request, key, row, job):
@@ -600,7 +606,7 @@ def snp_line(request, key, row, job):
     if fm:
         sets = [name for name, inside in (("uniform", fm[3]), ("functional", fm[4])) if inside]
         out.update(locus=fm[0], pip_u=fm[1], pip_f=fm[2],
-                   region=url("snpportal:association_region", key, a, locus=fm[0]),
+                   region=locus_url(key, a, locus=fm[0]),
                    cs="in both 95% credible sets" if len(sets) == 2 else f"in the {sets[0]} prior's 95% credible set" if sets
                    else "outside the 95% credible sets")
     return out
@@ -721,12 +727,11 @@ def credible(a, x, key):
             for row, sid, ref, alt, nlp, t, pu, pf, cu, cf in rows]
 
 
-@views.private
-def region(request, key):
-    """The regional association plot: the GWAS lane (about 250 px) above genes, published loci, the trait's chromatin
-    rows and GERP on one x axis, then the locus's credible-set SNPs under both priors (first SHOW_CS, ?all=1 for all).
-    ?locus=N or ?r=chrom:start-end; ?download=1 gives the standalone SVG file (with its title and provenance)."""
-    job = gwas_job(key)
+def _region(request, key, job, download=False):
+    """The regional association plot of ?locus=N (default the first locus) or ?r=chrom:start-end: the GWAS lane (about
+    250 px) above genes, published loci, the trait's chromatin rows and GERP on one x axis. download: the standalone
+    SVG file (with its title and provenance) as a response; else the Locus tab's context, with the locus's
+    credible-set SNPs under both priors (first SHOW_CS, ?all=1 for all)."""
     a = analyse(request, key)
     number = int(request.GET["locus"]) if request.GET.get("locus", "").isdecimal() else (a["loci"][0]["locus"] if a["loci"] else None)
     x = next((x for x in a["loci"] if x["locus"] == number), None)
@@ -739,10 +744,11 @@ def region(request, key):
     elif x is not None:
         chrom, (start, end) = x["chrom"], window_of(a, x)
     else:
-        raise Http404("No locus")
+        if download:
+            raise Http404("No locus")
+        return {"loci": [], "current": None}
     size = (jobs.manifest().get("chrom_sizes") or {}).get(chrom)
     start, end = sl.clamp(max(0, start), end, size, sl.MIN_WINDOW, sl.MAX_WINDOW)
-    download = bool(request.GET.get("download"))
     s = {"chrom": chrom, "start": start, "end": end, "size": size, "trait": a["trait"], "assay": "ATAC", "hmm": False,
          "scale": "shared", "key": None, "row": None, "mark": x["lead"] if x and x["chrom"] == chrom else None,
          "compact": False, "too_wide": False, "error": None}
@@ -765,14 +771,28 @@ def region(request, key):
     q = urlencode({"trait": a["trait"], **a["query"], **({"r": request.GET["r"][:200]} if request.GET.get("r") else {"locus": x["locus"]} if x else {})})
     wider = "{}:{}-{}".format(chrom, max(1, start + 1 - (end - start)), end + (end - start))
     shown = "{}:{}-{}".format(chrom, start + 1, end)
-    here = reverse("snpportal:association_region", args=[key])
+    here = reverse("snpportal:results", args=[key])
     rows = credible(a, x, key) if x else []
-    return render(request, "snpportal/association_region.html", {
-        "nav": "score", "job": job, "key": key, "title": head, "svg": mark_safe(svg), "notes": notes, "synthetic": synthetic,
-        "loci": loci_rows(a, key), "current": x, "trait": a["trait"], "file_name": f"gwas_region_{chrom}_{start + 1}_{end}",
-        "svg_url": f"{here}?{q}&download=1", "wider": url("snpportal:association_region", key, a, r=wider),
-        "browser": f"{reverse('snpportal:locus')}?{urlencode({'r': shown, 'key': key, 'trait': a['trait'], **a['query']})}",
-        "credible": rows if request.GET.get("all") == "1" else rows[:SHOW_CS], "n_credible": len(rows), "all_url": f"{here}?{q}&all=1#credible",
-        "finemap_url": url("snpportal:association_download", key, a, format="finemap"),
-        "crumbs": [("Results", url("snpportal:results", key, a, tab="overview")),
-                   ("Association", url("snpportal:association", key, a)), ("Locus", None)]})
+    return {"locus_title": head, "locus_svg": mark_safe(svg), "notes": notes, "loci": loci_rows(a, key), "current": x,
+            "file_name": f"gwas_region_{chrom}_{start + 1}_{end}",
+            "svg_url": f"{reverse('snpportal:association_region', args=[key])}?{q}&download=1",
+            "wider": locus_url(key, a, r=wider),
+            "browser": f"{reverse('snpportal:locus')}?{urlencode({'r': shown, 'key': key, 'trait': a['trait'], **a['query']})}",
+            "credible": rows if request.GET.get("all") == "1" else rows[:SHOW_CS], "n_credible": len(rows),
+            "all_url": f"{here}?{q}&tab=locus&all=1#credible", "finemap_url": url("snpportal:association_download", key, a, format="finemap")}
+
+
+def locus_tab(request, key, job):
+    """The Locus tab of a GWAS job's results (G, 2026-11-29: "Have a locus tab, that shows the locus viewer"): a
+    button per locus, the regional association plot of the chosen one and its credible set."""
+    gwas_job(key)
+    return _region(request, key, job)
+
+
+@views.private
+def region(request, key):
+    """The regional plot's SVG file (?download=1), and the old address of the regional plot page: the Locus tab."""
+    job = gwas_job(key)
+    if request.GET.get("download"):
+        return _region(request, key, job, download=True)
+    return redirect(f"{reverse('snpportal:results', args=[key])}?{urlencode({**request.GET.dict(), 'tab': 'locus'})}")

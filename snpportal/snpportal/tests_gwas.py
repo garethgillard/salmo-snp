@@ -116,42 +116,57 @@ class GwasTest(SimpleTestCase):
                                    f'action="{reverse("snpportal:upload")}"', status_code=400)  # not this page's URL
 
     def test_example_job_and_association_page(self):
+        """G, 2026-11-29: a GWAS job opens on its Association tab, in the Overview's look: the summary above the
+        Manhattan plot, the loci with their settings menu, then 'More charts' and the upload check as fold rows.
+        Its tabs are Association, Locus, Table and Export: no Overview."""
         job = jobs.read(self.key)
         self.assertEqual((job["state"], job["input_kind"], job["synthetic_input"]), ("done", "gwas", True))
+        self.assertTrue(self.page.startswith(reverse("snpportal:results", args=[self.key]) + "?"))  # the results page
         response = self.client.get(self.page)
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        top = html[:html.index('id="fig-manhattan"')]  # answer first: one QC line above the Manhattan plot
+        tabs = html[html.index('class="nav nav-tabs"'):html.index("</ul>", html.index('class="nav nav-tabs"'))]
+        self.assertEqual(re.findall(r'class="nav-link[^"]*"[^>]*>(\w+)</a>', tabs), ["Association", "Locus", "Table", "Export"])
+        self.assertIn('aria-current="page" href="?&amp;tab=association">Association', tabs)
+        self.assertNotIn("tab=overview", html)
         self.assertNotIn("Prototype: tiers rank", html)  # no prototype line on the pages
         self.assertNotIn("SYNTHETIC data", html)  # synthetic is said once, in the results title
         report = jobs.read_json(jobs.folder(self.key) / "gwas.json")
         self.assertLess(abs(report["lambda_gc"] - self.lambda_gc), 0.01)
-        self.assertIn(f"{report['rows_read']:,} rows read, all kept · beta/se on all · λGC {report['lambda_gc']:.2f}", top)
-        self.assertIn(f"{report['lambda_gc']}", html)  # in the closed QC details
-        self.assertIn('<details class="sp-more mb-2"><summary>', top)  # closed: nothing went wrong
-        figures = svgs(html)
-        self.assertEqual(len(figures), 3)
-        for svg in figures:
+        check = html[html.index('id="qc"'):]
+        self.assertTrue(check.startswith('id="qc"><summary>'))  # closed: nothing went wrong, and no warning above
+        self.assertIn(f"{report['rows_read']:,} rows read, all kept · beta/se on all · λGC {report['lambda_gc']:.2f}", check)
+        self.assertIn(f"{report['lambda_gc']}", check)
+        self.assertNotIn('href="#qc"', html)
+        order = [html.index(f'id="fig-{name}"') for name in ("summary_wide", "summary", "manhattan")]
+        self.assertEqual(order, sorted(order))  # the summary in one row above the Manhattan plot (stacked on phones)
+        self.assertLess(order[-1], html.index('id="loci"'))
+        self.assertLess(html.index('id="loci"'), html.index('<span class="sp-fold-title">More charts</span>'))
+        self.assertLess(html.index('<span class="sp-fold-title">More charts</span>'), html.index('id="fig-pip"'))
+        self.assertLess(html.index('id="fig-qq"'), html.index('id="qc"'))
+        for name in ("summary_wide", "summary", "manhattan", "qq", "pip"):
+            svg = figure_svg(html, name)
             root = ET.fromstring(svg)
             self.assertEqual(root.get("role"), "img")
             self.assertIn("SYNTHETIC", svg)  # watermark
+        summary = figure_svg(html, "summary_wide")
+        self.assertIn('href="#loci"', summary)  # its key number: the loci, listed below
         self.assertIn(self.truth["a_vgll3"]["id"], html)
-        loci = html[html.index('id="loci-h"'):html.index("</table>")]
+        loci = html[html.index('id="loci"'):html.index("</table>", html.index('id="loci"'))]
         self.assertIn("Top SNP by PIP", loci)
         self.assertNotIn("Best functional candidate", loci)
-        self.assertLess(html.index('id="fig-manhattan"'), html.index('id="loci-h"'))
-        self.assertLess(html.index('id="loci-h"'), html.index('id="fig-pip"'))
-        self.assertIn('<details class="sp-more mt-3"><summary>QQ plot</summary>', html)  # closed
-        self.assertIn('<details class="sp-more"><summary>Fine-mapping settings</summary>', html)  # closed at the defaults
+        self.assertIn('<summary title="Fine-mapping settings">Settings</summary>', loci)  # nothing changed
         changed = self.client.get(self.page + "&sig=1e-10").content.decode()
-        self.assertIn('<details class="sp-more" open><summary>Fine-mapping settings (1 changed)</summary>', changed)
-        self.assertIn("sig=1e-10&amp;locus=1", changed)  # links keep the settings, so a regional plot opens the same locus
+        self.assertIn('<summary title="Fine-mapping settings">Settings &middot; 1 changed</summary>', changed)
+        self.assertIn('name="sig" value="1e-10"', changed)
+        self.assertIn("sig=1e-10&amp;tab=locus&amp;locus=1", changed)  # links keep the settings: the Locus tab opens the same locus
         self.assertIn("sig=1e-10&amp;tab=table", changed)  # and so do the tabs
         self.assertTrue(list((jobs.folder(self.key) / "loci").glob("*.json")))  # loci and fine-mapping cached per settings
-        self.assertRegex(html, rf'{reverse("snpportal:results", args=[self.key])}\?trait=[^"&]*&amp;tab=export')  # the Export link
+        self.assertIn('href="?sig=1e-10&amp;tab=export"', changed)  # the Export tab
         self.assertNotIn("format=loci", html)
-        results = self.client.get(reverse("snpportal:results", args=[self.key]))  # GWAS jobs open on Association
-        self.assertTrue(results.url.startswith(reverse("snpportal:association", args=[self.key])))
+        old = self.client.get(reverse("snpportal:association", args=[self.key]), {"trait": "all", "sig": "1e-10"})
+        self.assertRedirects(old, f'{reverse("snpportal:results", args=[self.key])}?trait=all&sig=1e-10&tab=association',
+                             fetch_redirect_response=False)  # the Association page's old address
         self.assertIn("Deleted after", html)
         with override_settings(SNPPORTAL_LOCAL=True):  # a local install keeps it: the page doesn't say when it goes
             self.assertNotContains(self.client.get(self.page), "Deleted after")
@@ -165,7 +180,8 @@ class GwasTest(SimpleTestCase):
         self.assertNotIn("PIPs unreliable", html)
         far = self.client.get(self.page + "&trait_sd=20").content.decode()
         self.assertIn(f"trait SD 20 but se, N and af imply {est:.3g}: PIPs unreliable", far)
-        self.assertIn('<details class="sp-more mb-2" open><summary>', far)  # a problem opens the QC details
+        self.assertIn('<details class="sp-more" id="qc" open><summary>', far)  # a problem opens the upload check
+        self.assertIn('href="#qc">', far)  # and says so above the summary
         report = self.client.get(reverse("snpportal:report", args=[self.key]), {"trait": "maturation"}).content.decode()
         self.assertIn("Wakefield", report)
         bundle = self.client.get(reverse("snpportal:download", args=[self.key]), {"trait": "maturation", "format": "bundle", "trait_sd": "20"})
@@ -200,8 +216,17 @@ class GwasTest(SimpleTestCase):
         self.assertEqual(self.client.get(f"{reverse('snpportal:association_download', args=[self.key])}?format=nope").status_code, 404)
 
     def test_regional_plot_over_the_locus_lanes(self):
+        """The Locus tab (G, 2026-11-29: "Have a locus tab, that shows the locus viewer"): a button per locus, the
+        regional plot of the chosen one (the first by default), its credible set; the old page's address goes there."""
         url = reverse("snpportal:association_region", args=[self.key])
-        html = self.client.get(f"{url}?trait=maturation&locus=1").content.decode()
+        tab = f'{reverse("snpportal:results", args=[self.key])}?trait=maturation&locus=1&tab=locus'
+        self.assertRedirects(self.client.get(f"{url}?trait=maturation&locus=1"), tab, fetch_redirect_response=False)
+        html = self.client.get(tab).content.decode()
+        self.assertIn('aria-current="page">Locus 1 &middot; chr25</a>', html)
+        first = self.client.get(tab.replace("&locus=1", "")).content.decode()  # the first locus by default
+        self.assertEqual(figure_svg(first, "region"), figure_svg(html, "region"))
+        none = self.client.get(f'{reverse("snpportal:results", args=[self.key])}?sugg=1e-90&sig=1e-90&tab=locus')
+        self.assertContains(none, "No locus at these settings")
         svg = figure_svg(html, "region")
         ET.fromstring(svg)
         causal = self.truth["a_vgll3"]["id"]
