@@ -206,8 +206,8 @@ time, to stay inside the usage allowance). The research is done: [SCORING.md](SC
   - [ ] The significance of a ChromBPNet effect (G, 2026-11-29, DECISIONS #80): empirical p-values against a
         dinucleotide-shuffled null, as Marderstein, Kundu et al. 2025 made them with variant-scorer. The request is
         docs/CHROMBPNET.md, "Significance". When the nulls are published, the card's predictions and the score
-        layers show p (lib/predict.py reads `scorer/null.npz`; snpdata reads `pvalue` and `jsd_pvalue`). G sets
-        the cut-off (#81) and the folds (#82)
+        layers show p (lib/predict.py reads `scorer/null.npz`; snpdata reads `pvalue` and `jsd_pvalue`). G chose
+        P < 0.01 marked (#81) and the mean of five folds on the card and in the layers (#82), 2026-11-29
 - [ ] S7 Customisation: a supported own-weights file, named profiles, the rules stated in every export, and an
       enrichment-per-tier report from the user's own GWAS. Still to do: named profiles in the portal and the
       enrichment report

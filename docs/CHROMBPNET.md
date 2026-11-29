@@ -55,7 +55,9 @@ Not part of this work:
 - Significance (G, 2026-11-29: "We need some indication of the significance of the difference", then "write the
   brief, and make sure you do it correctly like was done in the paper"): empirical p-values against a
   dinucleotide-shuffled null, made as Marderstein, Kundu et al. 2025 made them, with the same code. The request is
-  the section "Significance: p-values against a shuffled null" below.
+  the section "Significance: p-values against a shuffled null" below. Then (G, 2026-11-29: "go with your recommendations for 81 and 82"): salmo-snp shows the p-value
+  of |logFC| and marks P < 0.01; the card and the score layers use the mean of the five fold models, with the
+  geometric mean of their p-values; the benchmark keeps the held-out fold (salmo-snp DECISIONS #81, #82).
 
 ## Questions for G
 
@@ -340,7 +342,7 @@ variant-scorer's commit 0e1e341 is the one the models' own benchmark used. In th
 - **Reusing a null.** `--shuffled_scores` (`-sh`) gives a run a null that was already scored, so one null per fold
   model serves every set that fold scores.
 - **The paper's cut-offs.** P < 0.01 for an effect in a context, P < 0.05 in some analyses, and P > 0.05 or 0.1 for no
-  effect. Its analyses kept only variants in accessible chromatin. salmo-snp's cut-off is G's to set (salmo-snp
+  effect. Its analyses kept only variants in accessible chromatin. salmo-snp marks P < 0.01 (G, 2026-11-29; salmo-snp
   DECISIONS #81).
 
 **What to make**, for each model released (gill, liver, brain, ovary and testis now, and every later one the same way):
@@ -361,14 +363,19 @@ variant-scorer's commit 0e1e341 is the one the models' own benchmark used. In th
    the whole run, before starting it. The whole run is 5 models × 5 folds × 1,000,000 null variants, each predicted 4
    times (both alleles on both strands).
 3. **The score layers' p-values.** Score each layer's SNP set again with `-sh <out>/fold_<k>.variant_scores.shuffled.tsv`:
-   the gill layer's 216,592 SNPs now, and liver's, brain's, ovary's and testis's when they are made. Score each SNP by
-   its held-out fold, as before, and also by all five folds summarised with `variant_summary_across_folds.py`.
+   the gill layer's 216,592 SNPs now, and liver's, brain's, ovary's and testis's when they are made. Score each SNP
+   with all five folds and summarise them with `variant_summary_across_folds.py`: the layers use the mean of five
+   (G, 2026-11-29; salmo-snp DECISIONS #82). Keep the held-out fold's scores too, for the benchmark.
 4. **Publish the null** in each model's release folder on salmobase, as new files, with G's go-ahead. Nothing that is
    there changes; its SHA256SUMS gains the new files.
    - `scorer/null.npz`: each fold's sorted null scores as float32 arrays `fold_<k>_logfc`, `fold_<k>_abs_logfc` and
      `fold_<k>_jsd` (about 60 MB a model).
-   - `scorer/manifest.json` gains a `null` block: the file, its arrays, n (1,000,000), the base set, `total_shuf`,
-     `random_seed`, variant-scorer's commit, and the p-value rule (`get_pvals` with the tails above).
+   - `scorer/background_mean.npz`: the 100,000 random public SNPs' mean-of-five `abs_logfc` and `jsd`, sorted, from
+     step 1's runs summarised with `variant_summary_across_folds.py`. The mean of five then has percentiles, as the
+     held-out scores have in `scorer/background.npz`.
+   - `scorer/manifest.json` gains a `null` block (the file, its arrays, n (1,000,000), the base set, `total_shuf`,
+     `random_seed`, variant-scorer's commit, and the p-value rule: `get_pvals` with the tails above) and a
+     `background_mean` block.
    - `scorer/chrombpnet_predict.py` computes `logfc_pval`, `abs_logfc_pval` and `jsd_pval` from the null by the same
      rule: per fold, and as their geometric mean with `--folds all`.
    - `--self-test` checks those p-values against variant-scorer's `.pval` columns for the release's test variants.
@@ -382,17 +389,19 @@ variant-scorer's commit 0e1e341 is the one the models' own benchmark used. In th
 - the variant-scorer commands with their SLURM job IDs;
 - the pilot's timing;
 - the table of step 5;
-- each score file with two more columns, from the same scoring as the file's `score`:
-  - `pvalue`: the empirical p-value of `score`, i.e. of |logFC| (variant-scorer's `abs_logfc.pval`);
-  - `jsd_pvalue`: the same for the JSD (`jsd.pval`).
+- each score file from the mean of five folds (#82): `score` = `abs_logfc.mean`, `effect` = `logfc.mean`,
+  `percentile` = the rank of `abs_logfc.mean` in `background_mean.npz`, and two more columns:
+  - `pvalue`: the empirical p-value of `score` (`abs_logfc.mean.pval`, the geometric mean of the folds'
+    `abs_logfc.pval`);
+  - `jsd_pvalue`: the same for the JSD (`jsd.mean.pval`).
 
 salmo-snp reads these two columns once it supports them, in its next pull request; until then they are kept.
 
 **What salmo-snp then does** (the cloud chat's work, by pull request):
-- the card's predictions give each model's p-value (`lib/predict.py` reads `scorer/null.npz`);
-- the score layers carry `pvalue`, and the Table, the card and the Locus browser show it;
-- what counts as significant waits for G (DECISIONS #81), and so does whether the held-out fold or the mean of five
-  is shown (#82).
+- the card's predictions run all five folds of each model and show their mean, as variant-scorer's summary does
+  (#82), and each model's p-value: the geometric mean of the five folds' p-values (`lib/predict.py` reads
+  `scorer/null.npz`), with P < 0.01 marked (#81);
+- the score layers carry `pvalue`, and the Table, the card and the Locus browser show it.
 
 The request, as text for that chat:
 
@@ -404,10 +413,12 @@ variant-scorer (salmo-snp docs/CHROMBPNET.md, "Significance: p-values against a 
    --peaks, and --no_hdf5 --total_shuf 1000000 --random_seed 1234 --merge (not -n 0). Keep
    fold_<k>.variant_scores.shuffled.tsv: the fold's null of 1,000,000 dinucleotide-shuffled variants.
    Pilot first: one model, one fold, --total_shuf 10000. Report the time and the full estimate to G before the full run.
-2. Score the gill layer's 216,592 SNPs again with -sh <that fold's shuffled table>: by the held-out fold, and by all
-   five folds summarised with variant_summary_across_folds.py (mean scores, geometric-mean p-values).
+2. Score the gill layer's 216,592 SNPs again with -sh <that fold's shuffled table>, by all five folds, summarised with
+   variant_summary_across_folds.py (mean scores, geometric-mean p-values): salmo-snp uses the mean of five. Keep the
+   held-out fold's scores for the benchmark.
 3. With G's go-ahead, publish in each model's release folder, as new files:
    - scorer/null.npz: per fold, the sorted float32 arrays logfc, abs_logfc and jsd;
+   - scorer/background_mean.npz: the random public SNPs' mean-of-five abs_logfc and jsd, sorted, for percentiles;
    - a null block in scorer/manifest.json;
    - chrombpnet_predict.py computing the same p-values: get_pvals, (number at least as extreme + 1) / (N + 1); the
      right tail for abs_logfc and jsd, both tails for logfc;
@@ -415,7 +426,8 @@ variant-scorer (salmo-snp docs/CHROMBPNET.md, "Significance: p-values against a 
 4. Hand back:
    - the commands and SLURM job IDs;
    - the share of the random public SNPs and of the gill layer's SNPs with P < 0.01 and with P < 0.05;
-   - the gill score file with two more columns: pvalue (abs_logfc.pval) and jsd_pvalue (jsd.pval).
+   - the gill score file from the mean of five: score abs_logfc.mean, effect logfc.mean, percentile (its rank in
+     background_mean.npz), pvalue (abs_logfc.mean.pval) and jsd_pvalue (jsd.mean.pval).
 ```
 
 ## What to hand back to salmo-snp
