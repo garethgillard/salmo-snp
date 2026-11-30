@@ -322,8 +322,10 @@ Decided:
   then "The ChromBPNet needs to focus on effect too, make it obvious the size difference in the atac peak, not just
   p-value significance of it"): lib/models.yaml has the liver model (salmobase datafiles chrombpnet/AtlanticSalmon/
   v1/Liver/); the card's one Predict button runs every model of the assembly, a row each: the predicted ATAC signal
-  with each allele as bars on one scale, the change in percent and log2, then the rank and how peak-like the place
-  is; the text is shorter. Everywhere a ChromBPNet score shows, the size of the change comes first: the Table's
+  with each allele as bars on one scale (replaced by the five fold models' dots and their mean's line under one axis,
+  G 2026-11-30: "Replace the barplots with the dots and mean lines for the fold changes"; the notes in an (i) at the
+  top, the profiles in a fold), the change in percent and log2, then the rank and how peak-like the place is; the
+  text is shorter. Everywhere a ChromBPNet score shows, the size of the change comes first: the Table's
   Scores column and the card ('↓ 14% · top 1%'), and the Locus browser's ticks, whose height is now the size of the
   change (|log2 fold change|, square-root scaled, full at 0.5: browser.EFFECT_FULL), not the rank. Own rules can
   count a score layer from a least change as well as a rank (variant_scores {percentile, min_score}).

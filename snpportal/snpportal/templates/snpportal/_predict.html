@@ -1,25 +1,30 @@
 {% load snpportal_tags %}
 {% comment %}The sequence models' predictions for one SNP (predict.fragment): they replace the card's button. A row per
-   model, the effect first (G, 2026-11-26): the predicted ATAC signal with each allele as two bars on one scale, the
-   change (the mean of the five fold models, G 2026-11-29: DECISIONS #82; P < 0.01 marked, #81), under it the fold
-   models' changes as dots with their mean as a line, and its log2, rank, peak and p-value in an (i) bubble (G,
-   2026-11-29); each model's profiles under them. Context: rows [{model, short, problem | predict.result's fields}], family, p (the first
-   prediction), sources, methods, licences, local.{% endcomment %}
+   model (G, 2026-11-30: ready for every model once all are trained): its five fold models' changes as dots and their
+   mean as a line, all rows on the axis above them, in the place of the bars of each allele's signal; then the change
+   (the mean of the fold models, DECISIONS #82; P < 0.01 marked, #81), with its log2, each allele's signal, rank, peak,
+   p-value and the model's source in an (i) bubble (G, 2026-11-29). The notes are in the (i) at the top, the profiles
+   in a fold under the rows. Context: rows [{model, short, problem | predict.result's fields}], family, axis, p (the
+   first prediction), profiles, methods, licences, local.{% endcomment %}
 <table class="sp-predict">
-  <thead><tr><th scope="col">{{ family }}</th><th scope="col">Predicted ATAC signal, each allele</th><th scope="col">Change</th></tr></thead>
+  <thead><tr>
+    <th scope="col">{{ family }} <span class="sp-tip" tabindex="0" aria-label="About these predictions">{% icon 'info' %}<span class="sp-tip-box" role="tooltip">Each row is one model, run {% if local %}on this computer{% else %}on this server{% endif %} for this SNP alone. Its dots are its five fold
+      models' log2 fold change of the predicted signal in the {{ rows.0.window|default:"1,000" }} bp around the SNP, alt vs ref allele; the
+      line is their mean, as variant-scorer's summary across folds takes it, and the grey mark no change. All rows share
+      the axis above them. A model's prediction, not a measurement, and not counted in the tier.{% if p.other_strand %}
+      Your alleles were read on the genome's strand, as {{ p.ref }}&gt;{{ p.alt }}.{% endif %} {{ methods|join:"; " }}. Licence: {{ licences|join:"; " }}.</span></span></th>
+    <th scope="col" class="sp-predict-axis">{{ axis }}</th>
+    <th scope="col">Change</th></tr></thead>
   <tbody>{% for r in rows %}<tr>
     <th scope="row">{{ r.short }}</th>
     {% if r.problem %}<td colspan="2" class="sp-muted">{{ r.problem }}</td>
-    {% else %}<td>{{ r.bars }}</td>
-    <td><strong class="sp-effect-{% if r.up %}up{% else %}down{% endif %}-text">{{ r.arrow }} {{ r.change }}</strong> {{ r.way }}
+    {% else %}<td>{{ r.strip }}</td>
+    <td><strong class="sp-effect-{% if r.up %}up{% else %}down{% endif %}-text">{{ r.arrow }} {{ r.change }}</strong> <span class="sp-predict-way">{{ r.way }}</span>
       {% if r.significant %}<span class="sp-sig" title="p &lt; 0.01 against the model's shuffled null">p &lt; 0.01</span>{% endif %}
-      <span class="sp-tip sp-tip-end" tabindex="0" aria-label="{{ r.short }}: the change in detail">{% icon 'info' %}<span class="sp-tip-box" role="tooltip">{{ r.detail }}</span></span>{{ r.strip }}</td>{% endif %}
+      <span class="sp-tip sp-tip-end" tabindex="0" aria-label="{{ r.short }}: the change in detail">{% icon 'info' %}<span class="sp-tip-box" role="tooltip">{{ r.detail }}</span></span></td>{% endif %}
   </tr>{% endfor %}</tbody>
 </table>
-{% for r in rows %}{% if r.figure %}<p class="sp-small mb-0 mt-1"><strong>{{ r.short }}</strong>: the predicted signal per base, each allele</p>
-<div class="sp-figure mb-1">{{ r.figure }}</div>{% endif %}{% endfor %}
-<p class="sp-muted sp-small mb-1">Predicted Tn5 cuts in the {{ rows.0.window|default:"1,000" }} bp around the SNP, {% if p.fold == "all" %}the
-  mean of each model's five fold models (the dots under each change; the line, their mean; the grey mark, no change), as variant-scorer's summary
-  across folds takes it{% else %}by the fold model that never saw its chromosome{% endif %}; run {% if local %}on this computer{% else %}on this server{% endif %} for this SNP alone. A model's
-  prediction, not a measurement, and not counted in the tier.{% if p.other_strand %} Your alleles were read on the genome's strand,
-  as {{ p.ref }}&gt;{{ p.alt }}.{% endif %} {{ sources|join:"; " }}. {{ methods|join:"; " }}. Licence: {{ licences|join:"; " }}.</p>
+{% if profiles %}<details class="sp-fold sp-predict-profiles"><summary>Profiles <span class="sp-muted">the predicted signal per base, each allele</span></summary>
+  {% for r in rows %}{% if r.figure %}<p class="sp-small mb-0 mt-1"><strong>{{ r.short }}</strong></p>
+  <div class="sp-figure mb-1">{{ r.figure }}</div>{% endif %}{% endfor %}
+</details>{% endif %}

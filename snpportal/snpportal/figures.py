@@ -441,26 +441,15 @@ def histogram(bars, title, desc="", synthetic=False, axis=None):
     return svg(width, top + height + 40, title, desc, "".join(parts), synthetic)
 
 
-def allele_bars(ref_counts, alt_counts, ref_allele, alt_allele, colour, scale, title, width=250):
-    """A sequence model's predicted signal around a SNP with each allele as two bars on `scale` (the largest of the
-    models shown, so a tissue with a smaller peak has shorter bars): the ref allele grey, the alt allele in `colour`,
-    each labelled with its allele and count. An inline SVG, with a title for screen readers."""
-    room = width - 92
-    out = [f'<svg class="sp-bars" viewBox="0 0 {width} 34" width="{width}" height="34" role="img" aria-label="{escape(title)}" '
-           f'font-family="{escape(FONT)}" font-size="12"><title>{escape(title)}</title>']
-    for y, allele, counts, fill in ((2, ref_allele, ref_counts, palette.GREY[500]), (19, alt_allele, alt_counts, colour)):
-        w = max(1.0, room * counts / scale) if scale else 1.0
-        out.append(_text(10, y + 11, allele, "middle", font_size=11, fill=palette.GREY[900], font_weight="700")
-                   + f'<rect x="20" y="{y}" width="{w:.1f}" height="13" rx="2" fill="{fill}"/>'
-                   + _text(24 + w, y + 11, f"{counts:,.0f}", "start", font_size=11, fill=palette.GREY[900]))
-    return "".join(out) + "</svg>"
+STRIP = 240  # the fold strips' and their axis's width: one scale for every model's row
 
 
-def fold_strip(values, mean, colour, scale, title, width=120):
+def fold_strip(values, mean, colour, scale, title, width=STRIP):
     """A sequence model's fold models on one axis (G, 2026-11-29: "show the mean point as a line among the 5 fold
-    values"): each fold model's log2 fold change a grey dot, their mean a line in `colour`, no change a thin grey
-    line. `scale` is the largest |value| of the models shown, so the rows compare. An inline SVG with a title."""
-    h, pad = 16, 4
+    values"; 2026-11-30: in the place of the bars, one row per model): each fold model's log2 fold change a grey dot,
+    their mean a line in `colour`, no change a thin grey line. `scale` is the largest |value| of the models shown, so
+    the rows compare; fold_axis draws their axis. An inline SVG with a title."""
+    h, pad = 20, 14  # room for the axis's end labels
     half = (width - 2 * pad) / 2
     x = lambda v: pad + half * (1 + (max(-1.0, min(1.0, v / scale)) if scale else 0.0))
     out = [f'<svg class="sp-folds" viewBox="0 0 {width} {h}" width="{width}" height="{h}" role="img" aria-label="{escape(title)}">'
@@ -468,9 +457,25 @@ def fold_strip(values, mean, colour, scale, title, width=120):
            f'<line x1="{pad}" x2="{width - pad}" y1="{h / 2}" y2="{h / 2}" stroke="{palette.GREY[200]}"/>',
            f'<line x1="{x(0):.1f}" x2="{x(0):.1f}" y1="2" y2="{h - 2}" stroke="{palette.GREY[500]}" stroke-width="0.8"/>']
     for i, v in enumerate(values):  # a little apart in height, so that folds that agree stay visible
-        out.append(f'<circle cx="{x(v):.1f}" cy="{h / 2 + (-2.5, 2.5, -1, 1, 0)[i % 5]:.1f}" r="2.4" fill="{palette.GREY[700]}" '
+        out.append(f'<circle cx="{x(v):.1f}" cy="{h / 2 + (-3, 3, -1.2, 1.2, 0)[i % 5]:.1f}" r="3" fill="{palette.GREY[700]}" '
                    f'fill-opacity="0.7"/>')
-    out.append(f'<line x1="{x(mean):.1f}" x2="{x(mean):.1f}" y1="1" y2="{h - 1}" stroke="{colour}" stroke-width="2"/>')
+    out.append(f'<line x1="{x(mean):.1f}" x2="{x(mean):.1f}" y1="1" y2="{h - 1}" stroke="{colour}" stroke-width="2.4"/>')
+    return "".join(out) + "</svg>"
+
+
+def fold_axis(scale, width=STRIP):
+    """The fold strips' axis, drawn over them: its name, then no change at the middle and the largest round log2 fold
+    change within `scale` at each side, the same mapping as fold_strip."""
+    h, pad = 32, 14  # room for the axis's end labels
+    half = (width - 2 * pad) / 2
+    step = max([m * 10 ** k for k in range(-3, 2) for m in (1, 2, 5) if m * 10 ** k <= scale] or [scale])
+    out = [f'<svg class="sp-folds" viewBox="0 0 {width} {h}" width="{width}" height="{h}" role="img" '
+           f'aria-label="log2 fold change from {-step:g} to {step:g}"><title>log2 fold change, alt vs ref allele</title>'
+           + _text(width / 2, 10, "log2 fold change", "middle", font_size=10.5, fill=palette.GREY[700])]
+    for v in (-step, 0, step):
+        x = pad + half * (1 + v / scale)
+        out.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{h - 5}" y2="{h}" stroke="{palette.GREY[500]}"/>'
+                   + _text(x, h - 8, "0" if not v else f"{v:+g}".replace("-", "\u2212"), "middle", font_size=10.5, fill=palette.GREY[700]))
     return "".join(out) + "</svg>"
 
 
@@ -478,11 +483,10 @@ def profiles(ref, alt, ref_allele, alt_allele, colour, title, desc="", zoom=75, 
     """A sequence model's predicted signal around a SNP with each allele: the ref allele as a grey area and the alt
     allele as a line in `colour`. Left: the model's whole output window (the SNP at its middle, marked), as a running
     mean over `smooth` bases, since base-by-base cut predictions are too spiky to compare at that width. Right: `zoom`
-    bp either side of the SNP, base by base. Each panel has its own scale. ref, alt: predicted cuts per base."""
+    bp either side of the SNP, base by base. Each panel has its own scale. ref, alt: the predicted signal per base."""
     n, mid, top, height = len(ref), len(ref) // 2, 24, 84
     grey = palette.GREY[500]
-    body = [_legend([(palette.GREY[300], f"ref allele {ref_allele}"), (colour, f"alt allele {alt_allele}")], 44, 2),
-            _text(width - 6, 11.5, "predicted Tn5 cuts per base", "end", font_size=11, fill=palette.GREY[700])]
+    body = [_legend([(palette.GREY[300], f"ref allele {ref_allele}"), (colour, f"alt allele {alt_allele}")], 44, 2)]
 
     def mean(values):  # a centred running mean, shorter at the two ends
         h = smooth // 2

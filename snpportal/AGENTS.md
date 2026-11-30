@@ -47,12 +47,14 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
 - Model predictions (G, 2026-11-25: "that useful track from chrombpnet to show effects"): a release's score layers
   (format variant_scores; the first is the gill ChromBPNet model's) are the Locus browser's 'Predicted allele
   effects' group (browser.scores_group: a tick per scored SNP, up and red where the alt allele is predicted more
-  accessible, down and blue where less, `palette.EFFECTS`; height = rank) and the Table's Scores column and the
+  accessible, down and blue where less, `palette.EFFECTS`; height = the size of the change, browser.EFFECT_FULL) and the Table's Scores column and the
   card's chip, with an arrow (results.score_text). The words come from the layer's `direction` and `reference` in
   layers.yaml (jobs.score_words); nothing is counted until weights.yaml says so.
 - Predictions on demand (G, 2026-11-25; one button for every model, effects first: G, 2026-11-26; gill and liver, then
   brain, ovary and testis: G, 2026-11-28; the mean of each model's five fold models, the folds as dots and the mean
-  as a line: G, 2026-11-29, DECISIONS #82): the card's 'Predict' button runs every sequence model of the assembly (name
+  as a line: G, 2026-11-29, DECISIONS #82; those in the place of the bars, a row per model under one axis, the notes
+  in an (i) at the top, the profiles in a fold, no text beside the button: G, 2026-11-30, so that every model fits
+  once all are trained): the card's 'Predict' button runs every sequence model of the assembly (name
   'all'; one model by its name) for one SNP in this process (predict.py; lib/predict.py holds the model's rules,
   lib/models.yaml the models by assembly). numpy and onnxruntime are imported only then and are an optional extra:
   nothing else may import them, and the pages must work without them (the card then says how to get them). A job's SNP
@@ -135,7 +137,9 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   the tabs and inputs; on the right, its heading in line with the title, 'Try an example' (short example buttons,
   counts as 53k) and the tour link, then 'Your results' (each result with its species, size and time under its name),
   then 'Your panels' (the Design panel and the saved ones: opened, renamed, versions, deleted from there); along the
-  bottom, just above the footer, where results are kept (Running locally: ...). The tabs SNPs, Structural variants, GWAS
+  bottom, just above the footer, where results are kept (Running locally: ...). The footer in view (G, 2026-11-30):
+  from 992 px the page fills the window, its lists at the right scroll inside their column (`contain: size`) instead of
+  lengthening the page, and the gaps are small enough for a 1280 x 720 window. The tabs SNPs, Structural variants, GWAS
   results, Genes or regions; each tab ends with one row, a Name box (the date, or the chosen file's name; editable) and
   the Score button at the right (on hover a ring of the score bands' blues turns slowly round its edge, with a soft
   glow; nothing else moves: G found moving pixels sickening), then Evidence weights: whether this browser's own tier

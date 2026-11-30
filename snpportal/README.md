@@ -421,14 +421,17 @@ G, 2026-11-25: "see the effect with a button in the snp card ... on demand from 
 drawer and the variant page) has a section 'Predicted allele effect' with one button for the sequence models of the
 release's assembly (`lib/models.yaml`: the ChromBPNet models of gill, liver, brain, ovary and testis for Ssal_v3.1, G
 2026-11-25 to 2026-11-28; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
-the result replaces it, a row per model: whether the alt allele is predicted more or less accessible, by the mean of the
-model's five fold models (G, 2026-11-29: DECISIONS #82, variant-scorer's summary across folds), with each fold model's
-change as a dot and the mean as a line under it; in an (i) bubble the log2 fold change and the folds' range, the held-out
-fold's rank among the model's 100,000 random public SNPs (the mean's own once the release has `background_mean.npz`),
-how peak-like the place is, and the p-value against the model's shuffled null once the release has `null.npz` (P < 0.01
-marked, #81; docs/CHROMBPNET.md "Significance"); and a figure of the predicted signal with each allele (the model's
-1,000 bp as an 11-bp running mean, and 75 bp either side of the SNP base by base). It is shown, never counted in a tier,
-and works for any SNP, in the release's score layer or not.
+the result replaces it, a row per model (G, 2026-11-30: one row each, so that it holds every model once all are
+trained): each of the model's five fold models' log2 fold change as a dot and their mean as a line, every row under one
+axis (the dots and lines in the place of the earlier bars of each allele's signal); whether the alt allele is predicted
+more or less accessible, by the mean (G, 2026-11-29: DECISIONS #82, variant-scorer's summary across folds); in the
+row's (i) bubble the log2 fold change and the folds' range, each allele's predicted signal, the held-out fold's rank
+among the model's 100,000 random public SNPs (the mean's own once the release has `background_mean.npz`), how
+peak-like the place is, the p-value against the model's shuffled null once the release has `null.npz` (P < 0.01
+marked, #81; docs/CHROMBPNET.md "Significance") and the model's source. The notes (how to read it, the method, the
+licence) are in the (i) at the top, and a closed fold, Profiles, holds each model's figure of the predicted signal with
+each allele (the model's 1,000 bp as an 11-bp running mean, and 75 bp either side of the SNP base by base). It is
+shown, never counted in a tier, and works for any SNP, in the release's score layer or not.
 
 - **The model's rules** are its release's own (`lib/predict.py`, after the release's `scorer/chrombpnet_predict.py`):
   both alleles in a 2,114-bp window, both strands averaged, every fold model and their mean (`--folds all`; the counts,

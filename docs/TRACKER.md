@@ -215,6 +215,14 @@ time, to stay inside the usage allowance). The research is done: [SCORING.md](SC
         docs/CHROMBPNET.md, "Significance". When the nulls are published, the card's predictions and the score
         layers show p (lib/predict.py reads `scorer/null.npz`; snpdata reads `pvalue` and `jsd_pvalue`). G chose
         P < 0.01 marked (#81) and the mean of five folds on the card and in the layers (#82), 2026-11-29
+  - [x] The card's predictions ready for every model (G, 2026-11-30: "plan to show the different fold tests from all
+        available models we'll have when all the training is finished. Replace the barplots with the dots and mean
+        lines for the fold changes"): a row per model, its five fold models' log2 fold changes as dots and their mean
+        as a line, every row under one axis; the notes in an (i) at the top, the profiles in a closed fold, the
+        button's label without the list of models
+  - [ ] When the 27 condition models are trained, a click runs 135 fold models: about 47 s on 4 cores (0.35 s each,
+        2026-11-29), and the first fetches about 3.4 GB of model files (125 MB a model). To decide then: all at once,
+        a tissue at a time, or the job's focus first
 - [ ] S7 Customisation: a supported own-weights file, named profiles, the rules stated in every export, and an
       enrichment-per-tier report from the user's own GWAS. Still to do: named profiles in the portal and the
       enrichment report
