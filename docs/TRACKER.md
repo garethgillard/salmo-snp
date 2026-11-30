@@ -10,7 +10,18 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
   the ImmunoMap, not the DevMap stages, no p-values): main has the six tissue models (brain, ovary, testis, liver,
   muscle, gill) and lists the three head kidney models, which run once the ChromBPNet chat publishes their scorer
   files. No data to rebuild: the releases of 2026-11-26 and their pools fit. Next: the tag v0.1.0, the image
-  published from Orion and installed on the server (docs/ORION.md "The first salmobase release").
+  published from Orion and installed on the server (docs/ORION.md "The first salmobase release"). The image of
+  main 252a4b0 builds (131 MB) and passes the smoke test in a cloud session; a cloud session cannot push the tag
+  (HTTP 403: only its own branch, and the API's git/tags path too), so G pushed it from his clone.
+  **The GitHub Release v0.1.0 exists since 2026-11-30** (the release workflow, run 46427524237: the checks, the three
+  wheels and constraints.txt, and `salmo-snp-0.1.0.docker.tar.gz`, 133 MB, sha256 94d1706c581d...). Checked from a
+  cloud session: it downloads from the release's address, matches its sha256, loads, ships the nine models, and passes
+  the smoke test. Next, in the Orion chat when G says: `publish_image.sh 0.1.0` (dry, then run), then the server's
+  first install (SALMOBASE.md "Install, once").
+  **On the NREC demo since 2026-11-30** (G: "You may deploy to NREC at the same time"; main 252a4b0, PR #50): health
+  ok (both species, genome local, the pool fits, the nine models with their packages), Known loci scored for salmon
+  (34 s) and trout (14 s); vgll3 Met54Thr predicted on the server by the six published models (the first time 2 min,
+  while the muscle model's files were fetched), the head kidney's three 'not published yet'.
 - **The NREC demo runs main 491afef since 2026-11-29** (G: "OK to merge and deploy on the NREC"; the checkout's
   deploy, PRs #48 and #49): the predictions in an (i) bubble, the mean of five fold models with the folds as dots,
   the one-line install from the repository's root, and the GWAS results' Association and Locus tabs (no Overview).
