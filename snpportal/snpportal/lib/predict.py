@@ -46,6 +46,11 @@ class NotScored(Exception):
     """The model has no prediction for this variant: the message says why."""
 
 
+class NotPublished(Unavailable):
+    """The model is trained, but its scorer (scorer/manifest.json and the files it names) is not published yet: it
+    is listed in models.yaml ahead of them (G, 2026-11-30: the ImmunoMap's models), and works once they are there."""
+
+
 def models(assembly):
     """The models published for an assembly, as models.yaml lists them ([] for an assembly without any)."""
     return list((yaml.safe_load(MODELS.read_text(encoding="utf-8")) or {}).get(assembly) or [])
@@ -71,29 +76,45 @@ def download(url, target):
             out.write(chunk)
 
 
+def listed(sums):
+    """{file: sha256} of a model release's SHA256SUMS."""
+    return {line.split()[1].removeprefix("./"): line.split()[0] for line in sums.read_text().splitlines() if len(line.split()) == 2}
+
+
+def unlisted(name, want):
+    """Raise when the model's release does not list `name`: NotPublished for a scorer not published yet."""
+    if name not in want:
+        if name == "scorer/manifest.json":
+            raise NotPublished("not published yet")
+        raise Unavailable(f"{name} is not among the model's published files")
+
+
 def fetch(model, folder, name):
     """The model's file `name` (as in its release: scorer/fold_2.onnx) under `folder`, fetched on first use from the
     model's `url` and checked against the release's SHA256SUMS. On the server that publishes the model
     (SNPSCORE_SALMOBASE: snpscore.bbi.local) it is the published file itself, where it is."""
-    served = bbi.local(model["url"].rstrip("/") + "/" + name)
+    base = model["url"].rstrip("/") + "/"
+    served = bbi.local(base + name)
     if "://" not in served:
         return Path(served)
+    here = bbi.local(base + "SHA256SUMS")
+    if "://" not in here:  # on the server that publishes the model: its own list says what is published, no request
+        unlisted(name, listed(Path(here)))
     folder = Path(folder)
     target = folder / name
     if target.exists():
         return target
-    base = model["url"].rstrip("/") + "/"
     if not base.startswith("https://"):
         raise Unavailable(f"The model's address is not https: {base}")
     try:
         folder.mkdir(parents=True, exist_ok=True)
         sums = folder / "SHA256SUMS"
-        if not sums.exists():
+        want = listed(sums) if sums.exists() else {}
+        if name not in want:  # not read yet, or published since this install read the list (a scorer added later)
             download(base + "SHA256SUMS", sums.with_name("SHA256SUMS.part"))
             sums.with_name("SHA256SUMS.part").rename(sums)
-        want = {line.split()[1].removeprefix("./"): line.split()[0] for line in sums.read_text().splitlines() if len(line.split()) == 2}
-        if name not in want:
-            raise Unavailable(f"{name} is not among the model's published files")
+            want = listed(sums)
+        unlisted(name, want)
         target.parent.mkdir(parents=True, exist_ok=True)
         part = target.with_name(target.name + ".part")
         download(base + name, part)

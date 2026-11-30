@@ -25,8 +25,9 @@ def sequence(chrom, start, end):
 
 def test_registry():
     found = {m["name"]: m for m in predict.models("Ssal_v3.1")}
-    assert list(found) == ["chrombpnet_gill", "chrombpnet_liver",  # the liver model too (G, 2026-11-26)
-                           "chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis"]  # and these (G, 2026-11-28)
+    assert list(found) == ["chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis", "chrombpnet_liver",  # the tissues'
+                           "chrombpnet_muscle", "chrombpnet_gill", "chrombpnet_head_kidney_pbs",  # order, and the ImmunoMap
+                           "chrombpnet_head_kidney_polyic", "chrombpnet_head_kidney_vibrio"]  # (G, 2026-11-30)
     for m in found.values():
         assert m["url"].startswith("https://salmobase.org/") and m["direction"] == ["more accessible", "less accessible"]
     assert predict.models("USDA_OmykA_1.1") == []  # no model for rainbow trout yet: its cards have no button
@@ -56,6 +57,33 @@ def test_fetch_checks_the_files(tmp_path, monkeypatch):
     monkeypatch.setattr(predict, "download", offline)
     with pytest.raises(predict.Unavailable, match="could not be fetched from example.org"):
         predict.fetch(TOY, tmp_path / "elsewhere", "scorer/a.bin")
+
+
+def test_a_scorer_published_later(tmp_path, monkeypatch):
+    """A model listed before its scorer is published (G, 2026-11-30: the ImmunoMap's) is 'not published yet', and
+    works once it is: the list of checksums read before is read again for a file it does not name."""
+    files = {"SHA256SUMS": b"", "scorer/manifest.json": b"{}"}
+
+    def download(url, target):
+        target.write_bytes(files[url.removeprefix(TOY["url"])])
+    monkeypatch.setattr(predict, "download", download)
+    with pytest.raises(predict.NotPublished, match="not published yet"):
+        predict.fetch(TOY, tmp_path, "scorer/manifest.json")
+    files["SHA256SUMS"] = f"{hashlib.sha256(b'{}').hexdigest()}  ./scorer/manifest.json\n".encode()  # published since
+    assert predict.fetch(TOY, tmp_path, "scorer/manifest.json").read_bytes() == b"{}"
+    # on the server that publishes the model (SNPSCORE_SALMOBASE): its own list there, with no request
+    share = tmp_path / "share"
+    published = share / "datasets" / "chrombpnet" / "v1" / "Toy"
+    published.mkdir(parents=True)
+    (published / "SHA256SUMS").write_text("")
+    monkeypatch.setenv("SNPSCORE_SALMOBASE", str(share))
+    monkeypatch.setattr(predict, "download", lambda url, target: pytest.fail(f"asked for {url}"))
+    served = {**TOY, "url": "https://salmobase.org/datafiles/datasets/chrombpnet/v1/Toy/"}
+    with pytest.raises(predict.NotPublished):
+        predict.fetch(served, tmp_path / "elsewhere", "scorer/manifest.json")
+    (published / "scorer").mkdir()
+    (published / "scorer" / "manifest.json").write_text("{}")
+    assert predict.fetch(served, tmp_path / "elsewhere", "scorer/manifest.json") == published / "scorer" / "manifest.json"
 
 
 def test_without_the_packages(monkeypatch):
@@ -154,7 +182,7 @@ def test_the_mean_of_the_folds(tmp_path):
 @pytest.mark.skipif(not (os.environ.get("SNPPORTAL_MODEL_TEST") and os.environ.get("SNPPORTAL_MODEL_GENOME")),
                     reason="set SNPPORTAL_MODEL_TEST (a folder for the models' files) and SNPPORTAL_MODEL_GENOME (Ssal_v3.1 fa.gz)")
 @pytest.mark.parametrize("name", ["chrombpnet_gill", "chrombpnet_liver", "chrombpnet_brain", "chrombpnet_ovary",
-                                  "chrombpnet_testis"])
+                                  "chrombpnet_testis", "chrombpnet_muscle"])
 def test_the_models_themselves(name):
     """Each ChromBPNet model on 10 of its release's own test SNPs: this module's scores are variant-scorer's."""
     from pathlib import Path

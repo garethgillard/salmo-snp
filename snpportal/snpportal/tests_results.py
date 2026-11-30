@@ -441,8 +441,9 @@ class ResultsTest(SimpleTestCase):
     def test_predict_on_demand(self):
         """The card's button for the sequence models (G, 2026-11-25; one button for gill and liver, the effect first:
         G, 2026-11-26): offered for a SNP of an assembly that has models; its address names the job's row and never the
-        position; the result replaces the button. The models themselves are lib.predict's (tests/test_predict.py): a
-        stand-in here."""
+        position; the result replaces the button: a row per model, its fold models as dots and their mean as a line
+        under one axis, the notes in an (i) above them and the profiles in a fold (G, 2026-11-30). The models
+        themselves are lib.predict's (tests/test_predict.py): a stand-in here."""
         from . import predict
         from .lib import predict as lp
         chrom, pos, ref, alt = jobs.connect([self.d]).execute(
@@ -452,7 +453,10 @@ class ResultsTest(SimpleTestCase):
         self.assertNotIn(str(pos), url)
         with mock.patch.object(lp, "missing_packages", lambda: []):
             card = self.client.get(card_url, HTTP_HX_REQUEST="true").content.decode()
-        self.assertIn("Predict with ChromBPNet (gill, liver, brain, ovary, testis)", card)  # one button, every model
+        self.assertIn('title="Brain, ovary, testis, liver, muscle, gill, head kidney PBS, head kidney poly I:C, head kidney Vibrio: '
+                      'each allele', card)  # one button, every model, in the tissues' order
+        self.assertIn(">Predict with ChromBPNet</button>", card)
+        self.assertNotIn("some seconds (longer", card)  # no text beside it (G, 2026-11-30)
         self.assertIn(f'hx-get="{url}"', card)
         self.assertIn('hx-select="unset"', card)  # the Table's drawer inherits the results page's hx-select
         with mock.patch.object(lp, "missing_packages", lambda: ["onnxruntime"]):  # the base install: no button, but how to get one
@@ -468,25 +472,38 @@ class ResultsTest(SimpleTestCase):
 
         def stand_in(model, folder, sequence, chrom, pos, ref, alt, threads=1, folds="heldout"):
             asked.append((model["name"], Path(folder).parts[-2:], chrom, pos, ref, alt, folds))
+            if "head_kidney" in model["name"]:  # trained, its scorer not on salmobase yet (2026-11-30)
+                raise lp.NotPublished("not published yet")
             return canned
         predict._CACHE.clear()
         with mock.patch.object(lp, "predict", stand_in):
             page = self.client.get(url, HTTP_HX_REQUEST="true").content.decode()
             again = self.client.get(url, HTTP_HX_REQUEST="true").content.decode()  # from this process's memory
-        self.assertEqual(asked, [(m, (m, "v1"), chrom, pos, ref, alt, "all") for m in ("chrombpnet_gill", "chrombpnet_liver",  # every fold
-                                                                                       "chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis")])
+        pending = ["chrombpnet_head_kidney_pbs", "chrombpnet_head_kidney_polyic", "chrombpnet_head_kidney_vibrio"]
+        self.assertEqual(asked[:9], [(m, (m, "v1"), chrom, pos, ref, alt, "all") for m in (  # every fold of every model
+            "chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis", "chrombpnet_liver", "chrombpnet_muscle", "chrombpnet_gill",
+            *pending)])
+        self.assertEqual([a[0] for a in asked[9:]], pending)  # the others from memory; these asked again, till published
         self.assertEqual(page, again)
         for text in ('<th scope="row">Gill</th>', '<th scope="row">Liver</th>', '<th scope="row">Brain</th>', '<th scope="row">Ovary</th>',
-                     '<th scope="row">Testis</th>', "↓ 14%</strong> less accessible",  # the effect first
+                     '<th scope="row">Testis</th>', '<th scope="row">Muscle</th>',
+                     '<th scope="row">Head kidney poly I:C</th>\n    <td colspan="2" class="sp-muted">not published yet</td>',
+                     '↓ 14%</strong> <span class="sp-predict-way">less accessible',  # the effect first
                      "Tn5 bias not fully removed",  # the ovary model's caveat, from its model card
-                     f"43 predicted cuts with {ref}, 37 with {alt}", "a peak like the model&#x27;s top 90%",
-                     "log2 -0.21, the mean of the 5 fold models (-0.30 to -0.14); the held-out fold&#x27;s change: top 1% of random SNPs",
+                     "a peak like the model&#x27;s top 90%",
+                     f"log2 -0.21, the mean of the 5 fold models (-0.30 to -0.14); predicted signal 43 with {ref}, 37 with {alt}; "
+                     "the held-out fold&#x27;s change: top 1% of random SNPs",
                      "p = 0.004 against the model&#x27;s shuffled null", '<span class="sp-sig"',  # P < 0.01 marked (#81)
                      "its 5 fold models: -19%, -16%, -13%, -11%, -9%; the line, their mean: -14%",  # G: the mean as a line among them
                      "not counted in the tier", "on this server for this SNP alone"):
             self.assertIn(text, page)
         self.assertIn('<span class="sp-tip-box" role="tooltip">log2 -0.21, the mean', page)  # in an (i) bubble (G, 2026-11-29)
-        self.assertEqual(len(svgs(page)), 15)  # per model: the two alleles' bars, the folds' strip and the profiles, valid SVGs
+        self.assertEqual(len(svgs(page)), 13)  # the axis, then per model run the folds' strip and the profiles, valid SVGs
+        self.assertNotIn('class="sp-bars"', page)  # the dots and lines in the place of the bars (G, 2026-11-30)
+        self.assertNotIn("Tn5 cuts", page)
+        self.assertLess(page.index("not counted in the tier"), page.index("<tbody>"))  # the notes in the (i) at the top
+        self.assertIn('<details class="sp-fold sp-predict-profiles"><summary>Profiles', page)  # closed
+        self.assertLess(page.index("</table>"), page.index("sp-predict-profiles"))
         self.assertIn(palette.EFFECTS["down"], page)
         with mock.patch.object(lp, "predict", stand_in):  # one model alone, by its name
             one = self.client.get(reverse("snpportal:predict_job", args=[self.key, 0, "chrombpnet_gill"]), HTTP_HX_REQUEST="true").content.decode()

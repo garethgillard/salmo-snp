@@ -326,17 +326,21 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 /* two columns that run on their own (G, 2026-11-28): the title over the inputs; at the right, from the title's line,
    the examples, Your results and Your panels. Along the bottom, where results are kept: the page fills the window,
    so that line sits just above the footer. */
-.sp-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; margin-top: 1.75rem; }
+.sp-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; margin-top: .75rem; }
 .sp .sp-home-title .sp-page-header { margin: 0; }
-.sp .sp-home-foot { align-self: end; margin: 0; padding-top: 1rem; }
-@media (min-width: 992px) {
+.sp .sp-home-foot { align-self: end; margin: 0; padding-top: .25rem; }
+@media (min-width: 992px) {  /* the footer in view (G, 2026-11-30): the page fills the window, and the lists at the right
+     scroll inside their column instead of making the page longer (contain: size, so they add no height to it) */
+  .sp-main:has(.sp-home) { padding-bottom: .5rem; }
   .sp-main:has(.sp-home), .sp-main:has(.sp-home) > .sp-wrap { display: flex; flex-direction: column; }
   .sp-main:has(.sp-home) > .sp-wrap { flex: 1 0 auto; width: 100%; }
   .sp-home { flex: 1 0 auto; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); grid-template-rows: auto 1fr auto;
-    column-gap: calc(8.333% + 2.5rem); row-gap: 2.5rem; }
+    column-gap: calc(8.333% + 2.5rem); row-gap: 1rem; }
   .sp-home-title { grid-area: 1 / 1; }
   .sp-home-inputs { grid-area: 2 / 1; }
-  .sp-home-side { grid-area: 1 / 2 / 3 / 3; }
+  .sp-home-side { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; min-height: 0; contain: size; overflow: hidden; }
+  .sp-home-side > * { flex: none; }
+  .sp-home-side > .sp-mine { flex: 0 1 auto; min-height: 3.5rem; max-height: none; }
   .sp-home-foot { grid-area: 3 / 1 / 4 / 3; }
 }
 /* the inputs: one underline row of tabs, scrolling sideways on a phone rather than wrapping */
@@ -345,18 +349,18 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 @media (max-width: 575.98px) {  /* the row runs on past the screen's edge: fade it there, with room to scroll the last tab clear */
   .sp-inputs .nav-tabs { padding-right: 2.5rem; mask-image: linear-gradient(to left, transparent, var(--sp-ink) 2.5rem); }
 }
-.sp-drop { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border: 2px dashed var(--sp-line-2);
+.sp-drop { display: flex; align-items: center; gap: 1rem; padding: .75rem 1.25rem; border: 2px dashed var(--sp-line-2);
   border-radius: var(--sp-radius); background: var(--sp-grey-50); }
 .sp-drop > .sp-i { width: 1.6rem; height: 1.6rem; color: var(--sp-muted); }
 .sp-drop .form-label, .sp-or { margin-bottom: .4rem; color: var(--sp-ink); font-weight: 600; }
 .sp-drop.over { border-color: var(--sp-ink-2); background: var(--sp-white); }
-.sp-or { display: block; margin-top: 1.25rem; }
+.sp-or { display: block; margin-top: 1rem; }
 .sp textarea.sp-paste { resize: vertical; font-family: var(--sp-mono); font-size: var(--sp-fs-sm); }
 .sp-hint { margin: .4rem 0 0; color: var(--sp-ink-2); font-size: var(--sp-fs-sm); }
 .sp .sp-positions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin-top: .75rem; }
 .sp .sp-positions label { color: var(--sp-ink); font-size: var(--sp-fs-sm); font-weight: 600; }  /* as Name (G) */
 /* the end of each input: Name, its box, and the Score button at the right, in one row */
-.sp-go-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; margin-top: 1.25rem; }
+.sp-go-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .6rem; margin-top: 1rem; }
 .sp-go-row label { color: var(--sp-ink); font-size: var(--sp-fs-sm); font-weight: 600; }
 .sp-go-row input { flex: 1 1 12rem; max-width: 22rem; }
 /* the Score button: on hover or keyboard focus a thin ring of the score bands' blues turns slowly round its edge, with a
@@ -629,9 +633,15 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-cs-note { color: var(--sp-muted); font-size: var(--sp-fs-sm); font-weight: 400; }
 .sp-cs .sp-more > summary { padding: .45rem 0; color: var(--sp-ink-2); font-weight: 500; }  /* folds inside a section: lighter */
 .sp-cs-h4 { margin: .6rem 0 .3rem; font-size: var(--sp-fs-sm); font-weight: 600; }
-.sp-predict { margin-bottom: .5rem; }
-.sp-predict p { margin: .3rem 0 0; }
-.sp-predict .sp-folds { display: block; margin-top: .15rem; }  /* the fold models' changes under the mean's (G, 2026-11-29) */
+/* the card's predictions (G, 2026-11-30): a row per model, its fold models' dots and their mean's line under one axis */
+.sp-predict { margin-bottom: .35rem; border-collapse: collapse; }
+.sp-predict :is(th, td) { padding: .1rem .7rem .1rem 0; vertical-align: middle; }
+.sp-predict thead th { padding-bottom: 0; vertical-align: bottom; }
+.sp-predict thead .sp-predict-axis { font-weight: 400; }  /* the axis's words, not bold as the header's */
+.sp-predict tbody th { white-space: nowrap; }
+.sp-predict .sp-folds { display: block; width: 15rem; height: auto; }  /* the strips and their axis: one width, one scale */
+@media (max-width: 575.98px) { .sp-predict .sp-folds { width: 9.5rem; } .sp-predict-way { display: none; } }  /* one line a row: the arrow says which way */
+.sp-predict-profiles { margin-top: .2rem; }
 .sp-sig { padding: 0 .3rem; border: 1px solid var(--sp-line-2); border-radius: .25rem; color: var(--sp-ink); font-size: var(--sp-fs-xs);
   white-space: nowrap; }  /* P < 0.01 against the model's shuffled null (DECISIONS #81) */
 .sp-flank-row { display: flex; align-items: center; gap: .35rem; margin-bottom: .5rem; }

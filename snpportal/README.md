@@ -419,16 +419,21 @@ volume keeps the data and your results).
 
 G, 2026-11-25: "see the effect with a button in the snp card ... on demand from the server". The SNP card (the Table's
 drawer and the variant page) has a section 'Predicted allele effect' with one button for the sequence models of the
-release's assembly (`lib/models.yaml`: the ChromBPNet models of gill, liver, brain, ovary and testis for Ssal_v3.1, G
-2026-11-25 to 2026-11-28; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
-the result replaces it, a row per model: whether the alt allele is predicted more or less accessible, by the mean of the
-model's five fold models (G, 2026-11-29: DECISIONS #82, variant-scorer's summary across folds), with each fold model's
-change as a dot and the mean as a line under it; in an (i) bubble the log2 fold change and the folds' range, the held-out
-fold's rank among the model's 100,000 random public SNPs (the mean's own once the release has `background_mean.npz`),
-how peak-like the place is, and the p-value against the model's shuffled null once the release has `null.npz` (P < 0.01
-marked, #81; docs/CHROMBPNET.md "Significance"); and a figure of the predicted signal with each allele (the model's
-1,000 bp as an 11-bp running mean, and 75 bp either side of the SNP base by base). It is shown, never counted in a tier,
-and works for any SNP, in the release's score layer or not.
+release's assembly (`lib/models.yaml`: the ChromBPNet models of brain, ovary, testis, liver, muscle and gill for
+Ssal_v3.1, G 2026-11-25 to 2026-11-30, and the ImmunoMap's head kidney after PBS, poly I:C and Vibrio, listed before
+their `scorer/` files are published: their rows say 'not published yet' until the files are on salmobase, then they
+run with no new version; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
+the result replaces it, a row per model (G, 2026-11-30: one row each, so that it holds every model once all are
+trained): each of the model's five fold models' log2 fold change as a dot and their mean as a line, every row under one
+axis (the dots and lines in the place of the earlier bars of each allele's signal); whether the alt allele is predicted
+more or less accessible, by the mean (G, 2026-11-29: DECISIONS #82, variant-scorer's summary across folds); in the
+row's (i) bubble the log2 fold change and the folds' range, each allele's predicted signal, the held-out fold's rank
+among the model's 100,000 random public SNPs (the mean's own once the release has `background_mean.npz`), how
+peak-like the place is, the p-value against the model's shuffled null once the release has `null.npz` (P < 0.01
+marked, #81; docs/CHROMBPNET.md "Significance") and the model's source. The notes (how to read it, the method, the
+licence) are in the (i) at the top, and a closed fold, Profiles, holds each model's figure of the predicted signal with
+each allele (the model's 1,000 bp as an 11-bp running mean, and 75 bp either side of the SNP base by base). It is
+shown, never counted in a tier, and works for any SNP, in the release's score layer or not.
 
 - **The model's rules** are its release's own (`lib/predict.py`, after the release's `scorer/chrombpnet_predict.py`):
   both alleles in a 2,114-bp window, both strands averaged, every fold model and their mean (`--folds all`; the counts,
@@ -443,8 +448,9 @@ and works for any SNP, in the release's score layer or not.
   two small reference files, and 25 MB for each of the five fold models), checked against
   the release's SHA256SUMS, and kept in `models/` beside the results folder (`SNPPORTAL_MODELS_DIR`). The SNP goes
   nowhere, and a job's SNP is named in the button's address by its job and row only.
-- **Cost**: a fold model takes about 0.35 s on 4 cores and 0.85 s on one, and 150 MB while it runs; the five salmon
-  models' 25 fold models about 9 s on 4 cores (2026-11-29); one prediction at a time in a process. The last results stay in the process's memory, nothing is written.
+- **Cost**: a fold model takes about 0.35 s on 4 cores and 0.85 s on one, and 150 MB while it runs; the six published
+  salmon models' 30 fold models about 11 s on 4 cores, the nine's 45 about 16 s (2026-11-30); one prediction at a time
+  in a process; the first fetches about 130 MB a model. The last results stay in the process's memory, nothing is written.
   `/snp/health/` says under `predict` which models the assembly has and whether the packages are installed.
 
 ## Breeder tools: assay QC, panel designer, chip comparison, exports

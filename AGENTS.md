@@ -322,8 +322,10 @@ Decided:
   then "The ChromBPNet needs to focus on effect too, make it obvious the size difference in the atac peak, not just
   p-value significance of it"): lib/models.yaml has the liver model (salmobase datafiles chrombpnet/AtlanticSalmon/
   v1/Liver/); the card's one Predict button runs every model of the assembly, a row each: the predicted ATAC signal
-  with each allele as bars on one scale, the change in percent and log2, then the rank and how peak-like the place
-  is; the text is shorter. Everywhere a ChromBPNet score shows, the size of the change comes first: the Table's
+  with each allele as bars on one scale (replaced by the five fold models' dots and their mean's line under one axis,
+  G 2026-11-30: "Replace the barplots with the dots and mean lines for the fold changes"; the notes in an (i) at the
+  top, the profiles in a fold), the change in percent and log2, then the rank and how peak-like the place is; the
+  text is shorter. Everywhere a ChromBPNet score shows, the size of the change comes first: the Table's
   Scores column and the card ('↓ 14% · top 1%'), and the Locus browser's ticks, whose height is now the size of the
   change (|log2 fold change|, square-root scaled, full at 0.5: browser.EFFECT_FULL), not the rank. Own rules can
   count a score layer from a least change as well as a rank (variant_scores {percentile, min_score}).
@@ -385,6 +387,16 @@ Decided:
   Then (G, 2026-11-29: "go with your recommendations for 81 and 82"): the p-value of |logFC| is shown and P < 0.01 marked (#81); the card and the score layers use the
   mean of the five fold models, with the geometric mean of their p-values, and the benchmark keeps the held-out fold
   (#82). This amends the gill layer's held-out-fold scoring (2026-11-25) from its next scoring on.
+- The first release, 0.1.0 (G, 2026-11-30: "set up for a first release version that has the chrombpnet predictions,
+  but just for the tissues and immunomap, not the dev stages that we are waiting on. It'll also not have the p-values
+  yet ... get a build at this stage ready to push to salmobase"): main of 2026-11-30 with the data releases of
+  2026-11-26 as published (nothing to rebuild: their pools fit snpscore 0.1.0 and the rules), deployed on salmobase
+  as the Docker image of the tag v0.1.0 (docs/ORION.md "The first salmobase release"). The card's Predict button runs
+  the models of brain, ovary, testis, liver, muscle and gill, and the ImmunoMap's head kidney after PBS, poly I:C and
+  Vibrio once the ChromBPNet chat publishes their scorer files (listed now, 'not published yet' until then; no new
+  version needed); not the DevMap stages; no p-values. The version stays 0.1.0 while the published pools are used: a
+  pool records the snpscore version it was made with, so a new version makes every published pool stale until Orion
+  builds new ones.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.

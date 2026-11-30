@@ -40,8 +40,10 @@ class HealthTest(SimpleTestCase):
                 h = self.client.get(reverse("snpportal:health")).json()
                 self.assertEqual((h["status"], h["release"]["ok"], h["results"]["writable"]), ("ok", True, True))
                 self.assertEqual(h["queue"]["queued"], 0)
-                self.assertEqual(h["predict"]["models"], ["chrombpnet_gill", "chrombpnet_liver", "chrombpnet_brain",
-                                                          "chrombpnet_ovary", "chrombpnet_testis"])  # the card's Predict button: this assembly's models,
+                self.assertEqual(h["predict"]["models"], ["chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis",
+                                                          "chrombpnet_liver", "chrombpnet_muscle", "chrombpnet_gill",
+                                                          "chrombpnet_head_kidney_pbs", "chrombpnet_head_kidney_polyic",
+                                                          "chrombpnet_head_kidney_vibrio"])  # the card's Predict button: this assembly's models,
                 self.assertIn(h["predict"]["packages"], (True, False))  # and whether numpy and onnxruntime are installed here
                 call_command("check")  # an intact release passes
                 handler, root = Collect(), logging.getLogger()

@@ -5,7 +5,19 @@ sections after it record what was built (ticked when built and tested), and thei
 Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DECISIONS.md) (ask, don't decide).
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
-## Where things stand (2026-11-28)
+## Where things stand (2026-11-30)
+- **The first release, 0.1.0, is ready for salmobase** (G, 2026-11-30: the ChromBPNet predictions of the tissues and
+  the ImmunoMap, not the DevMap stages, no p-values): main has the six tissue models (brain, ovary, testis, liver,
+  muscle, gill) and lists the three head kidney models, which run once the ChromBPNet chat publishes their scorer
+  files. No data to rebuild: the releases of 2026-11-26 and their pools fit. Next: the tag v0.1.0, the image
+  published from Orion and installed on the server (docs/ORION.md "The first salmobase release").
+- **The NREC demo runs main 491afef since 2026-11-29** (G: "OK to merge and deploy on the NREC"; the checkout's
+  deploy, PRs #48 and #49): the predictions in an (i) bubble, the mean of five fold models with the folds as dots,
+  the one-line install from the repository's root, and the GWAS results' Association and Locus tabs (no Overview).
+  The smoke test: health ok (release atlantic_salmon-Ssal_v3.1-2026-11-26, both species, genome local, the pool
+  fits, the five models with their packages), Known loci scored for salmon (37 s) and trout (13 s). The GWAS
+  example, scored on the demo in 148 s, showed the four tabs, every figure of the Association tab, the Locus tab's
+  plot and credible set, and the old regional-plot address redirected to the Locus tab; it was then deleted.
 - **Releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26 are named in
   serve.py** (G, 2026-11-28: "Now we need to add in the latest data that is on salmobase"; built on Orion and
   published on 2026-11-26: [ORION.md](ORION.md) "The latest build"): G's scoring rules with the `cne` layer, pools with coding consequences, the benchmark's v0.1 check passing (eQTL leads in tiers 1-2:
@@ -208,6 +220,14 @@ time, to stay inside the usage allowance). The research is done: [SCORING.md](SC
         docs/CHROMBPNET.md, "Significance". When the nulls are published, the card's predictions and the score
         layers show p (lib/predict.py reads `scorer/null.npz`; snpdata reads `pvalue` and `jsd_pvalue`). G chose
         P < 0.01 marked (#81) and the mean of five folds on the card and in the layers (#82), 2026-11-29
+  - [x] The card's predictions ready for every model (G, 2026-11-30: "plan to show the different fold tests from all
+        available models we'll have when all the training is finished. Replace the barplots with the dots and mean
+        lines for the fold changes"): a row per model, its five fold models' log2 fold changes as dots and their mean
+        as a line, every row under one axis; the notes in an (i) at the top, the profiles in a closed fold, the
+        button's label without the list of models
+  - [ ] When the 27 condition models are trained, a click runs 135 fold models: about 47 s on 4 cores (0.35 s each,
+        2026-11-29), and the first fetches about 3.4 GB of model files (125 MB a model). To decide then: all at once,
+        a tissue at a time, or the job's focus first
 - [ ] S7 Customisation: a supported own-weights file, named profiles, the rules stated in every export, and an
       enrichment-per-tier report from the user's own GWAS. Still to do: named profiles in the portal and the
       enrichment report

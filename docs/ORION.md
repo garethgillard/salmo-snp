@@ -17,24 +17,32 @@ from the repo and serve the data by syncing it to salmobase."
 the `cne` layer, the pools with the genome, the benchmark's check) is built, published and, since 2026-11-28, named in
 serve.py: releases `atlantic_salmon-Ssal_v3.1-2026-11-26` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26` ("The latest
 build", below). What waits for a build, each when G says:
-- **More ChromBPNet score layers.** salmobase has salmon models of liver (2026-11-26), brain, ovary and testis
+- **More ChromBPNet score layers.** salmobase has salmon models of liver (2026-11-26), brain, ovary, testis and muscle
   (2026-11-27 and 28) beside gill's, in `datafiles/datasets/chrombpnet/AtlanticSalmon/v1/`, and the card's Predict
-  button runs all five for one SNP (lib/models.yaml). None of the four has a `scores/` file yet, so `chrombpnet_gill`
-  is the only score layer. A layer per model needs its scores of the release's SNPs first (as for gill: the SNPs in
+  button runs all six for one SNP (lib/models.yaml). The ImmunoMap's three head kidney models (`HeadKidney_invivo_pbs`,
+  `_polyIC`, `_vibrio`) are trained there (their folds and QC, 2026-11-30) and listed in lib/models.yaml, but have no
+  `scorer/` yet: the card says 'not published yet' for them until the ChromBPNet chat publishes it (G asked for it
+  first, 2026-11-30). None of the five has a `scores/` file yet, so `chrombpnet_gill` is the only score layer. A layer per model needs its scores of the release's SNPs first (as for gill: the SNPs in
   the model's own training peaks, "What it needed" under "The build before"), then an entry in layers.yaml, shown and
   not counted. The ovary model's own card finds its Tn5 bias not fully removed (at most 0.005, where ChromBPNet's test
-  asks below 0.003). A head kidney model (`HeadKidney_invivo_pbs`) was in progress there on 2026-11-28: its folder
-  had no scorer and no benchmark yet.
+  asks below 0.003), and the muscle model's in four of its five folds (at most 0.003).
 - The score layers' p-values against a shuffled null (G, 2026-11-29; [CHROMBPNET.md](CHROMBPNET.md), "Significance"):
   the `pvalue` and `jsd_pvalue` columns of the score files, once the ChromBPNet chat hands them back. A release takes
   them when snpdata reads them.
 - The missense run ([MISSENSE.md](MISSENSE.md)), the ChromBPNet scores of every public site, and allelic imbalance in
   the 12 fish (the tests that decide DECISIONS #53 and #58).
 
-The salmobase release, still to come on 2026-11-28 (no vX.Y.Z tag and no image on salmobase yet): once G tags a
-version, the release workflow builds the wheels and the Docker image, this chat publishes the image beside the
-releases (`snpportal/deploy/publish_image.sh`; SALMOBASE.md "Working from Orion") and installs it on the server from
-there (SALMOBASE.md "Install, once"), each step when G says.
+**The first salmobase release, 0.1.0** (G, 2026-11-30: "a first release version that has the chrombpnet predictions,
+but just for the tissues and immunomap, not the dev stages ... not the p-values yet"): the code of main from
+2026-11-30, with the data releases `atlantic_salmon-Ssal_v3.1-2026-11-26` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26`
+as published (no data to rebuild: their pools fit its rules and snpscore 0.1.0), the card's ChromBPNet predictions of
+brain, ovary, testis, liver, muscle and gill, and of the head kidney's three ImmunoMap models as soon as the ChromBPNet
+chat publishes their `scorer/` (no new version needed for them). The version stays 0.1.0 on purpose: a pool records
+the snpscore version it was made with, so another version would make every published pool stale. The steps, each
+when G says: G tags `v0.1.0` on main; the release workflow builds the wheels and the Docker image and attaches them to
+the GitHub Release; this chat publishes the image beside the releases (`MODE=dry`, then `MODE=run bash
+snpportal/deploy/publish_image.sh 0.1.0`; SALMOBASE.md "Working from Orion") and installs it on the server from there
+(SALMOBASE.md "Install, once").
 
 **The steps**, the same for every build (the commands are for `snpdata/` in the clone `~/git/salmo-snp`):
 

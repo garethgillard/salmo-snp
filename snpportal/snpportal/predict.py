@@ -49,10 +49,12 @@ def buttons(snp, url):
 
 
 def label_parts(found):
-    """('ChromBPNet', 'gill, liver'): the models' common name and what tells them apart."""
+    """('ChromBPNet', 'gill, liver, head kidney PBS'): the models' common name and what tells them apart (the first
+    letter in lower case, so that PBS and Vibrio keep theirs)."""
     labels = [m["label"] for m in found]
     family = labels[0].split()[0] if all(x.split()[0] == labels[0].split()[0] for x in labels) else ""
-    return family or "the sequence models", ", ".join(x[len(family):].strip().lower() or x for x in labels)
+    lower = lambda text: text[:1].lower() + text[1:]
+    return family or "the sequence models", ", ".join(lower(x[len(family):].strip()) or x for x in labels)
 
 
 def share(x):
@@ -71,13 +73,13 @@ def percent(effect):
     return f"{change:+.0f}%" if abs(change) >= 1 else f"{change:+.1f}%"
 
 
-def result(model, p, ref, alt, scale, fold_scale=FOLD_SCALE):
+def result(model, p, ref, alt, fold_scale=FOLD_SCALE):
     """What the result shows of one prediction `p` (lib.predict.predict) for the row's alleles ref>alt, the effect
     first (G, 2026-11-26: "make it obvious the size difference in the atac peak, not just p-value significance of
-    it"): the predicted signal with each allele as bars on `scale`, the change in percent, the five fold models' changes
-    as dots with their mean as a line on `fold_scale` (G, 2026-11-29), and in an (i) bubble its log2, the folds' range,
-    its rank, the peak and the p-value against the model's shuffled null (when the release has one; P < 0.01 marked,
-    DECISIONS #81)."""
+    it"): the five fold models' changes as dots with their mean as a line on `fold_scale` (G, 2026-11-29; in the place
+    of the bars of each allele's signal, 2026-11-30), the change in percent, and in an (i) bubble its log2, the folds'
+    range, each allele's predicted signal, its rank, the peak, the p-value against the model's shuffled null (when the
+    release has one; P < 0.01 marked, DECISIONS #81) and the model's source; its profiles for the fold under the rows."""
     up = p["effect"] > 0
     words = model.get("direction") or ["higher", "lower"]
     colour = palette.EFFECTS["up" if up else "down"]
@@ -85,11 +87,12 @@ def result(model, p, ref, alt, scale, fold_scale=FOLD_SCALE):
     folds = p.get("fold_effects") or []
     by = f"the mean of the {len(folds)} fold models" if len(folds) > 1 else f"fold {p['fold']} model"
     title = f"{model['label']}: predicted signal with each allele at {p['chrom']}:{p['pos']:,}"
-    desc = (f"{model['label']} {p['version']} ({by}): predicted Tn5 cuts per base with the ref allele {p['ref']} "
+    desc = (f"{model['label']} {p['version']} ({by}): predicted signal per base with the ref allele {p['ref']} "
             f"and the alt allele {p['alt']}. A model's prediction, not a measurement.")
     detail = [f"log2 {results.score_number(p['effect'], sign=True)}"
               + (f", {by} ({results.score_number(min(folds), sign=True)} to {results.score_number(max(folds), sign=True)})"
-                 if len(folds) > 1 else "")]
+                 if len(folds) > 1 else ""),
+              f"predicted signal {p['ref_counts']:,.0f} with {p['ref']}, {p['alt_counts']:,.0f} with {p['alt']}"]
     if p.get("percentile") is not None:
         detail.append(f"{rank(p['percentile'])} of random SNPs")
     elif p.get("heldout_percentile") is not None:  # the mean has no percentiles until the release has them
@@ -99,17 +102,16 @@ def result(model, p, ref, alt, scale, fold_scale=FOLD_SCALE):
     pv = p.get("pvalue")
     if pv is not None:
         detail.append(f"p = {pv:.2g} against the model's shuffled null")
+    if model.get("source"):
+        detail.append(model["source"])
     return {"p": p, "up": up, "way": words[0 if up else 1] if p["effect"] else "the same", "arrow": "↑" if up else "↓" if p["effect"] else "",
             "change": f"{abs(change):.0f}%" if abs(change) >= 1 else f"{abs(change):.1f}%",  # the arrow and the words say which way
             "detail": "; ".join(detail), "significant": pv is not None and pv < SIGNIFICANT,
             "window": f"{len(p['ref_profile']):,}", "other_strand": f"{ref}>{alt}" if p["other_strand"] else "",
-            "strip": mark_safe(figures.fold_strip(folds, p["effect"], colour, fold_scale,
+            "strip": mark_safe(figures.fold_strip(folds or [p["effect"]], p["effect"], colour, fold_scale,
                                                   f"{model['label']}, its {len(folds)} fold models: "
-                                                  + ", ".join(percent(v) for v in folds) + f"; the line, their mean: {percent(p['effect'])}"))
-            if len(folds) > 1 else "",
-            "bars": mark_safe(figures.allele_bars(p["ref_counts"], p["alt_counts"], p["ref"], p["alt"], colour, scale,
-                                                  f"{model['label']}: {p['ref_counts']:,.0f} predicted cuts with {p['ref']}, "
-                                                  f"{p['alt_counts']:,.0f} with {p['alt']}")),
+                                                  + ", ".join(percent(v) for v in folds) + f"; the line, their mean: {percent(p['effect'])}"
+                                                  if len(folds) > 1 else f"{model['label']}: {percent(p['effect'])}")),
             "figure": mark_safe(figures.profiles(p["ref_profile"], p["alt_profile"], p["ref"], p["alt"], colour, title, desc))}
 
 
@@ -131,7 +133,9 @@ def run(model, chrom, pos, ref, alt):
 
 def fragment(request, name, chrom, pos, ref, alt):
     """The predictions of every model of the assembly (name 'all'), or of one, for one SNP: the HTML that replaces the
-    card's button. A row per model, the bars on one scale so that the tissues compare."""
+    card's button. A row per model, the fold strips on one scale under one axis so that the tissues compare (G,
+    2026-11-30: ready for a model per condition once they are trained); the notes in an (i) above the rows, the
+    profiles in a fold under them."""
     found = [m for m in lp.models(jobs.manifest().get("assembly", "")) if name in ("all", m["name"])]
     if not found:
         raise Http404("No such model for this assembly")
@@ -141,14 +145,15 @@ def fragment(request, name, chrom, pos, ref, alt):
             done.append((model, run(model, chrom, pos, ref, alt), None))
         except (lp.NotScored, lp.Unavailable) as e:
             done.append((model, None, str(e)))
-    scale = max([max(p["ref_counts"], p["alt_counts"]) for _, p, _ in done if p] or [0])
-    fold_scale = max([FOLD_SCALE] + [abs(v) for _, p, _ in done if p for v in p.get("fold_effects") or []])
+    fold_scale = max([FOLD_SCALE] + [abs(v) for _, p, _ in done if p for v in p.get("fold_effects") or [p["effect"]]])
     family, _ = label_parts(found)
     rows = [{"model": m, "short": m["label"][len(family):].strip() or m["label"], "problem": problem,
-             **(result(m, p, ref, alt, scale, fold_scale) if p else {})} for m, p, problem in done]
+             **(result(m, p, ref, alt, fold_scale) if p else {})} for m, p, problem in done]
     return render(request, "snpportal/_predict.html", {
-        "rows": rows, "family": family, "local": bool(jobs.setting("SNPPORTAL_LOCAL", False)), "p": next((p for _, p, _ in done if p), None),
-        "sources": [m.get("source") or m["label"] for m in found], "methods": list(dict.fromkeys(m["method"] for m in found if m.get("method"))),
+        "rows": rows, "family": family, "local": bool(jobs.setting("SNPPORTAL_LOCAL", False)),
+        "p": next((p for _, p, _ in done if p), None), "axis": mark_safe(figures.fold_axis(fold_scale)),
+        "profiles": any(r.get("figure") for r in rows),
+        "methods": list(dict.fromkeys(m["method"] for m in found if m.get("method"))),
         "licences": list(dict.fromkeys(m["licence"] for m in found if m.get("licence")))})
 
 

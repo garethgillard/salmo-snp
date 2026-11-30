@@ -55,7 +55,8 @@ salmo-snp serve
 Next time: open a terminal, activate the environment (the second line of step 1), and run `salmo-snp serve`.
 
 **Optional: predictions.** For the SNP card's 'Predict with ChromBPNet' (what each allele is predicted to do to open
-chromatin in gill, liver, brain, ovary and testis), add two packages:
+chromatin in brain, ovary, testis, liver, muscle and gill, and in head kidney after PBS, poly I:C or Vibrio once those
+models' files are published), add two packages:
 ```bash
 pip install numpy onnxruntime
 ```
