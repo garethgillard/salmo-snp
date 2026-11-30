@@ -387,6 +387,16 @@ Decided:
   Then (G, 2026-11-29: "go with your recommendations for 81 and 82"): the p-value of |logFC| is shown and P < 0.01 marked (#81); the card and the score layers use the
   mean of the five fold models, with the geometric mean of their p-values, and the benchmark keeps the held-out fold
   (#82). This amends the gill layer's held-out-fold scoring (2026-11-25) from its next scoring on.
+- The first release, 0.1.0 (G, 2026-11-30: "set up for a first release version that has the chrombpnet predictions,
+  but just for the tissues and immunomap, not the dev stages that we are waiting on. It'll also not have the p-values
+  yet ... get a build at this stage ready to push to salmobase"): main of 2026-11-30 with the data releases of
+  2026-11-26 as published (nothing to rebuild: their pools fit snpscore 0.1.0 and the rules), deployed on salmobase
+  as the Docker image of the tag v0.1.0 (docs/ORION.md "The first salmobase release"). The card's Predict button runs
+  the models of brain, ovary, testis, liver, muscle and gill, and the ImmunoMap's head kidney after PBS, poly I:C and
+  Vibrio once the ChromBPNet chat publishes their scorer files (listed now, 'not published yet' until then; no new
+  version needed); not the DevMap stages; no p-values. The version stays 0.1.0 while the published pools are used: a
+  pool records the snpscore version it was made with, so a new version makes every published pool stale until Orion
+  builds new ones.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.

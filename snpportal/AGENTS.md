@@ -54,7 +54,9 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   brain, ovary and testis: G, 2026-11-28; the mean of each model's five fold models, the folds as dots and the mean
   as a line: G, 2026-11-29, DECISIONS #82; those in the place of the bars, a row per model under one axis, the notes
   in an (i) at the top, the profiles in a fold, no text beside the button: G, 2026-11-30, so that every model fits
-  once all are trained): the card's 'Predict' button runs every sequence model of the assembly (name
+  once all are trained; muscle and the ImmunoMap's three head kidney models, these listed before their scorer files
+  are published, `lib.predict.NotPublished`: 'not published yet' until they are, G 2026-11-30, the first release): the
+  card's 'Predict' button runs every sequence model of the assembly (name
   'all'; one model by its name) for one SNP in this process (predict.py; lib/predict.py holds the model's rules,
   lib/models.yaml the models by assembly). numpy and onnxruntime are imported only then and are an optional extra:
   nothing else may import them, and the pages must work without them (the card then says how to get them). A job's SNP

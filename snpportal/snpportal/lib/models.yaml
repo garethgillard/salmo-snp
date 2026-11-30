@@ -4,33 +4,8 @@
 # alt allele is predicted to be when the effect is above and below zero; `what` completes "predicted ... in";
 # `source` and `method` are the short citation the card shows, `citation` the full one.
 # A model's release is published apart from the data releases, so this file is the portal's, not a release's.
+# The order is the portal's order of tissues (Brain, gonads, Liver, Muscle, Gill, Head kidney), as the Locus browser's rows.
 Ssal_v3.1:
-  - name: chrombpnet_gill
-    label: ChromBPNet Gill
-    version: v1
-    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Gill/
-    what: ATAC-seq accessibility in gill
-    direction: [more accessible, less accessible]
-    reference: 100,000 random public SNPs
-    source: salmo-chrombpnet Gill v1 (NMBU), trained on AQUA-FAANG gill ATAC-seq
-    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
-    citation: >-
-      salmo-chrombpnet Gill v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
-      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG gill ATAC-seq
-    licence: PolyForm Noncommercial 1.0.0, NMBU
-  - name: chrombpnet_liver  # G, 2026-11-26: "We have now a chrombpnet model for liver online, add that to the prediction"
-    label: ChromBPNet Liver
-    version: v1
-    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Liver/
-    what: ATAC-seq accessibility in liver
-    direction: [more accessible, less accessible]
-    reference: 100,000 random public SNPs
-    source: salmo-chrombpnet Liver v1 (NMBU), trained on AQUA-FAANG liver ATAC-seq
-    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
-    citation: >-
-      salmo-chrombpnet Liver v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
-      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG liver ATAC-seq
-    licence: PolyForm Noncommercial 1.0.0, NMBU
   # G, 2026-11-28: "add in the latest data that is on salmobase": the brain, ovary and testis models (2026-11-27 and 28)
   - name: chrombpnet_brain
     label: ChromBPNet Brain
@@ -70,4 +45,85 @@ Ssal_v3.1:
     citation: >-
       salmo-chrombpnet Testis v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
       bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG testis ATAC-seq (immature and mature)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_liver  # G, 2026-11-26: "We have now a chrombpnet model for liver online, add that to the prediction"
+    label: ChromBPNet Liver
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Liver/
+    what: ATAC-seq accessibility in liver
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet Liver v1 (NMBU), trained on AQUA-FAANG liver ATAC-seq
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet Liver v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG liver ATAC-seq
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  # G, 2026-11-30: a first release with the models of every tissue and of the ImmunoMap (not the DevMap's stages,
+  # still training): muscle (published 2026-11-28) and the head kidney after PBS, poly I:C and Vibrio, listed before
+  # their scorer/ files are published (predict.NotPublished: 'not published yet' until they are there).
+  - name: chrombpnet_muscle
+    label: ChromBPNet Muscle
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Muscle/
+    what: ATAC-seq accessibility in muscle
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet Muscle v1 (NMBU), trained on AQUA-FAANG muscle ATAC-seq (immature and mature, female and male); its model card finds the Tn5 bias not fully removed in four of its five folds (at most 0.003, where ChromBPNet's test asks below 0.003)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet Muscle v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG muscle ATAC-seq (immature and mature, female and male)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_gill
+    label: ChromBPNet Gill
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Gill/
+    what: ATAC-seq accessibility in gill
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet Gill v1 (NMBU), trained on AQUA-FAANG gill ATAC-seq
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet Gill v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG gill ATAC-seq
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_head_kidney_pbs
+    label: ChromBPNet Head kidney PBS
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_pbs/
+    what: ATAC-seq accessibility in head kidney after PBS
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet HeadKidney_invivo_pbs v1 (NMBU), trained on AQUA-FAANG ImmunoMap head kidney ATAC-seq, six fish after an in vivo PBS injection
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet HeadKidney_invivo_pbs v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG ImmunoMap head kidney ATAC-seq after an in vivo PBS injection (six fish)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_head_kidney_polyic
+    label: ChromBPNet Head kidney poly I:C
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_polyIC/
+    what: ATAC-seq accessibility in head kidney after poly I:C
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet HeadKidney_invivo_polyIC v1 (NMBU), trained on AQUA-FAANG ImmunoMap head kidney ATAC-seq, six fish after an in vivo poly I:C injection
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet HeadKidney_invivo_polyIC v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG ImmunoMap head kidney ATAC-seq after an in vivo poly I:C injection (six fish)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_head_kidney_vibrio
+    label: ChromBPNet Head kidney Vibrio
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_vibrio/
+    what: ATAC-seq accessibility in head kidney after Vibrio
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet HeadKidney_invivo_vibrio v1 (NMBU), trained on AQUA-FAANG ImmunoMap head kidney ATAC-seq, six fish after an in vivo Vibrio injection
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet HeadKidney_invivo_vibrio v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG ImmunoMap head kidney ATAC-seq after an in vivo Vibrio injection (six fish)
     licence: PolyForm Noncommercial 1.0.0, NMBU

@@ -345,7 +345,8 @@ variant-scorer's commit 0e1e341 is the one the models' own benchmark used. In th
   effect. Its analyses kept only variants in accessible chromatin. salmo-snp marks P < 0.01 (G, 2026-11-29; salmo-snp
   DECISIONS #81).
 
-**What to make**, for each model released (gill, liver, brain, ovary and testis now, and every later one the same way):
+**What to make**, for each model released (brain, ovary, testis, liver, muscle and gill now, the ImmunoMap's three
+head kidney models once their `scorer/` is published, and every later one the same way):
 1. **One null per fold model, made by variant-scorer itself.** Use commit 0e1e341 and the fold's Keras
    `chrombpnet_nobias.h5`, as in the model card's command, but without `-n 0`:
    `variant_scoring.per_chrom.py -l <the benchmark's 100,000 random public SNPs> -sc chrombpnet -g <Ssal_v3.1

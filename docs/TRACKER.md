@@ -5,7 +5,12 @@ sections after it record what was built (ticked when built and tested), and thei
 Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DECISIONS.md) (ask, don't decide).
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
-## Where things stand (2026-11-29)
+## Where things stand (2026-11-30)
+- **The first release, 0.1.0, is ready for salmobase** (G, 2026-11-30: the ChromBPNet predictions of the tissues and
+  the ImmunoMap, not the DevMap stages, no p-values): main has the six tissue models (brain, ovary, testis, liver,
+  muscle, gill) and lists the three head kidney models, which run once the ChromBPNet chat publishes their scorer
+  files. No data to rebuild: the releases of 2026-11-26 and their pools fit. Next: the tag v0.1.0, the image
+  published from Orion and installed on the server (docs/ORION.md "The first salmobase release").
 - **The NREC demo runs main 491afef since 2026-11-29** (G: "OK to merge and deploy on the NREC"; the checkout's
   deploy, PRs #48 and #49): the predictions in an (i) bubble, the mean of five fold models with the folds as dots,
   the one-line install from the repository's root, and the GWAS results' Association and Locus tabs (no Overview).

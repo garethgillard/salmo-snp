@@ -49,10 +49,12 @@ def buttons(snp, url):
 
 
 def label_parts(found):
-    """('ChromBPNet', 'gill, liver'): the models' common name and what tells them apart."""
+    """('ChromBPNet', 'gill, liver, head kidney PBS'): the models' common name and what tells them apart (the first
+    letter in lower case, so that PBS and Vibrio keep theirs)."""
     labels = [m["label"] for m in found]
     family = labels[0].split()[0] if all(x.split()[0] == labels[0].split()[0] for x in labels) else ""
-    return family or "the sequence models", ", ".join(x[len(family):].strip().lower() or x for x in labels)
+    lower = lambda text: text[:1].lower() + text[1:]
+    return family or "the sequence models", ", ".join(lower(x[len(family):].strip()) or x for x in labels)
 
 
 def share(x):
