@@ -7,6 +7,7 @@ import json
 import math
 import os
 import random
+import time
 
 import pytest
 
@@ -27,7 +28,8 @@ def test_registry():
     found = {m["name"]: m for m in predict.models("Ssal_v3.1")}
     assert list(found) == ["chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis", "chrombpnet_liver",  # the tissues'
                            "chrombpnet_muscle", "chrombpnet_gill", "chrombpnet_head_kidney_pbs",  # order, and the ImmunoMap
-                           "chrombpnet_head_kidney_polyic", "chrombpnet_head_kidney_vibrio"]  # (G, 2026-11-30)
+                           "chrombpnet_head_kidney_polyic", "chrombpnet_head_kidney_vibrio",  # (G, 2026-11-30), then
+                           "chrombpnet_late_blastulation", "chrombpnet_mid_gastrulation", "chrombpnet_early_somitogenesis", "chrombpnet_mid_somitogenesis", "chrombpnet_late_somitogenesis"]  # the DevMap's stages (2026-12-01)
     for m in found.values():
         assert m["url"].startswith("https://salmobase.org/") and m["direction"] == ["more accessible", "less accessible"]
     assert predict.models("USDA_OmykA_1.1") == []  # no model for rainbow trout yet: its cards have no button
@@ -84,6 +86,35 @@ def test_a_scorer_published_later(tmp_path, monkeypatch):
     (published / "scorer").mkdir()
     (published / "scorer" / "manifest.json").write_text("{}")
     assert predict.fetch(served, tmp_path / "elsewhere", "scorer/manifest.json") == published / "scorer" / "manifest.json"
+
+
+def test_a_release_changed_in_place(tmp_path, monkeypatch):
+    """A model release that gains files and replaces some (2026-12-01: its shuffled null, with a new manifest) is
+    noticed by an install that fetched it before: once a day the list of checksums is read again, and the files it no
+    longer lists as they were are fetched again; without a network the files kept serve, and it asks an hour later."""
+    files = {"scorer/manifest.json": b'{"v": 1}', "scorer/fold_0.onnx": b"weights"}
+    sums = lambda: "".join(f"{hashlib.sha256(b).hexdigest()}  ./{n}\n" for n, b in files.items()).encode()  # noqa: E731
+    asked = []
+
+    def download(url, target):
+        asked.append(url.removeprefix(TOY["url"]))
+        target.write_bytes(sums() if asked[-1] == "SHA256SUMS" else files[asked[-1]])
+    monkeypatch.setattr(predict, "download", download)
+    for name in files:
+        predict.fetch(TOY, tmp_path, name)
+    files.update({"scorer/manifest.json": b'{"v": 1, "null": {"file": "scorer/null.npz"}}', "scorer/null.npz": b"null"})
+    assert predict.fetch(TOY, tmp_path, "scorer/manifest.json").read_bytes() == b'{"v": 1}'  # within the day: as kept
+    old = time.time() - predict.REFRESH - 60
+    os.utime(tmp_path / "SHA256SUMS", (old, old))
+    asked.clear()
+    assert b"null" in predict.fetch(TOY, tmp_path, "scorer/manifest.json").read_bytes()
+    assert predict.fetch(TOY, tmp_path, "scorer/null.npz").read_bytes() == b"null"
+    assert predict.fetch(TOY, tmp_path, "scorer/fold_0.onnx").read_bytes() == b"weights"
+    assert asked == ["SHA256SUMS", "scorer/manifest.json", "scorer/null.npz"]  # the unchanged model is kept
+    os.utime(tmp_path / "SHA256SUMS", (old, old))
+    monkeypatch.setattr(predict, "download", lambda url, target: (_ for _ in ()).throw(OSError("offline")))
+    assert b"null" in predict.fetch(TOY, tmp_path, "scorer/manifest.json").read_bytes()  # offline: the files kept
+    assert predict.REFRESH - 3700 < time.time() - (tmp_path / "SHA256SUMS").stat().st_mtime < predict.REFRESH  # an hour on
 
 
 def test_without_the_packages(monkeypatch):
@@ -181,13 +212,16 @@ def test_the_mean_of_the_folds(tmp_path):
 
 @pytest.mark.skipif(not (os.environ.get("SNPPORTAL_MODEL_TEST") and os.environ.get("SNPPORTAL_MODEL_GENOME")),
                     reason="set SNPPORTAL_MODEL_TEST (a folder for the models' files) and SNPPORTAL_MODEL_GENOME (Ssal_v3.1 fa.gz)")
-@pytest.mark.parametrize("name", ["chrombpnet_gill", "chrombpnet_liver", "chrombpnet_brain", "chrombpnet_ovary",
-                                  "chrombpnet_testis", "chrombpnet_muscle"])
+@pytest.mark.parametrize("name", [m["name"] for m in predict.models("Ssal_v3.1")])
 def test_the_models_themselves(name):
-    """Each ChromBPNet model on 10 of its release's own test SNPs: this module's scores are variant-scorer's."""
+    """Each published ChromBPNet model on 10 of its release's own test SNPs: this module's scores, and its p-values
+    once the release has its null, are variant-scorer's. A model whose scorer is not published yet is skipped."""
     from pathlib import Path
     from snpscore.fasta import Fasta
     genome = Fasta(os.environ["SNPPORTAL_MODEL_GENOME"])
     model = next(m for m in predict.models("Ssal_v3.1") if m["name"] == name)
-    n, *worst = predict.self_test(model, Path(os.environ["SNPPORTAL_MODEL_TEST"]) / name, lambda c, s, e: genome.fetch(c, s, e), limit=10)
+    try:
+        n, *worst = predict.self_test(model, Path(os.environ["SNPPORTAL_MODEL_TEST"]) / name, lambda c, s, e: genome.fetch(c, s, e), limit=10)
+    except predict.NotPublished:
+        pytest.skip(f"{name}: its scorer is not published yet")
     assert n == 10 and max(worst) < 1e-3

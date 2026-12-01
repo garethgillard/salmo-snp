@@ -174,7 +174,13 @@ memory_limit='2GB')`): it can read only the input's folder, the release and the 
 folder (which is also where it spills; a connection without write_dir never spills, so a query over memory_limit
 fails rather than writing rows to DuckDB's default `.tmp`), and has no network or extension loading. Lists over
 250,000 SNPs are written in input order through sorted Parquet parts in the output folder (hidden, removed
-afterwards), so the 1.6M public sites annotate within the 2 GB.
+afterwards), so the 1.6M public sites annotate within the 2 GB. A list longer than `chunk_size(memory_limit)` SNPs
+(1M at the portal's 2 GB, 333,333 at 1 GB, 2.3M at the command's 4 GB: a part needs about 0.5 GB, then 1.5 GB a
+million SNPs) is read and checked whole, then annotated in parts of even size, each a run of the input's order written
+to a hidden Parquet file beside the output, and the parts are joined in order (G, 2026-12-01). The output and the
+report are those of one go (tests/test_snpscore.py); the memory stays that of a part, whatever the list's length: at
+2 GB, 5M public SNPs in 11 minutes and 2.1 GB at the most, where 4M in one go ran out of memory joining the layers; at
+1 GB, 1M in 145 s and 1.1 GB.
 
 A SNP at 1-based `pos` is inside an interval when `start < pos <= end`.
 

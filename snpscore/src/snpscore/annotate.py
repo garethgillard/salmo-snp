@@ -20,9 +20,24 @@ FLANK = 35  # probe flank either side of the SNP (Axiom); also used for GC and r
 REMOTE_SAMPLE = 200  # with a remote genome (HTTP ranges) only this many SNPs get the sequence checks
 ASSEMBLY_WARNING = 0.10  # (mismatch + strand_flip) / checked above this: probably ICSASG_v2 coordinates or other strand
 WRITE_PART = 250_000  # SNPs per sorted part when writing a long list (write_in_order)
+# SNPs annotated at once (chunk_size): a longer list is read and checked whole, then annotated in parts of its input
+# order, each written in turn (G, 2026-12-01: "go with option 1", parts of 1M at the portal's 2 GB). 4M SNPs at once
+# ran out of memory at 2 GB when the layers were joined; parts of 1M stay within it, whatever the list's length (5M in
+# 11 minutes, 2.1 GB at the most). A part needs about 0.5 GB whatever its size, then 1.5 GB a million SNPs (at 1 GB,
+# parts of 500,000 ran out of memory, of 333,000 did not).
+CHUNK = 1_000_000  # at 2 GB
+
+
+def chunk_size(memory_limit):
+    """The SNPs of a part for a DuckDB memory limit ('2GB', '1024MB', '4GiB'): CHUNK at 2 GB, 333,333 at 1 GB, 2.3M at
+    4 GB; at least CHUNK / 20."""
+    m = re.fullmatch(r"\s*([0-9.]+)\s*([KMGT])I?B\s*", str(memory_limit).upper())
+    gb = float(m[1]) * 1024 ** "KMGT".index(m[2]) / 1024 ** 2 if m else 2
+    return max(CHUNK // 20, int(CHUNK * (gb - 0.5) / 1.5))
 ERRORS = (  # shown instead of DuckDB's own text, which can quote SQL, file paths or input lines
     (duckdb.ConversionException, "A value in the file has the wrong type, e.g. text where a number is expected."),
-    (duckdb.OutOfMemoryException, "The file is too large to annotate here. Split it, or run snpscore locally."),
+    (duckdb.OutOfMemoryException, "The file is too large to annotate with the memory allowed here. Split it, or score it with the "
+                                   "snpscore command, which can be given more (--memory)."),
     (duckdb.PermissionException, "The file is in a location that may not be read."),
     (duckdb.InvalidInputException, "The file could not be read as a SNP table: check the delimiter and the header, "
                                    "and that every row has the same number of columns."),
@@ -79,7 +94,8 @@ def read_snps(con, path, known, alias=None, max_snps=None, rsid=None, flank_keys
     con.execute(f"CREATE OR REPLACE TABLE raw AS SELECT row_number() OVER () AS idx, * FROM ({source(path, layout, limit)})")
     rows = con.execute("SELECT count(*) FROM raw").fetchone()[0]
     if max_snps and rows > max_snps:
-        raise TooMany(f"The file has more than {max_snps:,} SNPs. Split it, or run snpscore locally.")
+        raise TooMany(f"The file has more than {max_snps:,} SNPs, the most scored here at once. Split it, or score it "
+                      "with the snpscore command.")
     by_flank = None
     if flank_keys:
         from . import placement
@@ -406,16 +422,17 @@ def genome_location(manifest):
     return served if all(Path(f"{served}{ext}").exists() for ext in (".fai", ".gzi")) else genome["url"]
 
 
-def add_sequence_checks(con, location, write_dir, weights=None, public_af=None):
+def add_sequence_checks(con, location, write_dir, weights=None, public_af=None, total=None, sample=REMOTE_SAMPLE):
     """genome_base, ref_check (ok / swapped / strand_flip / mismatch / not_snp / not_checked), flank_gc and
     flank_repeat (soft-masked share) of the FLANK bases either side, then the assay columns (assay.py). Python only
     reads each SNP's window, in genome order so blocks are decompressed once; the rest is SQL. With a remote genome,
-    lists of up to assay.REMOTE_MAX SNPs are read whole; longer ones get the reference check on REMOTE_SAMPLE SNPs
-    and no assay check (not_checked)."""
+    lists of up to assay.REMOTE_MAX SNPs are read whole; longer ones get the reference check on `sample` SNPs
+    and no assay check (not_checked). `total`: the whole list's SNPs, when table `pos` holds a part of it."""
     fasta, rules = Fasta(location), assay.rules(weights)
     remote = location.startswith("http")
-    full = not remote or con.execute("SELECT count(*) FROM pos").fetchone()[0] <= assay.REMOTE_MAX
-    rows = "pos" if full else f"(SELECT * FROM pos ORDER BY hash(idx) LIMIT {REMOTE_SAMPLE})"
+    total = con.execute("SELECT count(*) FROM pos").fetchone()[0] if total is None else total
+    full = not remote or total <= assay.REMOTE_MAX
+    rows = "pos" if full else f"(SELECT * FROM pos ORDER BY hash(idx) LIMIT {int(sample)})"
     flank = int(rules["flank"])
     width = max(flank, FLANK)
     tmp = Path(write_dir) / f".sequence-{uuid.uuid4().hex}.tsv"
@@ -473,7 +490,7 @@ def annotate(snps_path, release_dir, out_path, trait="all", sequence=True, progr
     con = connect([path.parent, release], out.parent, threads, memory_limit)
     try:
         report = _annotate(con, path, release, out, manifest, weights, trait, sequence, step, max_snps, place_by_flank, lift_from,
-                           described)
+                           described, chunk_size(memory_limit))
     except duckdb.Error as e:
         if os.environ.get("SNPSCORE_DEBUG"):
             raise
@@ -486,7 +503,7 @@ def annotate(snps_path, release_dir, out_path, trait="all", sequence=True, progr
 
 
 def _annotate(con, path, release, out, manifest, weights, trait, sequence, step, max_snps, place_by_flank=False,
-              lift_from=None, described=None):
+              lift_from=None, described=None, chunk=None):
     step("reading")
     known = manifest.get("chrom_sizes") or [r[0] for r in con.execute(" UNION ".join(
         f"SELECT DISTINCT chrom FROM read_parquet({lit(release / (l['name'] + '.parquet'))})"
@@ -507,80 +524,134 @@ def _annotate(con, path, release, out, manifest, weights, trait, sequence, step,
                        genome=genome_location(manifest) if place_by_flank else None, older=assembly_names(manifest)[1])
     stem = out.parent / out.stem
     if report["snps_kept"]:
-        cols = [r[0] for r in con.execute("DESCRIBE snps").fetchall()]
-        alleles = "ref" in cols and "alt" in cols
-        allele_cols = "upper(ref) AS ref, upper(alt) AS alt" if alleles else "NULL::VARCHAR AS ref, NULL::VARCHAR AS alt"
-        con.execute(f"CREATE OR REPLACE TABLE pos AS SELECT idx, chrom, pos, {allele_cols} FROM snps")
-
-        step("layers")
-        tables, gene_table = [], None
-        for i, layer in enumerate(manifest["layers"]):
-            name, cols_, parquet = layer["name"], layer["columns"], release / f"{layer['name']}.parquet"
-            if layer["type"] in LAYER_SQL:
-                sql = LAYER_SQL[layer["type"]](name, cols_, parquet, layer)
-                if layer["type"] == "point" and not alleles:
-                    sql = f"SELECT * EXCLUDE ({q(name + '_alleles')}) FROM ({sql})"
-            elif layer["type"] == "gene" and gene_table:
-                sql = gene_sql(name, cols_, parquet, gene_table)
-            else:
-                continue  # 'features' layers are for the viewers, not annotated
-            con.execute(f"CREATE OR REPLACE TABLE layer_{i} AS {sql}")
-            tables.append(f"layer_{i}")
-            if "gene_id" in [r[0] for r in con.execute(f"DESCRIBE layer_{i}").fetchall()]:
-                gene_table = gene_table or f"(SELECT idx, gene_id FROM layer_{i})"
-        catalog = manifest.get("catalog")
-        if catalog and (release / catalog["file"]).exists():
-            con.execute(f"CREATE OR REPLACE TABLE known_loci AS {known_sql(release / catalog['file'], catalog['window'])}")
-            tables.append("known_loci")
-        joins = "".join(f" LEFT JOIN {t} USING (idx)" for t in tables)
-        con.execute(f"CREATE OR REPLACE TABLE snps AS SELECT * FROM snps{joins}")
-        for t in tables:
-            con.execute(f"DROP TABLE {t}")
-
-        location = genome_location(manifest) if sequence else None
-        if location:
-            step("sequence")
-            report["ref_check_sampled"] = location.startswith("http") and report["snps_kept"] > assay.REMOTE_MAX
-            point = next((l for l in manifest["layers"] if l["name"] == "public_af"), None)  # public sites with alleles
+        # The first SNP (idx) of each part, in input order: as many parts as `chunk` SNPs a part needs, of even size
+        n, chunk = report["snps_kept"], int(chunk or chunk_size("2GB"))
+        size = -(-n // -(-n // chunk))
+        starts = [r[0] for r in con.execute(f"""SELECT idx FROM (SELECT idx, row_number() OVER (ORDER BY idx) AS n
+                                                 FROM snps) WHERE (n - 1) % {size} = 0 ORDER BY idx""").fetchall()]
+        options = output_options(out, described)
+        if len(starts) == 1:
+            _annotate_part(con, release, out, manifest, weights, trait, sequence, step, report)
+            step("writing")
+            write_in_order(con, out, options=options)
+        else:  # a long list: annotated a part at a time, each written in input order, then joined in their order
+            tag = uuid.uuid4().hex
+            whole, parts = out.parent / f".{out.name}.{tag}.snps.parquet", []
             try:
-                add_sequence_checks(con, location, out.parent, weights, point and release / point["file"])
-                report["ref_check"] = dict(con.execute("SELECT ref_check, count(*) FROM snps GROUP BY 1 ORDER BY 1").fetchall())
-                report["assembly"] = assembly_verdict(report["ref_check"], manifest)
-                report["assay"] = dict(con.execute("SELECT assay_status, count(*) FROM snps GROUP BY 1 ORDER BY 1").fetchall())
-                report["assay_reasons"] = assay.breakdown(con, "(SELECT assay_reasons FROM snps WHERE assay_status IN ('warn', 'fail'))")
-                models = next((l for l in manifest["layers"] if l.get("format") == "gff3_transcripts"), None)
-                if models and (release / models["file"]).exists() and not report["ref_check_sampled"]:
-                    step("coding")  # table `coding` (idx, coding_*), joined below
-                    coding.consequences(con, location, release / models["file"], point and release / point["file"])
-                    for key, col in (("coding", "coding_consequence"), ("coding_notes", "coding_note")):
-                        report[key] = dict(con.execute(f"SELECT {col}, count(*) FROM coding WHERE {col} IS NOT NULL "
-                                                       "GROUP BY 1 ORDER BY 2 DESC, 1").fetchall())
-                layer = next((l for l in manifest["layers"] if l.get("format") == "motif_effects"), None)
-                if layer and (release / layer["meme"]).exists() and not location.startswith("http"):
-                    step("motifs")  # in-peak SNPs that the precomputed layer doesn't hold (not public sites)
-                    report["motif"] = motif.add_effects(con, location, release / layer["meme"], layer)
-            except OSError:  # remote genome unreachable: annotate without the sequence columns
-                report["assembly"] = {"verdict": "not_checked", "checked": 0, "message": "The genome could not be read."}
-        # A/T and C/G SNPs read the same on both strands, which some genotyping assays can't tell apart.
-        ambiguous = ", upper(ref) || upper(alt) IN ('AT', 'TA', 'CG', 'GC') AS strand_ambiguous" if alleles else ""
-        has_coding = "coding" in report
-        if ambiguous or has_coding:  # one rewrite of the whole table for both
-            coding_cols = "".join(f", c.{c}" for c in coding.COLUMNS) if has_coding else ""
-            con.execute(f"""CREATE OR REPLACE TABLE snps AS SELECT s.*{coding_cols}{ambiguous}
-                            FROM snps s{' LEFT JOIN coding c USING (idx)' if has_coding else ''}""")
-            con.execute("DROP TABLE IF EXISTS coding")
-        if weights:
-            step("scoring")
-            columns = [r[0] for r in con.execute("DESCRIBE snps").fetchall()]
-            synthetic = [l["name"] for l in manifest["layers"] if l.get("synthetic")]
-            con.execute(f"CREATE OR REPLACE TABLE snps AS {scored('snps', weights, columns, trait, synthetic)}")
-
-        step("writing")
-        write_in_order(con, out, options=output_options(out, described))
+                con.execute(f"COPY snps TO {lit(whole)} (FORMAT parquet)")
+                con.execute("DROP TABLE snps")  # its memory goes to the parts
+                budget = {"motif": motif.ANNOTATE_MAX}
+                for k, first in enumerate(starts):
+                    end = f" AND idx < {starts[k + 1]}" if k + 1 < len(starts) else ""
+                    con.execute(f"CREATE OR REPLACE TABLE snps AS SELECT * FROM read_parquet({lit(whole)}) WHERE idx >= {first}{end}")
+                    _annotate_part(con, release, out, manifest, weights, trait, sequence, step, report, len(starts), budget)
+                    parts.append(out.parent / f".{out.name}.{tag}.part{k}.parquet")
+                    write_in_order(con, parts[-1], options="FORMAT parquet")
+                    con.execute("DROP TABLE snps")
+                step("writing")
+                con.execute(f"""COPY (SELECT * FROM read_parquet([{', '.join(lit(p) for p in parts)}], union_by_name=true))
+                                TO {lit(out)} ({options or copy_format(out)})""")
+            finally:
+                for p in [whole, *parts]:
+                    p.unlink(missing_ok=True)
     report["rules"] = described  # which rules made the tiers: their file, sha256 and the preset
     con.execute(f"COPY (SELECT * FROM rejects ORDER BY row) TO {lit(str(stem) + '.rejects.tsv')} (HEADER, DELIMITER '\t')")
     Path(str(stem) + ".validation.json").write_text(json.dumps(report, indent=2))
     return report
+
+
+def _counted(report, key, counts, by_count=False):
+    """Add `counts` ({value: n}) to report[key], a part at a time: the keys in order, or the most frequent first."""
+    total = dict(report.get(key) or {})
+    for k, n in counts.items():
+        total[k] = total.get(k, 0) + n
+    report[key] = dict(sorted(total.items(), key=(lambda kv: (-kv[1], str(kv[0]))) if by_count else (lambda kv: str(kv[0]))))
+
+
+def _annotate_part(con, release, out, manifest, weights, trait, sequence, step, report, parts=1, budget=None):
+    """Everything after reading, for the SNPs in table `snps` (the list, or a part of it): the layers, the known loci,
+    the sequence checks, coding consequences and motifs, then the tiers; their counts are added to `report`. `parts`:
+    how many parts the list has (a remote genome's sample of reference checks is shared out among them); `budget`:
+    what is left of motif.ANNOTATE_MAX over the parts."""
+    cols = [r[0] for r in con.execute("DESCRIBE snps").fetchall()]
+    alleles = "ref" in cols and "alt" in cols
+    allele_cols = "upper(ref) AS ref, upper(alt) AS alt" if alleles else "NULL::VARCHAR AS ref, NULL::VARCHAR AS alt"
+    con.execute(f"CREATE OR REPLACE TABLE pos AS SELECT idx, chrom, pos, {allele_cols} FROM snps")
+
+    step("layers")
+    tables, gene_table = [], None
+    for i, layer in enumerate(manifest["layers"]):
+        name, cols_, parquet = layer["name"], layer["columns"], release / f"{layer['name']}.parquet"
+        if layer["type"] in LAYER_SQL:
+            sql = LAYER_SQL[layer["type"]](name, cols_, parquet, layer)
+            if layer["type"] == "point" and not alleles:
+                sql = f"SELECT * EXCLUDE ({q(name + '_alleles')}) FROM ({sql})"
+        elif layer["type"] == "gene" and gene_table:
+            sql = gene_sql(name, cols_, parquet, gene_table)
+        else:
+            continue  # 'features' layers are for the viewers, not annotated
+        con.execute(f"CREATE OR REPLACE TABLE layer_{i} AS {sql}")
+        tables.append(f"layer_{i}")
+        if "gene_id" in [r[0] for r in con.execute(f"DESCRIBE layer_{i}").fetchall()]:
+            gene_table = gene_table or f"(SELECT idx, gene_id FROM layer_{i})"
+    catalog = manifest.get("catalog")
+    if catalog and (release / catalog["file"]).exists():
+        con.execute(f"CREATE OR REPLACE TABLE known_loci AS {known_sql(release / catalog['file'], catalog['window'])}")
+        tables.append("known_loci")
+    joins = "".join(f" LEFT JOIN {t} USING (idx)" for t in tables)
+    con.execute(f"CREATE OR REPLACE TABLE snps AS SELECT * FROM snps{joins}")
+    for t in tables:
+        con.execute(f"DROP TABLE {t}")
+
+    location, has_coding = genome_location(manifest) if sequence else None, False
+    if location:
+        step("sequence")
+        report["ref_check_sampled"] = location.startswith("http") and report["snps_kept"] > assay.REMOTE_MAX
+        point = next((l for l in manifest["layers"] if l["name"] == "public_af"), None)  # public sites with alleles
+        try:
+            add_sequence_checks(con, location, out.parent, weights, point and release / point["file"],
+                                total=report["snps_kept"], sample=-(-REMOTE_SAMPLE // parts))
+            _counted(report, "ref_check", dict(con.execute("SELECT ref_check, count(*) FROM snps GROUP BY 1").fetchall()))
+            report["assembly"] = assembly_verdict(report["ref_check"], manifest)
+            _counted(report, "assay", dict(con.execute("SELECT assay_status, count(*) FROM snps GROUP BY 1").fetchall()))
+            _counted(report, "assay_reasons", assay.breakdown(
+                con, "(SELECT assay_reasons FROM snps WHERE assay_status IN ('warn', 'fail'))"), by_count=True)
+            models = next((l for l in manifest["layers"] if l.get("format") == "gff3_transcripts"), None)
+            if models and (release / models["file"]).exists() and not report["ref_check_sampled"]:
+                step("coding")  # table `coding` (idx, coding_*), joined below
+                coding.consequences(con, location, release / models["file"], point and release / point["file"])
+                has_coding = True
+                for key, col in (("coding", "coding_consequence"), ("coding_notes", "coding_note")):
+                    _counted(report, key, dict(con.execute(f"SELECT {col}, count(*) FROM coding WHERE {col} IS NOT NULL "
+                                                           "GROUP BY 1").fetchall()), by_count=True)
+            layer = next((l for l in manifest["layers"] if l.get("format") == "motif_effects"), None)
+            if layer and (release / layer["meme"]).exists() and not location.startswith("http"):
+                step("motifs")  # in-peak SNPs that the precomputed layer doesn't hold (not public sites)
+                left = motif.ANNOTATE_MAX if budget is None else budget["motif"]
+                found = motif.add_effects(con, location, release / layer["meme"], layer, limit=left)
+                if budget is not None:
+                    budget["motif"] = left - found["computed"]
+                _counted(report, "motif", found)
+        except OSError:  # remote genome unreachable: annotate without the sequence columns
+            report["assembly"] = {"verdict": "not_checked", "checked": 0, "message": "The genome could not be read."}
+    # A/T and C/G SNPs read the same on both strands, which some genotyping assays can't tell apart.
+    ambiguous = ", upper(ref) || upper(alt) IN ('AT', 'TA', 'CG', 'GC') AS strand_ambiguous" if alleles else ""
+    if ambiguous or has_coding:  # one rewrite of the whole table for both
+        coding_cols = "".join(f", c.{c}" for c in coding.COLUMNS) if has_coding else ""
+        con.execute(f"""CREATE OR REPLACE TABLE snps AS SELECT s.*{coding_cols}{ambiguous}
+                        FROM snps s{' LEFT JOIN coding c USING (idx)' if has_coding else ''}""")
+        con.execute("DROP TABLE IF EXISTS coding")
+    if weights:
+        step("scoring")
+        columns = [r[0] for r in con.execute("DESCRIBE snps").fetchall()]
+        synthetic = [l["name"] for l in manifest["layers"] if l.get("synthetic")]
+        con.execute(f"CREATE OR REPLACE TABLE snps AS {scored('snps', weights, columns, trait, synthetic)}")
+
+
+def copy_format(out):
+    """COPY options by the output's suffix: Parquet, CSV, otherwise TSV."""
+    return ("FORMAT parquet" if out.suffix == ".parquet" else "HEADER, DELIMITER ','" if out.suffix == ".csv"
+            else "HEADER, DELIMITER '\t'")
 
 
 def write_in_order(con, out, table="snps", key="idx", drop="idx", options=None):
@@ -588,8 +659,7 @@ def write_in_order(con, out, table="snps", key="idx", drop="idx", options=None):
     or TSV by out's suffix). A long table is sorted in key ranges of WRITE_PART into Parquet parts next to out, which
     are then copied in turn (DuckDB keeps the order of a file list): one ORDER BY over ~1.6M annotated SNPs runs out
     of memory at 2 GB (DuckDB 1.2.2)."""
-    fmt = options or ("FORMAT parquet" if out.suffix == ".parquet" else "HEADER, DELIMITER ','" if out.suffix == ".csv"
-                      else "HEADER, DELIMITER '\t'")
+    fmt = options or copy_format(out)
     n, top = con.execute(f"SELECT count(*), max({key}) FROM {table}").fetchone()
     if n <= WRITE_PART:
         con.execute(f"COPY (SELECT * EXCLUDE ({drop}) FROM {table} ORDER BY {key}) TO {lit(out)} ({fmt})")

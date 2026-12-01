@@ -73,9 +73,16 @@ first and the last; the table at the end collects all of it.
   published with the release. After a change to the tier rules (`snpscore/src/snpscore/weights.yaml`) the pools no
   longer fit, the Overview leaves out its public comparison, and the container says so when it starts: build them
   again on Orion and publish again ("A new data release, or new tier rules", below).
-- **What it takes**: measured on the container in a cloud session, 100 MB of memory at rest and 1.3 GB at the most
-  while the examples were scored (a job may take 2 GB: `SNPPORTAL_DUCKDB_MEMORY`); two threads a job, one job at a
-  time; it answers five seconds after it starts. The image is 571 MB.
+- **What it takes** (the 0.1.0 image under this compose file's caps, 4 GB and two cores, measured in a cloud session
+  on 2026-12-01; resident memory of the container):
+  - at rest 60-90 MB, about 250 MB after a run of large jobs; pages (results, the Locus browser) up to 560 MB;
+  - scoring the examples 0.4-1.4 GB (the GWAS example, 209,000 SNPs, 1.4 GB in 52 s; the SNP chip, 53,917, 1.3 GB in
+    43 s); a list of 1M SNPs 2.1 GB in 2.5 minutes; a card's ChromBPNet prediction with six models 440 MB;
+  - a job's DuckDB may take 2 GB (`SNPPORTAL_DUCKDB_MEMORY`), two threads a job, one job at a time. With 0.1.0 a list
+    of 4M SNPs ran out of that memory; from the version after it a long list is scored in parts sized to that memory
+    (1M SNPs at 2 GB), so the 5M SNPs a list may have take the same memory: 5M in 11 minutes and 2.1 GB at the most;
+  - the Linux file cache adds up to 1.5 GB during the largest jobs, which the kernel takes back when needed;
+  - it answers five seconds after it starts. The image is 829 MB (133 MB as the published `.docker.tar.gz`).
 
 ## Beside salmobase's own site
 
@@ -97,8 +104,9 @@ own under Django's usual cookie names):
 - **Its own container**: it shares no database, no code and no session with salmobase's application. While it is
   stopped or being updated the site answers as before, and `/snp/` answers an error from Apache.
 - **What it may use**: one list is scored at a time (others wait, at most ten), with two threads and 2 GB at the
-  most; an upload is at most 300 MB and is deleted once scored; results go after 30 days. Its compose file caps
-  the container at 4 GB and two cores, so that scoring cannot starve salmobase's own containers.
+  most, a long list in parts so that it stays within them; an upload is at most 300 MB and 5M SNPs and is deleted
+  once scored; results go after 30 days. Its compose file caps the container at 4 GB and two cores, so that
+  scoring cannot starve salmobase's own containers.
 
 Navigation between salmobase's pages and the portal (a menu entry there, a way back here) is left for later (G,
 2026-11-25): until then the portal is an address, `https://salmobase.org/snp/`.
