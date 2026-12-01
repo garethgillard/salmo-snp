@@ -133,7 +133,7 @@ def score_example(base, path, example):
     jar = CookieJar()
     web = build_opener(HTTPCookieProcessor(jar), Stay)
     web.open(base).read()  # the Score page, for the CSRF cookie
-    token = next((c.value for c in jar if c.name == "csrftoken"), "")
+    token = next((c.value for c in jar if c.name.endswith("csrftoken")), "")  # snpportal_csrftoken: names of its own beside salmobase
     data = urlencode({"example": example}).encode()
     try:
         web.open(Request(base + path, data=data, headers={"X-CSRFToken": token, "Referer": base}))
@@ -183,7 +183,7 @@ class Command(BaseCommand):
     def shoot(self, chrome, base, slide, keys):
         """Screenshot one slide's page; returns its tour.css rules."""
         shot, slug = slide["shot"], slide["slug"]
-        chrome.size(shot["width"], 900)
+        chrome.size(shot["width"], shot.get("height", 900))  # a taller window for a page that fills it and scrolls inside
         for path, button in shot.get("before", []):
             chrome.open(base + path.format(**keys))
             status = chrome.js(f"{SUBMIT}({json.dumps(button)})")
@@ -195,7 +195,7 @@ class Command(BaseCommand):
             chrome.wait(f"!!document.querySelector({json.dumps(shot['wait'])})")
             chrome.wait("!document.querySelector('.htmx-request')")
         height = chrome.js("document.documentElement.scrollHeight")
-        chrome.size(shot["width"], min(int(height), 4000))  # the whole page in the viewport, so boxes are page coordinates
+        chrome.size(shot["width"], min(max(int(height), shot.get("height", 0)), 4000))  # the whole page in the viewport, so boxes are page coordinates
         time.sleep(0.5)
         chrome.js("window.scrollTo(0, 0)")
         crop = chrome.js(f"tourBox({json.dumps(shot['crop'])})")
@@ -203,7 +203,7 @@ class Command(BaseCommand):
             raise CommandError(f"{slug}: nothing to crop")
         x, y = max(0, crop[0] - PAD), max(0, crop[1] - PAD)
         w = min(shot["width"] - x, crop[2] + 2 * PAD)
-        h = min(crop[3] + 2 * PAD, w * MAX_RATIO)
+        h = min(crop[3] + 2 * PAD, w * shot.get("ratio", MAX_RATIO))
         scale = WIDTH / w
         image = chrome.send("Page.captureScreenshot", True, format="webp", quality=QUALITY,
                             clip={"x": x, "y": y, "width": w, "height": h, "scale": scale})

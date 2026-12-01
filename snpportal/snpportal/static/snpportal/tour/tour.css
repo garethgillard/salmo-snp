@@ -1,39 +1,42 @@
 /* Written by `python manage.py tour_images` with the images: each slide's numbered callout boxes, in % of its image. */
-#tour-overview img { aspect-ratio: 1200 / 671; }
-#tour-overview-1 { left: 24.83%; top: 19.24%; width: 5.16%; height: 8.49%; }
-#tour-overview-2 { left: 2.28%; top: 38.02%; width: 45.78%; height: 4.82%; }
-#tour-overview-3 { left: 50.34%; top: 10.34%; width: 48.99%; height: 88.45%; }
-#tour-overview-4 { left: 0.68%; top: 1.21%; width: 98.65%; height: 7.32%; }
-#tour-score img { aspect-ratio: 1200 / 680; }
-#tour-score-1 { left: 57.72%; top: 12.71%; width: 42.28%; height: 22.68%; }
-#tour-score-2 { left: 0.67%; top: 85.07%; width: 56.04%; height: 13.74%; }
-#tour-score-3 { left: 0.67%; top: 12.71%; width: 56.04%; height: 7.19%; }
-#tour-score-4 { left: 0.67%; top: 21.67%; width: 56.04%; height: 59.84%; }
-#tour-table img { aspect-ratio: 1200 / 689; }
-#tour-table-1 { left: 65.08%; top: 28.23%; width: 27.01%; height: 69.85%; }
-#tour-table-2 { left: 0.76%; top: 22.97%; width: 4.04%; height: 37.28%; }
-#tour-table-3 { left: 16.66%; top: 31.13%; width: 10.76%; height: 3.80%; }
-#tour-table-4 { left: 74.60%; top: 10.01%; width: 15.20%; height: 5.48%; }
-#tour-card img { aspect-ratio: 1200 / 728; }
-#tour-card-1 { left: 59.42%; top: 8.37%; width: 34.28%; height: 6.73%; }
-#tour-card-2 { left: 87.26%; top: 24.89%; width: 10.02%; height: 3.42%; }
-#tour-card-3 { left: 63.96%; top: 53.24%; width: 22.66%; height: 26.21%; }
-#tour-card-4 { left: 55.75%; top: 93.19%; width: 43.64%; height: 5.81%; }
-#tour-locus img { aspect-ratio: 1200 / 791; }
-#tour-locus-1 { left: 0.65%; top: 4.27%; width: 98.69%; height: 5.21%; }
-#tour-locus-2 { left: 0.65%; top: 9.23%; width: 98.69%; height: 21.56%; }
-#tour-locus-3 { left: 89.40%; top: 77.81%; width: 9.94%; height: 3.90%; }
-#tour-locus-4 { left: 0.65%; top: 95.10%; width: 98.69%; height: 3.90%; }
-#tour-panel img { aspect-ratio: 1200 / 816; }
-#tour-panel-1 { left: 2.57%; top: 12.73%; width: 45.74%; height: 7.24%; }
-#tour-panel-2 { left: 2.57%; top: 32.91%; width: 45.74%; height: 25.40%; }
-#tour-panel-3 { left: 2.57%; top: 91.21%; width: 45.74%; height: 8.11%; }
-#tour-panel-4 { left: 50.29%; top: 6.40%; width: 48.53%; height: 21.18%; }
-#tour-gwas img { aspect-ratio: 1200 / 816; }
-#tour-gwas-1 { left: 78.37%; top: 38.45%; width: 2.06%; height: 3.02%; }
-#tour-gwas-2 { left: 0.71%; top: 86.27%; width: 25.28%; height: 13.73%; }
-#tour-gwas-3 { left: 41.83%; top: 86.27%; width: 32.45%; height: 13.73%; }
-#tour-more img { aspect-ratio: 1200 / 629; }
-#tour-more-1 { left: 34.70%; top: 0.00%; width: 10.27%; height: 9.71%; }
-#tour-more-2 { left: 44.24%; top: 0.00%; width: 12.24%; height: 9.71%; }
-#tour-more-3 { left: 81.30%; top: 1.13%; width: 17.25%; height: 6.76%; }
+#tour-score img { aspect-ratio: 1200 / 555; }
+#tour-score-1 { left: 60.93%; top: 1.37%; width: 18.04%; height: 6.14%; }
+#tour-score-2 { left: 0.63%; top: 20.38%; width: 47.96%; height: 8.13%; }
+#tour-score-3 { left: 0.63%; top: 30.56%; width: 47.96%; height: 62.34%; }
+#tour-score-4 { left: 59.30%; top: 18.53%; width: 40.07%; height: 11.45%; }
+#tour-overview img { aspect-ratio: 1200 / 646; }
+#tour-overview-1 { left: 31.60%; top: 22.56%; width: 16.46%; height: 5.01%; }
+#tour-overview-2 { left: 2.28%; top: 22.56%; width: 45.78%; height: 5.01%; }
+#tour-overview-3 { left: 50.34%; top: 9.97%; width: 48.99%; height: 88.78%; }
+#tour-overview-4 { left: 27.37%; top: 1.26%; width: 17.74%; height: 7.46%; }
+#tour-table img { aspect-ratio: 1200 / 624; }
+#tour-table-1 { left: 61.69%; top: 20.83%; width: 27.01%; height: 77.06%; }
+#tour-table-2 { left: 9.82%; top: 9.58%; width: 4.36%; height: 4.77%; }
+#tour-table-3 { left: 84.05%; top: 8.95%; width: 6.42%; height: 6.05%; }
+#tour-table-4 { left: 11.88%; top: 24.03%; width: 10.76%; height: 4.19%; }
+#tour-card img { aspect-ratio: 1200 / 688; }
+#tour-card-1 { left: 59.42%; top: 8.85%; width: 39.26%; height: 7.11%; }
+#tour-card-2 { left: 63.96%; top: 53.74%; width: 22.66%; height: 27.73%; }
+#tour-card-3 { left: 55.75%; top: 87.72%; width: 13.86%; height: 4.94%; }
+#tour-card-4 { left: 55.75%; top: 92.80%; width: 43.64%; height: 6.15%; }
+#tour-locus img { aspect-ratio: 1200 / 636; }
+#tour-locus-1 { left: 0.65%; top: 5.31%; width: 98.69%; height: 6.48%; }
+#tour-locus-2 { left: 0.65%; top: 11.48%; width: 98.69%; height: 22.59%; }
+#tour-locus-3 { left: 89.40%; top: 72.39%; width: 9.94%; height: 4.86%; }
+#tour-locus-4 { left: 0.65%; top: 93.91%; width: 98.69%; height: 4.86%; }
+#tour-panel img { aspect-ratio: 1200 / 771; }
+#tour-panel-1 { left: 2.01%; top: 10.52%; width: 46.28%; height: 8.68%; }
+#tour-panel-2 { left: 2.01%; top: 34.31%; width: 46.28%; height: 7.76%; }
+#tour-panel-3 { left: 2.01%; top: 61.35%; width: 46.28%; height: 27.19%; }
+#tour-panel-4 { left: 50.30%; top: 6.19%; width: 49.11%; height: 26.71%; }
+#tour-gwas img { aspect-ratio: 1200 / 928; }
+#tour-gwas-1 { left: 78.37%; top: 47.73%; width: 2.06%; height: 2.66%; }
+#tour-gwas-2 { left: 2.14%; top: 86.12%; width: 24.53%; height: 13.07%; }
+#tour-gwas-3 { left: 42.03%; top: 86.12%; width: 31.54%; height: 13.07%; }
+#tour-gwas-4 { left: 49.17%; top: 0.82%; width: 4.06%; height: 4.96%; }
+#tour-more img { aspect-ratio: 1200 / 801; }
+#tour-more-1 { left: 40.19%; top: 0.00%; width: 10.11%; height: 7.63%; }
+#tour-more-2 { left: 49.57%; top: 0.00%; width: 12.24%; height: 7.63%; }
+#tour-more-3 { left: 61.09%; top: 0.00%; width: 6.55%; height: 7.63%; }
+#tour-more-4 { left: 77.81%; top: 1.10%; width: 20.73%; height: 4.89%; }
+#tour-more-5 { left: 1.45%; top: 6.54%; width: 17.25%; height: 5.31%; }

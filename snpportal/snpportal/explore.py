@@ -581,90 +581,94 @@ def candidate_job(request):
 
 # ---- the guided tour: an illustrated slide show ----
 
-TOUR = [  # One slide each: a title (<= 6 words), text (<= 2 sentences, <= 40 words), the screenshot's alt text and
-    # numbered callouts (label, element).
-    # 'shot' is for `manage.py tour_images`: the page ({snps}, {gwas}: the example jobs it scores), the browser width, an
-    # element to click first and the crop; 'before' lists (page, button) whose form is POSTed first, as a click would.
+TOUR = [  # One slide each, in the order of an analysis (G, 2026-12-01: "easy to follow the standard steps of analysis"):
+    # a title (<= 6 words), text (<= 2 sentences, <= 40 words), the screenshot's alt text and numbered callouts (label,
+    # element).
+    # 'shot' is for `manage.py tour_images`: the page ({snps}, {gwas}: the example jobs it scores), the browser width
+    # (and height, for a page that fills the window and scrolls inside), an element to click first, the crop and its
+    # tallest height/width; 'before' lists (page, button) whose form is POSTed first, as a click would.
     # Elements are CSS selectors or 'text=<exact text>'; a list is their union, and a leading 'row' stretches it across
     # the crop.
-    {"slug": "overview", "title": "Find SNPs with functional evidence",
-     "text": "Each SNP gets a score, the sum of its evidence weights, shown in bands from 5+ to 0 (no evidence found), counted over all "
-             "27 AQUA-FAANG sample conditions. Results open with an overview of the whole list.",
-     "alt": "Overview of the known-loci example: key numbers, SNPs per score band, gene region, known loci and assay check, and "
-            "where the SNPs fall in the genome.",
-     "callouts": [("Click a number or bar to list those SNPs", "#fig-summary svg a[href$='tier=1-2']"),
-                  ("Score bands: 5+ strongest, 0 no evidence found", ["#fig-summary svg a[href$='&tier=1']", "#fig-summary svg a[href$='&tier=4']"]),
-                  ("Where they fall in the genome", "#fig-ideogram"),
-                  ("Then filter the Table, or export", "#results .nav-tabs")],
-     "shot": {"path": "results/{snps}/", "width": 1200, "crop": [".nav-tabs", "#fig-summary", "#fig-ideogram"]}},
     {"slug": "score", "title": "Score your list",
-     "text": "Upload or paste SNPs, name genes or regions, or upload structural variants or GWAS results. Without a "
-             "list, try an example; your results are listed beside the inputs, to open or delete.",
-     "alt": "The Score page, also the home page: the SNPs, Genes or regions, Structural variants and GWAS results tabs, "
-            "the examples under them and Your results beside them.",
-     "callouts": [("Your results: open or delete", ".sp-mine-box"),
-                  ("No list? Try an example", ".sp-try"),
-                  ("SNPs, genes or regions, SVs or GWAS results", "section[aria-label='Your data'] .nav-tabs"),
-                  ("Drop a file or paste SNPs, then Score", ["#pane-file .sp-drop", "#pane-file .sp-go"])],
-     "shot": {"path": "", "width": 1200, "crop": [".sp-lead", "section[aria-label='Your data']", ".sp-try", ".sp-mine-box"]}},
+     "text": "Pick the species, then upload or paste SNPs, structural variants, GWAS results or genes, name the list and "
+             "press Score. Without a list, try an example; your results and panels are listed at the right.",
+     "alt": "The Score page: the species switch, the SNPs, Structural variants, GWAS results and Genes or regions tabs, the "
+            "file box, the Name box and the Score button, and at the right the examples and Your results.",
+     "callouts": [("Pick the species", ".sp-species"),
+                  ("SNPs, SVs, GWAS results or genes", "section[aria-label='Your data'] .nav-tabs"),
+                  ("Drop a file or paste SNPs, then Score", ["#pane-file .sp-drop", "#pane-file .sp-go"]),
+                  ("No list? Try an example", ".sp-try")],
+     "shot": {"path": "", "width": 1280, "crop": [".sp-species", ".sp-home-title", "section[aria-label='Your data']", ".sp-try"]}},
+    {"slug": "overview", "title": "Read the overview",
+     "text": "Each SNP gets a score, the sum of its evidence weights, in bands from 5+ to 0 (no evidence found), over all "
+             "27 AQUA-FAANG sample conditions. The overview shows how your list splits and where it falls in the genome.",
+     "alt": "Overview of the known-loci example: SNPs per score band beside the public sites, gene region, known loci and "
+            "assay check, and where the SNPs fall in the genome.",
+     "callouts": [("Click a bar to list those SNPs", "#fig-summary svg a[href$='tier=4']"),
+                  ("Score bands: 5+ strongest, 0 no evidence found", ["#fig-summary svg a[href$='tier=1']", "#fig-summary svg a[href$='tier=4']"]),
+                  ("Where they fall in the genome", "#fig-ideogram"),
+                  ("Then filter the Table, or export", ".sp-res-head .nav-tabs")],
+     "shot": {"path": "results/{snps}/", "width": 1200, "crop": [".sp-res-head", "#fig-summary", "#fig-ideogram"]}},
     {"slug": "table", "title": "Filter, then open a SNP",
-     "text": "Every column has its own filter; Chromatin keeps SNPs in a peak in the tissues you pick, without changing "
-             "any score. Filters stay in the link, and a click on a SNP opens its evidence card.",
-     "alt": "The Table of the known-loci example with the Chromatin column's filter open: tissue, maturity, sex, and a "
-            "robust ATAC peak or an active state.",
+     "text": "Every column has a filter, and the band chips show or hide score bands; Chromatin keeps SNPs in a peak in the "
+             "tissues you pick, scores unchanged. Weights sets your own evidence weights; click a SNP for its card.",
+     "alt": "The Table of the known-loci example with the Chromatin filter open (tissue, maturity, sex, and a robust ATAC "
+            "peak or an active state), the score-band chips and the Weights button.",
      "callouts": [("Filter on any column, Chromatin too", "#dd-active .sp-dd-panel"),
-                  ("Keep or take out single SNPs", ["th.sp-pickcol", "tr[data-card]:nth-child(6) td.sp-pickcol"]),
-                  ("Click a SNP for its evidence card", "tr[data-card]:nth-child(1) a.sp-snp"),
-                  ("Add the selection to your panel", "button[form=add-panel]")],
+                  ("Show or hide a score band", ".sp-tablebar-start .sp-band"),
+                  ("Your own evidence weights", "button[data-bs-target='#sp-mixer']"),
+                  ("Click a SNP for its evidence card", "tr[data-card]:nth-child(1) a.sp-snp")],
      "shot": {"path": "results/{snps}/?tab=table", "width": 1200, "click": "#dd-active > summary",
-              "wait": "#dd-active[open] .sp-dd-panel", "crop": [".nav-tabs", "#dd-active .sp-dd-panel", "tr[data-card]:nth-child(14)"]}},
+              "wait": "#dd-active[open] .sp-dd-panel", "crop": [".sp-res-head", "#dd-active .sp-dd-panel", "tr[data-card]:nth-child(14)"]}},
     {"slug": "card", "title": "See why it got its score",
-     "text": "The score adds up the SNP's evidence as blocks, each as wide as its points, against the band cut-offs. "
-             "Below come its peak and chromatin state per condition, any TF motifs it changes, and how it works as a marker.",
+     "text": "The card adds up the SNP's evidence as blocks against the band cut-offs, and shows its peak and chromatin "
+             "state per condition. Predict runs the ChromBPNet models on each allele; As a marker checks it for genotyping.",
      "alt": "The evidence card of akap11 Val214Met beside the Table: score blocks for an active state and a missense "
-            "change, a mini locus browser with the chromatin state per condition, and the marker check.",
+            "change, a mini locus browser with the chromatin state per condition, the Predict button and the marker check.",
      "callouts": [("What earned the score; dashed lines: band cut-offs", "#card-body .sp-score svg"),
-                  ("Open the full locus browser", "#cs-locus .sp-cs-act"),
                   ("Its peak: chromatin state per condition", "#cs-locus svg svg"),
+                  ("Predict each allele's effect", "#cs-predict button"),
                   ("As a marker: assay check, GC and MAF", "#cs-marker > summary")],
-     "shot": {"path": "results/{snps}/?tab=table&snp=2", "width": 1400, "crop": [".sp-card-bar", "#cs-marker > summary", "tr.sp-selected"]}},
+     "shot": {"path": "results/{snps}/?tab=table&snp=2", "width": 1400, "height": 1500,
+              "crop": [".sp-card-bar", "#cs-marker > summary", "tr.sp-selected"]}},
     {"slug": "locus", "title": "Explore a locus",
-     "text": "The locus browser lines up genes, public SNPs, TF motif changes, regulatory elements, chromatin states and "
-             "live RNA, ATAC and ChIP data from salmobase. From a card, Open locus browser shows it over the table.",
-     "alt": "Locus browser at vgll3 on chromosome 25: genes and published SNPs, regulatory elements, chromatin states and "
-            "the functional assays.",
+     "text": "The locus browser lines up genes, public SNPs, TF motif changes, predicted allele effects, regulatory elements, "
+             "chromatin states and live RNA, ATAC and ChIP data from salmobase. Open it from a card, or for any region from the top bar.",
+     "alt": "Locus browser at vgll3 on chromosome 25: genes and published SNPs, public SNPs, TF motif changes, predicted "
+            "allele effects, regulatory elements, chromatin states and the functional assays.",
      "callouts": [("Zoom and move: drag the ruler or the tracks", ".sp-trk-ruler"),
                   ("Genes, published loci and variants", "#g-genes"),
                   ("Open a group: one track per condition", "#g-hmm .sp-tog"),
                   ("RNA, ATAC and ChIP from salmobase", "#g-assays .sp-grp-h")],
      "shot": {"path": "locus/?r=25:28983861-29008860", "width": 1280, "crop": [".sp-trk-chr", "#g-assays .sp-grp-h"]}},
     {"slug": "panel", "title": "Build a genotyping panel",
-     "text": "On a result's Export tab, add your Table selection to the Design panel, or pick markers automatically and add "
-             "those. Compare the panel with your chip, drop SNPs by hand and download KASP, Illumina or Axiom files.",
-     "alt": "The Design panel holding the known-loci example, compared with the synthetic demo chip: its source, the chip "
-            "comparison, the downloads, the assay check and the panel along the genome.",
-     "callouts": [("What you added from your results", "section[aria-labelledby=src-h] table"),
+     "text": "On a result's Export tab, add your Table selection to the Design panel or pick markers automatically. Compare "
+             "the panel with your chip, save named versions on your own computer, and download KASP, Illumina or Axiom files.",
+     "alt": "The Design panel holding the known-loci example, compared with the synthetic demo chip: its sources, the chip "
+            "comparison, the downloads and the panel at a glance.",
+     "callouts": [("Vendor files and the design report", "section[aria-labelledby=dl-h] form"),
+                  ("What you added from your results", "section[aria-labelledby=src-h] table"),
                   ("Compared with the chip you use", "section[aria-labelledby=chip-h] .sp-kpis"),
-                  ("Vendor files", "section[aria-labelledby=dl-h] form"),
                   ("Ready to genotype?", "section[aria-labelledby=glance-h]")],
-     "shot": {"before": [("results/{snps}/?tab=table", "button[form=add-panel]"), ("panel/", "button[name=demo]")],
-              "path": "panel/", "width": 1440, "crop": [".sp-page-header", ".sp-eq"]}},
+     "shot": {"before": [("results/{snps}/?tab=export", "#to-panel form button[type=submit]"), ("panel/", "button[name=demo]")],
+              "path": "panel/", "width": 1440, "crop": [".sp-panel-head", "section[aria-labelledby=chip-h]", "section[aria-labelledby=glance-h]"]}},
     {"slug": "gwas", "title": "Analyse GWAS summary statistics",
-     "text": "Upload GWAS results for a Manhattan plot, the loci and fine-mapping that weights SNPs by their functional "
-             "evidence (one causal variant per locus, no LD). The example is synthetic.",
-     "alt": "Association tab of the synthetic maturation GWAS, labelled SYNTHETIC: the summary, the Manhattan plot and "
-            "the loci table.",
-     "callouts": [("Click a lead SNP for its regional plot", "#fig-manhattan svg a[href*='locus=1']"),
+     "text": "Upload GWAS results for a Manhattan plot and the loci, fine-mapped with a prior that weights SNPs by their "
+             "functional evidence (one causal variant per locus, no LD). The Locus tab draws each locus over genes and chromatin states.",
+     "alt": "Association tab of the synthetic maturation GWAS: the summary, the Manhattan plot and the loci table, with the "
+            "Locus tab beside it.",
+     "callouts": [("Click a lead SNP to see it on the Locus tab", "#fig-manhattan svg a[href*='locus=1']"),
                   ("Loci, strongest first", ["#loci thead th:nth-child(1)", "#loci tbody tr:nth-child(3) td:nth-child(3)"]),
-                  ("Top SNP after fine-mapping", ["text=Top SNP by PIP", "#loci tbody tr:nth-child(3) td:nth-child(6)"])],
-     "shot": {"path": "results/{gwas}/", "width": 1280,
-              "crop": [".nav-tabs", "#loci tbody tr:nth-child(3)"]}},
+                  ("Top SNP after fine-mapping", ["text=Top SNP by PIP", "#loci tbody tr:nth-child(3) td:nth-child(6)"]),
+                  ("Each locus in detail", ".nav-tabs a[href*='tab=locus']")],
+     "shot": {"path": "results/{gwas}/", "width": 1280, "ratio": 0.8, "crop": [".sp-res-head", "#loci tbody tr:nth-child(3)"]}},
     {"slug": "more", "title": "Browse and get help",
-     "text": "Known loci lists the published SNPs, and the locus browser shows any region. Search finds a gene, rs ID or "
-             "position; Run locally, at the foot of every page, scores a confidential list on your own computer.",
-     "alt": "The Known loci page under the top bar: Score, Design panel, Known loci, Locus browser, Help, About and the "
-            "search box.",
+     "text": "Known loci lists published SNPs, the locus browser shows any region, and search finds a gene, rs ID or "
+             "position; the switch at the right changes species. Help explains each step; Run locally keeps confidential lists on your computer.",
+     "alt": "The Known loci page under the top bar: Score, Design panel, Known loci, Locus browser and Help, the species "
+            "switch and the search box.",
      "callouts": [("Published SNPs", ".sp-nav a[href$='known-loci/']"), ("Any region, with live data", ".sp-nav a[href*='locus/']"),
+                  ("Help for every step", ".sp-nav a[href$='help/']"), ("Salmon or trout", ".sp-species"),
                   ("Find a gene, rs ID or region", ".sp-search")],
      "shot": {"path": "known-loci/", "width": 1100, "crop": [".sp-nav .sp-wrap", "main table tbody tr:nth-child(2)"]}},
 ]
