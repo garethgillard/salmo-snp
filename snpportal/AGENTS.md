@@ -89,7 +89,10 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
 - Ask before adding a dependency.
 - The guided tour and Help are made final for 1.0 (G, 2026-11-26): until then a change does not retake the tour's
   screenshots or rewrite Help, only corrects a statement it makes false (G asked for Help's new layout, 2026-11-28). Then: `python manage.py tour_images` (a
-  running portal).
+  running portal). The tour retaken for 0.1.0 (G, 2026-12-01: "check the tour slides, that the information is up to
+  date and clear and easy to follow the standard steps of analysis"): its slides in the order of an analysis (Score,
+  overview, Table, card, locus browser, Design panel, GWAS, browse and help), each shot's `height` and `ratio` for
+  pages that fill the window.
 - Your own tier rules (G, 2026-11-26; rules.py): the Tier rules mixer (`_mixer.html`, included by score.html and
   results.html; portal.js) keeps a user's rules in the browser (localStorage "snpportal.rules": the scoring blocks as
   JSON). Forms that start a job carry `data-sp-rules`, so they send them (`rules=`); `rules.for_job` checks them and
