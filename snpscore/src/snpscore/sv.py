@@ -170,7 +170,8 @@ def read_svs(con, path, known, alias=None, max_svs=None):
     con.execute(f"CREATE OR REPLACE TABLE raw AS SELECT row_number() OVER () AS idx, * FROM ({source(path, layout, limit)})")
     rows = con.execute("SELECT count(*) FROM raw").fetchone()[0]
     if max_svs and rows > max_svs:
-        raise TooMany(f"The file has more than {max_svs:,} SVs. Split it, or run snpscore locally.")
+        raise TooMany(f"The file has more than {max_svs:,} SVs, the most scored here at once. Split it, or score it with "
+                      "the snpscore command.")
     con.execute("CREATE OR REPLACE TEMP TABLE known AS SELECT unnest(?::VARCHAR[]) AS chrom", [list(known)])
     mapped, join, warning = "trim(r.chrom)", "", "NULL"
     if alias:

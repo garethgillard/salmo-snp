@@ -491,6 +491,22 @@ def test_long_lists_are_written_in_sorted_parts(release, tmp_path, monkeypatch):
     assert sorted(p.name for p in tmp_path.iterdir() if "part" in p.name) == ["parts.rejects.tsv", "parts.tsv", "parts.validation.json"]
 
 
+def test_long_lists_are_annotated_in_parts(release, tmp_path, monkeypatch):
+    # G, 2026-12-01 ("option 1"): a list longer than CHUNK is annotated a part at a time, within the same memory
+    # whatever its length; the output, its order and the report are those of one go
+    whole = annotate(FIXTURE / "snps.vcf", release, tmp_path / "whole.tsv")
+    one = annotate(FIXTURE / "snps.vcf", release, tmp_path / "whole.parquet")
+    monkeypatch.setattr(sys.modules["snpscore.annotate"], "CHUNK", 400)  # 7 parts of the fixture's 2,519 SNPs at 2 GB
+    parts = annotate(FIXTURE / "snps.vcf", release, tmp_path / "parts.tsv")
+    assert parts.read_text() == whole.read_text()
+    assert report(parts) == report(whole)
+    pq = annotate(FIXTURE / "snps.vcf", release, tmp_path / "parts.parquet")
+    assert read(pq) == read(one)
+    meta = dict(duckdb.sql(f"SELECT decode(key), decode(value) FROM parquet_kv_metadata('{pq}')").fetchall())
+    assert meta["snpscore_rules_sha256"] == report(pq)["rules"]["sha256"]  # it names its rules, as in one go
+    assert not [p.name for p in tmp_path.iterdir() if p.name.startswith(".")]  # the parts are gone
+
+
 def test_golden_annotate_hash(release, tmp_path):
     h = hashlib.sha256()
     for name in ("snps.vcf", "snps.tsv"):

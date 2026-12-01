@@ -186,15 +186,16 @@ def layer_sql(con, meme, layer, out, genome, tmp):
                          'changed': 'BOOLEAN', 'n': 'INTEGER', 'tfs': 'VARCHAR', 'delta': 'DOUBLE'}})"""
 
 
-def add_effects(con, location, meme, layer):
+def add_effects(con, location, meme, layer, limit=ANNOTATE_MAX):
     """Fill the motif columns of `snps` for the SNPs in a robust ATAC peak that the precomputed layer doesn't hold
-    (not public sites, or other alleles): at most ANNOTATE_MAX, in genome order, in this process. Returns
-    {computed, not_checked}."""
+    (not public sites, or other alleles): at most `limit` (ANNOTATE_MAX, shared out over the parts of a long list),
+    in genome order, in this process. Returns {computed, not_checked}."""
     from .fasta import Fasta
     todo = """FROM snps s JOIN pos p USING (idx) WHERE coalesce(s.chromatin, false) AND NOT coalesce(s.motif, false)
               AND length(p.ref) = 1 AND length(p.alt) = 1"""
     total = con.execute(f"SELECT count(*) {todo}").fetchone()[0]
-    rows = con.execute(f"SELECT s.idx, p.chrom, p.pos, p.ref, p.alt {todo} ORDER BY p.chrom, p.pos LIMIT {ANNOTATE_MAX}").fetchall()
+    rows = con.execute(f"SELECT s.idx, p.chrom, p.pos, p.ref, p.alt {todo} ORDER BY p.chrom, p.pos "
+                       f"LIMIT {max(0, int(limit))}").fetchall()
     if rows:
         p_value, min_delta = layer.get("p_value", P_VALUE), layer.get("min_delta", MIN_DELTA)
         w = flank(matrices(meme, p_value))
