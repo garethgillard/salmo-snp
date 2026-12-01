@@ -604,7 +604,7 @@ TOUR = [  # One slide each, in the order of an analysis (G, 2026-12-01: "easy to
              "27 AQUA-FAANG sample conditions. The overview shows how your list splits and where it falls in the genome.",
      "alt": "Overview of the known-loci example: SNPs per score band beside the public sites, gene region, known loci and "
             "assay check, and where the SNPs fall in the genome.",
-     "callouts": [("Click a bar to list those SNPs", "#fig-summary svg a[href$='tier=2']"),
+     "callouts": [("Click a bar to list those SNPs", "#fig-summary svg a[href$='tier=4']"),
                   ("Score bands: 5+ strongest, 0 no evidence found", ["#fig-summary svg a[href$='tier=1']", "#fig-summary svg a[href$='tier=4']"]),
                   ("Where they fall in the genome", "#fig-ideogram"),
                   ("Then filter the Table, or export", ".sp-res-head .nav-tabs")],
@@ -646,9 +646,9 @@ TOUR = [  # One slide each, in the order of an analysis (G, 2026-12-01: "easy to
              "the panel with your chip, save named versions on your own computer, and download KASP, Illumina or Axiom files.",
      "alt": "The Design panel holding the known-loci example, compared with the synthetic demo chip: its sources, the chip "
             "comparison, the downloads and the panel at a glance.",
-     "callouts": [("What you added from your results", "section[aria-labelledby=src-h] table"),
+     "callouts": [("Vendor files and the design report", "section[aria-labelledby=dl-h] form"),
+                  ("What you added from your results", "section[aria-labelledby=src-h] table"),
                   ("Compared with the chip you use", "section[aria-labelledby=chip-h] .sp-kpis"),
-                  ("Vendor files", "section[aria-labelledby=dl-h] form"),
                   ("Ready to genotype?", "section[aria-labelledby=glance-h]")],
      "shot": {"before": [("results/{snps}/?tab=export", "#to-panel form button[type=submit]"), ("panel/", "button[name=demo]")],
               "path": "panel/", "width": 1440, "crop": [".sp-panel-head", "section[aria-labelledby=chip-h]", "section[aria-labelledby=glance-h]"]}},

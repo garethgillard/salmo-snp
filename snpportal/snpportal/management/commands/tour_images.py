@@ -133,7 +133,7 @@ def score_example(base, path, example):
     jar = CookieJar()
     web = build_opener(HTTPCookieProcessor(jar), Stay)
     web.open(base).read()  # the Score page, for the CSRF cookie
-    token = next((c.value for c in jar if c.name == "csrftoken"), "")
+    token = next((c.value for c in jar if c.name.endswith("csrftoken")), "")  # snpportal_csrftoken: names of its own beside salmobase
     data = urlencode({"example": example}).encode()
     try:
         web.open(Request(base + path, data=data, headers={"X-CSRFToken": token, "Referer": base}))
