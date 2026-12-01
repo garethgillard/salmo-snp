@@ -540,8 +540,9 @@ def test_variant_score_layer(tmp_path, monkeypatch):  # I15: a SYNTHETIC per-var
     import yaml
     sites = fixture_sites(3)  # scores 0.1, 0.5 and 0.9 for the fixture's first three sites; every other SNP is unscored
     scores = tmp_path / "variant_scores_SYNTHETIC.tsv"
-    scores.write_text("chrom\tpos\tref\talt\tscore\teffect\n" + "".join(  # effect: the signed effect of the alt allele
-        f"{c}\t{p}\t{r}\t{a}\t{s}\t{e}\n" for (c, p, _, r, a), s, e in zip(sites, (0.1, 0.5, 0.9), (-0.1, 0.5, -0.9))))
+    scores.write_text("chrom\tpos\tref\talt\tscore\teffect\tpvalue\tjsd_pvalue\n" + "".join(  # effect: the signed effect of
+        f"{c}\t{p}\t{r}\t{a}\t{s}\t{e}\t{pv}\t0.5\n"  # the alt allele; p-values against a shuffled null (#81)
+        for (c, p, _, r, a), s, e, pv in zip(sites, (0.1, 0.5, 0.9), (-0.1, 0.5, -0.9), (0.6, 0.04, 2e-4))))
     layer = {"name": "synscore", "type": "point", "format": "variant_scores", "file": str(scores), "label": "Synthetic",
              "description": "SYNTHETIC test scores"}
     b = importlib.import_module("snpdata.build")
@@ -553,10 +554,12 @@ def test_variant_score_layer(tmp_path, monkeypatch):  # I15: a SYNTHETIC per-var
     assert (first["synscore"], first["synscore_score"], first["synscore_percentile"]) == (True, 0.1, 0.0)
     assert (last["synscore_score"], last["synscore_percentile"]) == (0.9, 1.0)
     assert (first["synscore_effect"], last["synscore_effect"]) == (-0.1, -0.9)
+    assert (first["synscore_pvalue"], last["synscore_pvalue"], last["synscore_jsd_pvalue"]) == (0.6, 2e-4, 0.5)
     c, p, _, r, a = sites[1]  # the same site with its alleles the other way round: the effect of this alt allele
     (tmp_path / "swapped.tsv").write_text(f"chrom\tpos\tref\talt\n{c}\t{p}\t{a}\t{r}\n")
     swapped, = read(annotate(tmp_path / "swapped.tsv", rel, tmp_path / "swapped.parquet"))
     assert (swapped["synscore_alleles"], swapped["synscore_score"], swapped["synscore_effect"]) == ("swapped", 0.5, -0.5)
+    assert swapped["synscore_pvalue"] == 0.04  # the p-value of |effect|: the same either way round
     other = next(r for k, r in rows.items() if k not in {(c, int(p)) for c, p, *_ in sites})
     assert other["synscore"] is False and other["synscore_score"] is None  # outside the scored set: not scored, not 0
     weights = load_weights()  # weight 0 / no percentile: shown, never counted; with G's numbers it counts

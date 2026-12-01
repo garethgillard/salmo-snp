@@ -420,9 +420,9 @@ volume keeps the data and your results).
 G, 2026-11-25: "see the effect with a button in the snp card ... on demand from the server". The SNP card (the Table's
 drawer and the variant page) has a section 'Predicted allele effect' with one button for the sequence models of the
 release's assembly (`lib/models.yaml`: the ChromBPNet models of brain, ovary, testis, liver, muscle and gill for
-Ssal_v3.1, G 2026-11-25 to 2026-11-30, and the ImmunoMap's head kidney after PBS, poly I:C and Vibrio, listed before
-their `scorer/` files are published: their rows say 'not published yet' until the files are on salmobase, then they
-run with no new version; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
+Ssal_v3.1, G 2026-11-25 to 2026-11-30, then the ImmunoMap's head kidney after PBS, poly I:C and Vibrio and the
+DevMap's five embryo stages (G, 2026-12-01), listed before their `scorer/` files are published: their rows say 'not
+published yet' until the files are on salmobase, then they run with no new version; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
 the result replaces it, a row per model (G, 2026-11-30: one row each, so that it holds every model once all are
 trained): each of the model's five fold models' log2 fold change as a dot and their mean as a line, every row under one
 axis (the dots and lines in the place of the earlier bars of each allele's signal); whether the alt allele is predicted
@@ -447,7 +447,9 @@ shown, never counted in a tier, and works for any SNP, in the release's score la
 - **The model's files** are fetched from the model's release on salmobase the first time they are needed (a manifest,
   two small reference files, and 25 MB for each of the five fold models), checked against
   the release's SHA256SUMS, and kept in `models/` beside the results folder (`SNPPORTAL_MODELS_DIR`). The SNP goes
-  nowhere, and a job's SNP is named in the button's address by its job and row only.
+  nowhere, and a job's SNP is named in the button's address by its job and row only. A model release can change in
+  place (2026-12-01: its shuffled null and a new manifest), so once a day the release's SHA256SUMS is read again and
+  the files it no longer lists as they were are fetched again (`lib.predict.refresh`; offline, the files kept serve).
 - **Cost**: a fold model takes about 0.35 s on 4 cores and 0.85 s on one, and 150 MB while it runs; the six published
   salmon models' 30 fold models about 11 s on 4 cores, the nine's 45 about 16 s (2026-11-30); one prediction at a time
   in a process; the first fetches about 130 MB a model. The last results stay in the process's memory, nothing is written.

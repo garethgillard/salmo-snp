@@ -43,7 +43,7 @@ class HealthTest(SimpleTestCase):
                 self.assertEqual(h["predict"]["models"], ["chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis",
                                                           "chrombpnet_liver", "chrombpnet_muscle", "chrombpnet_gill",
                                                           "chrombpnet_head_kidney_pbs", "chrombpnet_head_kidney_polyic",
-                                                          "chrombpnet_head_kidney_vibrio"])  # the card's Predict button: this assembly's models,
+                                                          "chrombpnet_head_kidney_vibrio", "chrombpnet_late_blastulation", "chrombpnet_mid_gastrulation", "chrombpnet_early_somitogenesis", "chrombpnet_mid_somitogenesis", "chrombpnet_late_somitogenesis"])  # the card's Predict button: this assembly's models,
                 self.assertIn(h["predict"]["packages"], (True, False))  # and whether numpy and onnxruntime are installed here
                 call_command("check")  # an intact release passes
                 handler, root = Collect(), logging.getLogger()

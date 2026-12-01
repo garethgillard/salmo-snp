@@ -409,6 +409,12 @@ class ResultsTest(SimpleTestCase):
                                                "reference": "100,000 random public SNPs", "log2": True})
         self.assertEqual(text, "↓ 14% · top 1%")
         self.assertTrue(tip.startswith("The alt allele is predicted less accessible: 14% less signal (log2 fold change -0.21)."))
+        s = {"label": "ChromBPNet Gill", "score": 0.21179, "percentile": 0.9922, "effect": -0.21179, "pvalue": 0.0043, "log2": True}
+        label, text, tip = results.score_text(s)  # a layer with p-values against the model's shuffled null (#81)
+        self.assertEqual(text, "↓ 14% · top 1% · p 0.0043")
+        self.assertTrue(tip.endswith("p = 0.0043 against the model's shuffled null, below 0.01, the cut-off of ChromBPNet's variant study"))
+        self.assertEqual(results.score_text({**s, "pvalue": 1.4e-06})[1], "↓ 14% · top 1% · p 1.4e-6")
+        self.assertNotIn("below 0.01", results.score_text({**s, "pvalue": 0.2})[2])
 
     def test_helpers(self):
         self.assertEqual(results.gene_label(None, "ENSSSAG1", "VGLL3,VGLL3B"), "~VGLL3")
@@ -453,8 +459,9 @@ class ResultsTest(SimpleTestCase):
         self.assertNotIn(str(pos), url)
         with mock.patch.object(lp, "missing_packages", lambda: []):
             card = self.client.get(card_url, HTTP_HX_REQUEST="true").content.decode()
-        self.assertIn('title="Brain, ovary, testis, liver, muscle, gill, head kidney PBS, head kidney poly I:C, head kidney Vibrio: '
-                      'each allele', card)  # one button, every model, in the tissues' order
+        self.assertIn('title="Brain, ovary, testis, liver, muscle, gill, head kidney PBS, head kidney poly I:C, head kidney Vibrio, '
+                      'late blastulation, mid gastrulation, early somitogenesis, mid somitogenesis, late somitogenesis: '
+                      'each allele', card)  # one button, every model, in the tissues' order, then the embryo stages'
         self.assertIn(">Predict with ChromBPNet</button>", card)
         self.assertNotIn("some seconds (longer", card)  # no text beside it (G, 2026-11-30)
         self.assertIn(f'hx-get="{url}"', card)
@@ -472,18 +479,18 @@ class ResultsTest(SimpleTestCase):
 
         def stand_in(model, folder, sequence, chrom, pos, ref, alt, threads=1, folds="heldout"):
             asked.append((model["name"], Path(folder).parts[-2:], chrom, pos, ref, alt, folds))
-            if "head_kidney" in model["name"]:  # trained, its scorer not on salmobase yet (2026-11-30)
-                raise lp.NotPublished("not published yet")
+            if "head_kidney" in model["name"] or model["name"].endswith(("blastulation", "gastrulation", "somitogenesis")):
+                raise lp.NotPublished("not published yet")  # trained, their scorer not on salmobase yet (2026-11-30, -12-01)
             return canned
         predict._CACHE.clear()
         with mock.patch.object(lp, "predict", stand_in):
             page = self.client.get(url, HTTP_HX_REQUEST="true").content.decode()
             again = self.client.get(url, HTTP_HX_REQUEST="true").content.decode()  # from this process's memory
-        pending = ["chrombpnet_head_kidney_pbs", "chrombpnet_head_kidney_polyic", "chrombpnet_head_kidney_vibrio"]
-        self.assertEqual(asked[:9], [(m, (m, "v1"), chrom, pos, ref, alt, "all") for m in (  # every fold of every model
+        pending = ["chrombpnet_head_kidney_pbs", "chrombpnet_head_kidney_polyic", "chrombpnet_head_kidney_vibrio", "chrombpnet_late_blastulation", "chrombpnet_mid_gastrulation", "chrombpnet_early_somitogenesis", "chrombpnet_mid_somitogenesis", "chrombpnet_late_somitogenesis"]
+        self.assertEqual(asked[:14], [(m, (m, "v1"), chrom, pos, ref, alt, "all") for m in (  # every fold of every model
             "chrombpnet_brain", "chrombpnet_ovary", "chrombpnet_testis", "chrombpnet_liver", "chrombpnet_muscle", "chrombpnet_gill",
             *pending)])
-        self.assertEqual([a[0] for a in asked[9:]], pending)  # the others from memory; these asked again, till published
+        self.assertEqual([a[0] for a in asked[14:]], pending)  # the others from memory; these asked again, till published
         self.assertEqual(page, again)
         for text in ('<th scope="row">Gill</th>', '<th scope="row">Liver</th>', '<th scope="row">Brain</th>', '<th scope="row">Ovary</th>',
                      '<th scope="row">Testis</th>', '<th scope="row">Muscle</th>',
