@@ -203,6 +203,9 @@ Notes on the table:
 
 ### Variants to score
 
+- Since 2026-12-01 the set is every public SNP of the current release (salmo-snp's 504-fish panel and the Synchrosmolt
+  parents, 9,287,918 SNPs, on salmobase): "Every model in the portal, and precomputed effects for every public SNP",
+  below. What follows was the set at the start.
 - `public_af.parquet` in salmo-snp release 2026-11-20 has the 7,572,808 sites, with columns chrom, start, end (= the
   1-based position), ref, alt, af and maf.
   - ref is the Ssal_v3.1 reference base, and salmo-snp joins on (chrom, position, ref, alt). Keep the alleles exactly
@@ -431,6 +434,161 @@ variant-scorer (salmo-snp docs/CHROMBPNET.md, "Significance: p-values against a 
      background_mean.npz), pvalue (abs_logfc.mean.pval) and jsd_pvalue (jsd.mean.pval).
 ```
 
+## Every model in the portal, and precomputed effects for every public SNP (G, 2026-12-01)
+
+G, 2026-12-01: "we have the full data from all conditions trained with chrombpnet, we also have all of the testing
+done to get the p-values. Can you make sure this is setup with the next pull to the site. Next I need to get
+chrombpnet to run testing for all known snps, so that we have precomputed results for this. I don't know how long this
+will take, but we should have an estimate and ideally less than a week from now ... set up and estimate the time
+first, and to have the full dataset on hand to work with. These precomputed values we can then draw upon to make the
+result faster when looking up snp effects, and have these as viewable tracks already."
+
+**Where things stand** (read on salmobase and in this repository's reports, 2026-12-01 14:00 UTC):
+
+| Models | On salmobase | `scorer/` (the card's Predict button) | Shuffled null (p-values) |
+|---|---|---|---|
+| Brain, Ovary, Testis, Liver, Gill | yes | yes | made on Orion (step 11), not published yet ("Not yet", G, 30 November; being uploaded, G, 1 December) |
+| Muscle | yes | yes | not made |
+| HeadKidney_invivo_pbs, _polyIC, _vibrio | yes | none (their cards: "this release has no scorer") | not made |
+| LateBlastulation, MidGastrulation, EarlySomitogenesis, MidSomitogenesis, LateSomitogenesis | yes | none | not made |
+
+salmo-snp lists all 14 models (`snpportal/snpportal/lib/models.yaml`): a model without `scorer/` shows 'not published
+yet' on the card and runs as soon as its files are published, with no new salmo-snp version. An install that fetched a
+model's files before checks the model's `SHA256SUMS` once a day and fetches again what changed, so a new
+`scorer/manifest.json` with its `null` block brings the p-values to the NREC demo and to local installs within a day;
+salmobase's own portal reads the published files in place.
+
+### Part 1: every model on the card, with p-values (for the next deploy)
+
+1. **Publish the five nulls** (Brain, Ovary, Testis, Liver, Gill: `scorer/null.npz`, the `null` block of
+   `scorer/manifest.json`, `test_variants.tsv` with the p-values, `chrombpnet_predict.py` 1.1.0), as G says.
+2. **`scorer/background_mean.npz`** for each model with a null: the 100,000 random public SNPs' mean-of-five
+   `abs_logfc` and `jsd` (from the null runs' `all.mean.variant_scores.tsv`), sorted float32, and a `background_mean`
+   block in the manifest. The card then ranks the mean of five among the mean of five (now it gives the held-out
+   fold's rank).
+3. **`scorer/` for the eight models without one** (the three head kidney models, the five DevMap stages), as the
+   BodyMap models' were made (step 7: ONNX folds, `background.npz`, `peak_counts.npz`, `test_variants.tsv`,
+   `--self-test` with both backends).
+4. **Nulls for the nine models without one** (Muscle, the three head kidney models, the five DevMap stages), with the
+   same command as the five (`scripts/11_null_array.sbatch`): 45 fold runs at about 5.4 GPU-hours each, about 243
+   GPU-hours. Each run also scores the 100,000 random SNPs, which `background.npz` (item 3) and
+   `background_mean.npz` (item 2) need.
+
+### Part 2: precomputed effects for every public SNP
+
+**The SNPs.** Every single-base public SNP of salmo-snp's current release `atlantic_salmon-Ssal_v3.1-2026-11-26`
+(https://salmobase.org/datafiles/datasets/salmo-snp/releases/atlantic_salmon-Ssal_v3.1-2026-11-26/): the 504-fish panel
+(`public_af.parquet`, 7,572,540 SNPs) and the Synchrosmolt parents (`synchrosmolt_af.parquet`, 3,993,949), 9,287,918
+SNPs together, one row each for (chrom, `end` as the 1-based position, ref, alt), the alleles exactly as there. Add
+the known-locus SNPs of `catalog/known_loci.tsv` (rows with ref and alt) that are not among them. Counted in this
+session against the 14 models' `training_peaks.narrowPeak.gz` (MACS2 intervals):
+
+| SNPs | Count | Share |
+|---|---|---|
+| In a training peak of at least one model | 1,581,498 | 17.0% |
+| Within 500 bp of one | 4,276,965 | 46.0% |
+| Within 1 kb of one | 5,749,537 | 61.9% |
+| All | 9,287,918 | 100% |
+
+In each model's own peaks: Brain 416,478; Ovary 529,648; Testis 365,931; Liver 441,906; Muscle 824,271; Gill 216,592;
+head kidney PBS 199,596, poly I:C 198,002, Vibrio 191,490; LateBlastulation 180,001; MidGastrulation 218,294;
+EarlySomitogenesis 190,452; MidSomitogenesis 201,617; LateSomitogenesis 194,325 (4,368,603 SNP-model pairs).
+
+**The cost** at step 4's measured speed (13.7 ms a SNP for one fold model on one RTX 8000, variant-scorer, both
+strands; the GPU is the limit), before the peak predictions (0.3-0.8 h a fold model, reused where kept):
+
+| Set | 14 models x 5 folds (#82) | Days on 6 GPUs | Held-out fold only | Days on 6 GPUs |
+|---|---|---|---|---|
+| All 9,287,918 | 2,474 GPU-h | 17.2 | 495 GPU-h | 3.4 |
+| Within 500 bp of a peak (4,276,965) | 1,139 GPU-h | 7.9 | 228 GPU-h | 1.6 |
+| In a peak of any model (1,581,498) | 421 GPU-h | 2.9 | 84 GPU-h | 0.6 |
+| Each model on its own peaks (4,368,603 pairs) | 83 GPU-h | 0.6 | 17 GPU-h | 0.1 |
+
+With part 1's nulls (about 243 GPU-hours), every SNP with every fold model is about 2,700 GPU-hours, nearly three
+weeks on six GPUs: more than G's week. Claude's plan, for G to confirm once the estimate is measured:
+- **Stage 1, within the week:** part 1, then every SNP in a peak of any model (1,581,498) with all 14 models and all
+  five folds, the mean of five with geometric-mean p-values (#82): about 243 + 421 = 664 GPU-hours, about 4.6 days on
+  six GPUs if the GPUs stay ours. These are the SNPs where the models' predictions mean the most (the paper's
+  analyses kept only variants in accessible chromatin), and every one has all 14 models, so the portal's rows are
+  complete. If GPUs are short, each model on its own peaks first (83 GPU-hours) is a useful first delivery.
+- **Stage 2, after, as G decides:** the other 7.7M SNPs, in order of distance to a peak. All five folds take about
+  2,050 GPU-hours, two weeks on six GPUs; the held-out fold alone about 410 (2.9 days), but then those rows would not
+  be the mean of five that #82 asks for. Half precision might be 2-3 times faster (step 4), but variant-scorer does not
+  offer it, so it needs a test of agreement with FP32 and G's OK first.
+- Scoring need not wait for a model's null: variant-scorer's per-fold scores can be given their p-values afterwards by
+  the same `get_pvals` rule against the fold's null, as was replayed exactly on 30 November.
+
+**First, before any long run:**
+1. Set up the SNP list (above) and the work folders; run a pilot of one model, one fold, about 100,000 SNPs on the GPU
+   type you will use, and time it.
+2. Report to G: the measured rate, the GPUs you can have now, the estimate for each stage above (and for anything
+   faster you find), and what you recommend. Start the long runs on G's go-ahead.
+3. Keep a progress line per job, as for the nulls, so the end can be predicted.
+
+**What to hand back, per model** (names as salmo-snp's `models.yaml`: `chrombpnet_brain`, `chrombpnet_ovary`,
+`chrombpnet_testis`, `chrombpnet_liver`, `chrombpnet_muscle`, `chrombpnet_gill`, `chrombpnet_head_kidney_pbs`,
+`chrombpnet_head_kidney_polyic`, `chrombpnet_head_kidney_vibrio`, `chrombpnet_late_blastulation`,
+`chrombpnet_mid_gastrulation`, `chrombpnet_early_somitogenesis`, `chrombpnet_mid_somitogenesis`,
+`chrombpnet_late_somitogenesis`):
+- `scores/chrombpnet_<key>.tsv.gz`, salmo-snp's score file (the next section), from the mean of five: `score` =
+  `abs_logfc.mean`, `effect` = `logfc.mean`, `percentile` = its rank in `background_mean.npz`, `pvalue` =
+  `abs_logfc.mean.pval` (the geometric mean of the folds'), `jsd_pvalue` = `jsd.mean.pval`; one row per scored SNP,
+  in genome order. salmo-snp reads all five columns (since 2026-12-01).
+- `scores/chrombpnet_<key>.parquet`, the full dataset to work with: per SNP each fold's logFC, |logFC|, JSD,
+  active-allele quantile and p-values, the mean of five, and the held-out fold's scores (float32). salmo-snp can then
+  draw the card's five fold dots without running the model.
+- Both in the model's folder on salmobase, as new files (its `SHA256SUMS` gains them), as G says. The gill folder's
+  `scores/chrombpnet_gill.tsv.gz` stays as published until salmo-snp's next build takes the new one.
+- A summary: rows per model, GPU-hours, SLURM job IDs, the shares with P < 0.01 and P < 0.05 (in peaks and all), and a
+  check of 200 random rows against the scorer's `--folds all` (the card's way of computing).
+- A `layers.yaml` entry per model for G (salmo-snp's biology file), as under "What to hand back" below.
+
+**What salmo-snp then does** (the cloud chat, by pull request): each file becomes a score layer of the next data
+release (built on Orion; G adds the layers). The Table's Scores column, the SNP card and the Locus browser's
+'Predicted allele effects' rows (a track per model) then show the precomputed effects at once; the card's Predict
+button runs the models only for a SNP outside the precomputed set, and for the profiles. A layer of the 1.58M SNPs is
+about 57 MB in a release (the gill layer is 4.7 MB for 216,586 SNPs, plus the p-values), 0.8 GB for the 14 models;
+all 9.3M SNPs would be about 4.7 GB, so what a downloaded release holds is G's choice when stage 2 comes.
+
+The request, as text for that chat (G, 2026-12-01: "The models will come to salmobase in time. Don't wait for them.
+Get ready for the prompt to run the predictions on public snp dataset"):
+
+```
+Precompute ChromBPNet effects for every public SNP, for salmo-snp. Its docs/CHROMBPNET.md, section "Every model in
+the portal, and precomputed effects for every public SNP" (github.com/garethgillard/salmo-snp, main), has the
+details and the numbers; publishing to salmobase goes on as G says and nothing here waits for it.
+
+The SNPs: every single-base SNP of salmo-snp release atlantic_salmon-Ssal_v3.1-2026-11-26 on salmobase
+(datafiles/datasets/salmo-snp/releases/<release>/public_af.parquet and synchrosmolt_af.parquet: 9,287,918 distinct
+chrom, end (the 1-based position), ref, alt; the alleles exactly as there), plus the SNP rows of its
+catalog/known_loci.tsv that are not among them. 1,581,498 of them lie in a training peak of at least one model.
+
+The models: all 14 (Brain, Ovary, Testis, Liver, Muscle, Gill; HeadKidney_invivo_pbs, _polyIC, _vibrio;
+LateBlastulation, MidGastrulation, EarlySomitogenesis, MidSomitogenesis, LateSomitogenesis), all five folds each,
+scored as the nulls were (variant-scorer 0e1e341, both strands), then the mean of five with geometric-mean p-values
+against each fold's shuffled null (variant_summary_across_folds.py; salmo-snp DECISIONS #81, #82). The nine models
+without a null yet (Muscle, the head kidney three, the DevMap five) get theirs as step 11 made the others (about 243
+GPU-hours); scoring need not wait for a null, as p-values can be added afterwards by the same get_pvals rule.
+
+First: make the SNP list and the work folders, time a pilot (one model, one fold, about 100,000 SNPs) on the GPUs you
+can have, and report the estimate to G before any long run. At step 4's 13.7 ms a SNP per fold model on an RTX 8000:
+the in-peak SNPs with 14 models x 5 folds are about 421 GPU-hours (2.9 days on six GPUs); all 9.29M about 2,474 (17
+days). Proposed, for G to choose: stage 1, within the week, the missing nulls and the in-peak SNPs (about 664
+GPU-hours, 4.6 days on six GPUs; each model on its own peaks, 83 GPU-hours, if GPUs are short); stage 2, the other
+7.7M SNPs, nearest the peaks first, as G decides.
+
+Hand back, per model (named as salmo-snp's models.yaml: chrombpnet_brain ... chrombpnet_late_somitogenesis):
+- scores/chrombpnet_<key>.tsv.gz: chrom pos ref alt score effect percentile pvalue jsd_pvalue, from the mean of five
+  (score abs_logfc.mean, effect logfc.mean, percentile its rank among the 100,000 random public SNPs' mean of five,
+  pvalue abs_logfc.mean.pval, jsd_pvalue jsd.mean.pval), one row per scored SNP, in genome order;
+- scores/chrombpnet_<key>.parquet: the full dataset, every fold's logFC, |logFC|, JSD, active-allele quantile and
+  p-values, the mean of five and the held-out fold's (float32);
+- both into the model's salmobase folder when G says (new files, its SHA256SUMS updated);
+- a summary: SNPs scored, GPU-hours, SLURM job IDs, and the shares with P < 0.01 and P < 0.05 per model.
+Alongside, when convenient: scorer/ for the eight models without one (as step 7) and scorer/background_mean.npz for
+every model, so that the portal's card can run all 14 and rank the mean of five.
+```
+
 ## What to hand back to salmo-snp
 
 1. **Score files** in salmo-snp's format (its `snpdata/README.md`, "A per-variant score"):
@@ -447,7 +605,7 @@ variant-scorer (salmo-snp docs/CHROMBPNET.md, "Significance: p-values against a 
      set and the address, is in salmo-snp's docs/ORION.md ("The next build", What it needs first).
    - since 2026-11-29, `pvalue` and `jsd_pvalue`: the empirical p-values of |logFC| and of the JSD against a shuffled
      null, from the same scoring as `score` ("Significance: p-values against a shuffled null", above). salmo-snp reads
-     them once it supports them.
+     both since 2026-12-01 and shows the first beside the effect (the Table, the card).
 2. **A layers.yaml entry** for each file, written for G to add:
    ```yaml
      - name: chrombpnet

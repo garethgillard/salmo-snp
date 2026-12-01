@@ -5,7 +5,16 @@ sections after it record what was built (ticked when built and tested), and thei
 Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DECISIONS.md) (ask, don't decide).
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
-## Where things stand (2026-11-30)
+## Where things stand (2026-12-01)
+- **2026-12-01**: the guided tour retaken for 0.1.0 (PR #52; on the NREC demo, main 8b08240, smoke ok). The 0.1.0
+  image's memory measured (SALMOBASE.md "What it takes"): a 4M-SNP list ran out of a job's 2 GB, so a long list is
+  now scored in parts (snpscore `chunk_size`: 5M in 11 minutes and 2.1 GB at 2 GB; 1M in 145 s and 1.1 GB at 1 GB).
+  All 14 ChromBPNet models listed (the DevMap stages and head kidney 'not published yet' until their scorer files
+  are); installs notice a model release changed in place; score files' p-values read and shown. Next, in the
+  ChromBPNet chat: CHROMBPNET.md "Every model in the portal, and precomputed effects for every public SNP" (part 1:
+  publish the five nulls, then the other models' scorer files and nulls; part 2: time a pilot and report the estimate
+  to G, then stage 1, the 1.58M SNPs in a peak of any model). Then here: the 14 score layers in the next data release
+  (layers.yaml, G), and the card showing precomputed effects first.
 - **The first release, 0.1.0, is ready for salmobase** (G, 2026-11-30: the ChromBPNet predictions of the tissues and
   the ImmunoMap, not the DevMap stages, no p-values): main has the six tissue models (brain, ovary, testis, liver,
   muscle, gill) and lists the three head kidney models, which run once the ChromBPNet chat publishes their scorer

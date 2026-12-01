@@ -397,6 +397,21 @@ Decided:
   version needed); not the DevMap stages; no p-values. The version stays 0.1.0 while the published pools are used: a
   pool records the snpscore version it was made with, so a new version makes every published pool stale until Orion
   builds new ones.
+- Long lists, every ChromBPNet model, and precomputed effects (G, 2026-12-01). "go with option 1 and update the docs":
+  a list longer than snpscore's `chunk_size(memory_limit)` (1M SNPs at the portal's 2 GB, 333,333 at 1 GB) is read
+  whole, then annotated in parts of its input order and joined, so the 5M SNPs a list may have score within a job's
+  memory (5M in 11 minutes and 2.1 GB at 2 GB; with 0.1.0, 4M ran out of it). "we have the full data from all
+  conditions trained with chrombpnet, we also have all of the testing done to get the p-values. Can you make sure this
+  is setup with the next pull to the site": lib/models.yaml lists all 14 models (the DevMap's five stages added; a
+  model without `scorer/` says 'not published yet' until it is), an install reads a model's SHA256SUMS again once a day
+  and fetches what changed (a republished manifest brings its null), and score files' `pvalue` and `jsd_pvalue` are
+  read and the first shown beside the effect (#81). On salmobase that day: `scorer/` for the six tissue models only,
+  and no null published (the five made, Brain, Ovary, Testis, Liver and Gill, being uploaded). "get chrombpnet to run
+  testing for all known snps, so that we have precomputed results ... an estimate and ideally less than a week": the
+  request to the ChromBPNet chat is docs/CHROMBPNET.md "Every model in the portal, and precomputed effects for every
+  public SNP" (Claude's plan, for G to confirm once the chat has timed a pilot: the missing scorers and nulls, then the
+  1.58M public SNPs in a peak of any model with all 14 models x 5 folds, about 664 GPU-hours, 4.6 days on six GPUs;
+  the other 7.7M after, as G decides). The precomputed files become score layers of a later data release.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
