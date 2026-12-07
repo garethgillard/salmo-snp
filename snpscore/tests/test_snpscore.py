@@ -481,7 +481,11 @@ def test_read_snps_keeps_input_order(tmp_path):
 #   G's scoring answers of 2026-11-26 change tiers and scores on purpose: the cne layer (cne, cne_id, cne_age) counts
 #   as constrained with GERP, once if both; pike 1 only where nothing is constrained; the weak states split;
 #   synonymous 1; the evidence text names the constrained evidence (GERP, CNE and its clade).
-GOLDEN = "75667ec22477dbd57b173866e28c9a4609aafb5c76b8d528e8007021d66dd44e"
+#   The 14 ChromBPNet models as one layer `chrombpnet` (G, 2026-12-07; the fixture's rows cut from the published files
+#   by prep/make_fixture_chrombpnet.py) replace `chrombpnet_gill`: chrombpnet and chrombpnet_alleles for the two old
+#   flag columns, 70 columns of the models' values, the gill model's now the mean of five over more SNPs; the other
+#   128 columns, tiers and evidence included, unchanged for every fixture SNP (compared with main's output).
+GOLDEN = "07a33e13696e3d0cc6c48ba7fad98a746a311899090421c084ec6783867a9725"
 
 
 def test_long_lists_are_written_in_sorted_parts(release, tmp_path, monkeypatch):
@@ -594,19 +598,26 @@ def test_the_weak_states():
     assert rows == {1: 0, 2: 0, 3: 0, 4: 0, 5: weak, 6: weak, 7: 0, 8: 0, 9: 0, 10: active}
 
 
-def test_chrombpnet_gill_layer(release, tmp_path):
-    """The release's own score layer: the gill ChromBPNet model's predictions (real ones in the fixture), with the
-    effect's sign and the scorer's percentile, which ranks among its 100,000 random public SNPs and not in the file."""
+def test_chrombpnet_layer(release, tmp_path):
+    """The release's ChromBPNet layer (G, 2026-12-07): the 14 models' predictions side by side (real ones in the
+    fixture), each with its effect's sign, the scorer's percentile among its 100,000 random public SNPs, its p-value and
+    whether the SNP lies in the model's own peaks; shown, never counted."""
     rows = {(r["chrom"], r["pos"]): r for r in read(annotate(FIXTURE / "snps.vcf", release, tmp_path / "out.parquet"))}
-    top = rows["25", 28608041]  # T>C: the alt allele is predicted less accessible in gill
-    assert (top["chrombpnet_gill"], top["chrombpnet_gill_score"], top["chrombpnet_gill_effect"], top["chrombpnet_gill_percentile"]) == (
-        True, 0.21179, -0.21179, 0.9922)
-    scored = [r for r in rows.values() if r["chrombpnet_gill"]]
-    assert len(scored) == 76 and all(abs(r["chrombpnet_gill_effect"]) == r["chrombpnet_gill_score"] for r in scored)
-    assert not any("chrombpnet" in str(r["tier_terms"]) for r in scored)  # shown, never counted (weights.yaml variant_scores: {})
-    layer = next(x for x in json.loads((release / "manifest.json").read_text())["layers"] if x["name"] == "chrombpnet_gill")
-    assert (layer["rows"], layer["columns"], layer["direction"]) == (697, ["ref", "alt", "score", "percentile", "effect"],
-                                                                     ["more accessible", "less accessible"])
+    top = rows["25", 28608041]  # T>C: the alt allele is predicted less accessible in gill, brain, liver ...
+    assert top["chrombpnet"] is True and isinstance(top["chrombpnet_gill_in_peak"], bool)
+    assert (top["chrombpnet_gill_score"], top["chrombpnet_gill_effect"], top["chrombpnet_gill_percentile"]) == (0.2289, -0.2289, 0.99546)
+    assert abs(top["chrombpnet_gill_pvalue"] - 0.00142457) < 1e-9 and top["chrombpnet_brain_effect"] == -0.3097
+    fixture = {tuple(line.split("\t")[:4]) for line in gzip.open(FIXTURE / "chrombpnet" / "chrombpnet_gill.tsv.gz", "rt").read().splitlines()[1:]}
+    expected = sum((c, p, r, a) in fixture or (c, p, a, r) in fixture for c, p, _, r, a in fixture_sites())
+    scored = [r for r in rows.values() if r["chrombpnet"]]
+    assert len(scored) == expected > 100 and not any("chrombpnet" in str(r["tier_terms"]) for r in scored)  # weight 0
+    (tmp_path / "swapped.tsv").write_text("chrom\tpos\tref\talt\n25\t28608041\tC\tT\n")  # the other way round:
+    swapped, = read(annotate(tmp_path / "swapped.tsv", release, tmp_path / "swapped.parquet"))  # every model's effect turns
+    assert (swapped["chrombpnet_alleles"], swapped["chrombpnet_gill_effect"], swapped["chrombpnet_brain_effect"]) == ("swapped", 0.2289, 0.3097)
+    assert swapped["chrombpnet_gill_pvalue"] == top["chrombpnet_gill_pvalue"]  # the p-value of the size: the same
+    layer = next(x for x in json.loads((release / "manifest.json").read_text())["layers"] if x["name"] == "chrombpnet")
+    assert [m["key"] for m in layer["models"]][:6] == ["brain", "ovary", "testis", "liver", "muscle", "gill"]
+    assert layer["direction"] == ["more accessible", "less accessible"] and "log2" in layer["description"]
 
 
 def test_genome_location_by_file_name(tmp_path, monkeypatch):  # I17: a data folder may hold the genomes of several releases
