@@ -408,26 +408,148 @@ layers:
       52:D174, doi:10.1093/nar/gkad1059
     licence: CC BY 4.0 (JASPAR)
 
-  - name: chrombpnet_gill
+  - name: chrombpnet
     type: point
-    format: variant_scores  # README "A per-variant score". The file comes from the salmo-chrombpnet work (docs/ORION.md)
-    file: chrombpnet_gill.tsv.gz
-    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Gill/scores/chrombpnet_gill.tsv.gz
-    label: ChromBPNet Gill
+    # README "A per-variant score": the 14 ChromBPNet models of salmo-chrombpnet as one layer, side by side (G,
+    # 2026-12-07: one layer, not 14, so that annotate joins one table), their files published on salmobase on
+    # 2026-12-03 to 07 (docs/CHROMBPNET.md). The models in the portal's order: the tissues, the ImmunoMap's head
+    # kidney, the DevMap's embryo stages; `group` gives the Locus browser's sub-groups (the tissues shown first).
+    format: variant_score_set
+    label: ChromBPNet
     direction: [more accessible, less accessible]  # the alt allele, where `effect` is above and below zero
     reference: 100,000 random public SNPs          # what `percentile` ranks among
     description: >-
-      The gill ChromBPNet model's prediction of what the alt allele does to ATAC-seq accessibility in gill: score (the
-      absolute log2 fold change of the predicted counts, alt over ref), effect (the log2 fold change: above zero the
-      alt allele is predicted more accessible) and percentile (the share of 100,000 random public SNPs, scored the
-      same way, with a lower score). Each SNP is scored by the fold model that held its chromosome out of training.
-      Scored so far (G, 2026-11-25: every public site later): the public and Synchrosmolt SNPs inside the model's own
-      training peaks; a SNP outside that set is not scored. A model's prediction, not a measurement
+      What each of 14 ChromBPNet models, trained on AQUA-FAANG ATAC-seq (six tissues, head kidney after three
+      treatments, five embryo stages), predicts the alt allele does to ATAC-seq accessibility: score (the absolute
+      log2 fold change of the predicted counts, alt over ref), effect (the log2 fold change: above zero the alt allele
+      is predicted more accessible), percentile (the share of 100,000 random public SNPs, scored the same way, with a
+      lower score) and pvalue (the empirical p-value of the score against the model's null of 1,000,000
+      dinucleotide-shuffled variants), each from the mean of the model's five fold models (the p-value the geometric
+      mean of theirs; DECISIONS #82); and in_peak, whether the SNP lies inside the model's own training peaks. Scored:
+      the 1,581,477 single-base SNPs of release atlantic_salmon-Ssal_v3.1-2026-11-26 (the public and Synchrosmolt
+      sites and the known loci) inside a training peak of at least one model; any other SNP is not scored. A model's
+      prediction, not a measurement
+    models:
+      - {key: brain, label: ChromBPNet Brain, group: tissue}
+      - {key: ovary, label: ChromBPNet Ovary, group: tissue}
+      - {key: testis, label: ChromBPNet Testis, group: tissue}
+      - {key: liver, label: ChromBPNet Liver, group: tissue}
+      - {key: muscle, label: ChromBPNet Muscle, group: tissue}
+      - {key: gill, label: ChromBPNet Gill, group: tissue}
+      - {key: head_kidney_pbs, label: ChromBPNet Head kidney PBS, group: head kidney}
+      - {key: head_kidney_polyic, label: ChromBPNet Head kidney poly I:C, group: head kidney}
+      - {key: head_kidney_vibrio, label: ChromBPNet Head kidney Vibrio, group: head kidney}
+      - {key: late_blastulation, label: ChromBPNet Late blastulation, group: embryo}
+      - {key: mid_gastrulation, label: ChromBPNet Mid gastrulation, group: embryo}
+      - {key: early_somitogenesis, label: ChromBPNet Early somitogenesis, group: embryo}
+      - {key: mid_somitogenesis, label: ChromBPNet Mid somitogenesis, group: embryo}
+      - {key: late_somitogenesis, label: ChromBPNet Late somitogenesis, group: embryo}
+    files:
+      - model: brain
+        file: chrombpnet/chrombpnet_brain.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Brain/scores/chrombpnet_brain.tsv.gz
+      - model: brain
+        kind: peaks
+        file: chrombpnet/brain_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Brain/training_peaks.narrowPeak.gz
+      - model: ovary
+        file: chrombpnet/chrombpnet_ovary.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Ovary/scores/chrombpnet_ovary.tsv.gz
+      - model: ovary
+        kind: peaks
+        file: chrombpnet/ovary_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Ovary/training_peaks.narrowPeak.gz
+      - model: testis
+        file: chrombpnet/chrombpnet_testis.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Testis/scores/chrombpnet_testis.tsv.gz
+      - model: testis
+        kind: peaks
+        file: chrombpnet/testis_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Testis/training_peaks.narrowPeak.gz
+      - model: liver
+        file: chrombpnet/chrombpnet_liver.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Liver/scores/chrombpnet_liver.tsv.gz
+      - model: liver
+        kind: peaks
+        file: chrombpnet/liver_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Liver/training_peaks.narrowPeak.gz
+      - model: muscle
+        file: chrombpnet/chrombpnet_muscle.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Muscle/scores/chrombpnet_muscle.tsv.gz
+      - model: muscle
+        kind: peaks
+        file: chrombpnet/muscle_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Muscle/training_peaks.narrowPeak.gz
+      - model: gill
+        file: chrombpnet/chrombpnet_gill.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Gill/scores/chrombpnet_gill.tsv.gz
+      - model: gill
+        kind: peaks
+        file: chrombpnet/gill_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Gill/training_peaks.narrowPeak.gz
+      - model: head_kidney_pbs
+        file: chrombpnet/chrombpnet_head_kidney_pbs.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_pbs/scores/chrombpnet_head_kidney_pbs.tsv.gz
+      - model: head_kidney_pbs
+        kind: peaks
+        file: chrombpnet/head_kidney_pbs_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_pbs/training_peaks.narrowPeak.gz
+      - model: head_kidney_polyic
+        file: chrombpnet/chrombpnet_head_kidney_polyic.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_polyIC/scores/chrombpnet_head_kidney_polyic.tsv.gz
+      - model: head_kidney_polyic
+        kind: peaks
+        file: chrombpnet/head_kidney_polyic_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_polyIC/training_peaks.narrowPeak.gz
+      - model: head_kidney_vibrio
+        file: chrombpnet/chrombpnet_head_kidney_vibrio.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_vibrio/scores/chrombpnet_head_kidney_vibrio.tsv.gz
+      - model: head_kidney_vibrio
+        kind: peaks
+        file: chrombpnet/head_kidney_vibrio_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_vibrio/training_peaks.narrowPeak.gz
+      - model: late_blastulation
+        file: chrombpnet/chrombpnet_late_blastulation.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/LateBlastulation/scores/chrombpnet_late_blastulation.tsv.gz
+      - model: late_blastulation
+        kind: peaks
+        file: chrombpnet/late_blastulation_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/LateBlastulation/training_peaks.narrowPeak.gz
+      - model: mid_gastrulation
+        file: chrombpnet/chrombpnet_mid_gastrulation.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/MidGastrulation/scores/chrombpnet_mid_gastrulation.tsv.gz
+      - model: mid_gastrulation
+        kind: peaks
+        file: chrombpnet/mid_gastrulation_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/MidGastrulation/training_peaks.narrowPeak.gz
+      - model: early_somitogenesis
+        file: chrombpnet/chrombpnet_early_somitogenesis.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/EarlySomitogenesis/scores/chrombpnet_early_somitogenesis.tsv.gz
+      - model: early_somitogenesis
+        kind: peaks
+        file: chrombpnet/early_somitogenesis_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/EarlySomitogenesis/training_peaks.narrowPeak.gz
+      - model: mid_somitogenesis
+        file: chrombpnet/chrombpnet_mid_somitogenesis.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/MidSomitogenesis/scores/chrombpnet_mid_somitogenesis.tsv.gz
+      - model: mid_somitogenesis
+        kind: peaks
+        file: chrombpnet/mid_somitogenesis_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/MidSomitogenesis/training_peaks.narrowPeak.gz
+      - model: late_somitogenesis
+        file: chrombpnet/chrombpnet_late_somitogenesis.tsv.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/LateSomitogenesis/scores/chrombpnet_late_somitogenesis.tsv.gz
+      - model: late_somitogenesis
+        kind: peaks
+        file: chrombpnet/late_somitogenesis_training_peaks.narrowPeak.gz
+        url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/LateSomitogenesis/training_peaks.narrowPeak.gz
     citation: >-
-      salmo-chrombpnet Gill v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
-      bioRxiv 2024, doi:10.1101/2024.12.25.630221; AQUA-FAANG gill ATAC-seq: Baudement M-O, Perojil Morata D,
-      Gillard GB, ..., Kent MP, Lien S, Macqueen DJ. Developmental contexts of gene-regulatory evolution following
-      whole genome duplication in salmonids. Nat Ecol Evol 2026;10:1959-1981, doi:10.1038/s41559-026-03171-6
+      salmo-chrombpnet v1, its 14 models and their scores (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A
+      et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221; p-values as Marderstein, Kundu et al. Nat Genet
+      2026, doi:10.1038/s41588-026-02619-6; AQUA-FAANG ATAC-seq (BodyMap, ImmunoMap and DevMap, the embryos pooled):
+      Baudement M-O, Perojil Morata D, Gillard GB, ..., Kent MP, Lien S, Macqueen DJ. Developmental contexts of
+      gene-regulatory evolution following whole genome duplication in salmonids. Nat Ecol Evol 2026;10:1959-1981,
+      doi:10.1038/s41559-026-03171-6
     licence: PolyForm Noncommercial 1.0.0, NMBU (the models and their scores)
 
   - name: molqtl

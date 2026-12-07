@@ -341,6 +341,58 @@ def read_variant_scores(path, layer):
         WHERE pos IS NOT NULL AND score IS NOT NULL"""
 
 
+def read_variant_score_set(paths, layer):
+    # Several models' precomputed scores of the same variants, side by side in one row per variant (G, 2026-12-07: the
+    # 14 ChromBPNet models as one layer, `chrombpnet`): annotate then joins one table, where 14 layers took 10 s and
+    # 2.1 GB for 1M SNPs at the portal's 2 GB, and this 1.5 s and 1 GB. `files` lists each model's score file (as
+    # read_variant_scores reads them; `model` names it) and its training peaks (`kind: peaks`, narrowPeak, chromosomes
+    # with or without 'chr'). Columns, for each of `models` in order: <key>_score, <key>_effect (4 decimals),
+    # <key>_percentile (5, as in the files) and <key>_pvalue (float32; the files' jsd_pvalue stays in them), and
+    # <key>_in_peak, whether the variant lies inside one of the model's own training peaks (start < pos <= end), where
+    # its prediction means the most. Decimals take 216 MB for the 14 models' 1,581,477 SNPs where float32 took 327 MB
+    # (G, 2026-12-07: about 0.25 GB); annotate reads them back as doubles. build() stops unless every model scores the
+    # same variants.
+    by = {(s["model"], s.get("kind", "scores")): str(p) for s, p in zip(layer["files"], paths)}
+    keys = [m["key"] for m in layer["models"]]
+    parts, peaks = [], []
+    for k in keys:
+        parts.append(f"""(SELECT chrom, try_cast(pos AS BIGINT) AS pos, upper(ref) AS ref, upper(alt) AS alt,
+                         round(try_cast(score AS DOUBLE), 4)::DECIMAL(9,4) AS {k}_score,
+                         round(try_cast(effect AS DOUBLE), 4)::DECIMAL(9,4) AS {k}_effect,
+                         round(try_cast(percentile AS DOUBLE), 5)::DECIMAL(9,5) AS {k}_percentile,
+                         try_cast(pvalue AS FLOAT) AS {k}_pvalue
+                          FROM read_csv({lit(by[(k, 'scores')])}, delim='\t', header=true, all_varchar=true, quote=''))""")
+        if (k, "peaks") in by:  # the model's peaks merged where they overlap, for an ASOF join by start
+            peaks.append(f"""p_{k} AS (SELECT chrom, min(s) AS s, max(e) AS e FROM (
+                SELECT *, sum(new) OVER (PARTITION BY chrom ORDER BY s, e) AS run FROM (
+                  SELECT chrom, s, e, coalesce(s > max(e) OVER (PARTITION BY chrom ORDER BY s, e
+                         ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), true)::INT AS new FROM (
+                    SELECT regexp_replace(column0, '^chr', '') AS chrom, column1::BIGINT AS s, column2::BIGINT AS e
+                    FROM read_csv({lit(by[(k, 'peaks')])}, delim='\t', header=false, all_varchar=true, quote='')))) GROUP BY chrom, run)""")
+    joined = parts[0] + "".join(f" JOIN {p} USING (chrom, pos, ref, alt)" for p in parts[1:])
+    with_peaks = [k for k in keys if (k, "peaks") in by]  # each: the merged peak starting last before the variant
+    in_peak = "".join(f", coalesce(x.pos <= a_{k}.e, false) AS {k}_in_peak" for k in with_peaks)
+    asof = "".join(f" ASOF LEFT JOIN p_{k} a_{k} ON x.chrom = a_{k}.chrom AND x.pos > a_{k}.s" for k in with_peaks)
+    cols = ", ".join(f"{k}_score, {k}_effect, {k}_percentile, {k}_pvalue" + (f", {k}_in_peak" if k in with_peaks else "")
+                     for k in keys)
+    return f"""{'WITH ' + ', '.join(peaks) if peaks else ''}
+        SELECT chrom, pos - 1 AS start, pos AS "end", ref, alt, {cols} FROM (
+            SELECT x.*{in_peak} FROM (SELECT * FROM {joined} WHERE pos IS NOT NULL) x{asof})"""
+
+
+SCORE_FORMATS = ("variant_scores", "variant_score_set")  # a model's scores, from another project on its own schedule
+
+
+def check_same_variants(con, layer, score_files):
+    """Stop the build unless every model's score file has the variants of the joined layer, no more and no fewer."""
+    rows = con.execute("SELECT count(*) FROM layer").fetchall()[0][0]
+    for model, path in zip(layer["models"], score_files):
+        n = con.execute(f"SELECT count(*) FROM read_csv({lit(str(path))}, delim='\t', header=true, all_varchar=true, quote='')").fetchall()[0][0]
+        if n != rows:
+            raise SystemExit(f"snpdata: {layer['name']}: {model['key']} scores {n:,} variants, the {len(score_files)} models "
+                             f"together {rows:,}: every model must score the same variants")
+
+
 SALMON = {"key": "atlantic_salmon", "name": "Atlantic salmon", "latin": "Salmo salar", "prefix": "ssa"}  # layers.yaml `species`
 
 
@@ -356,7 +408,7 @@ READERS = {"bed": read_bed, "tsv": read_tsv, "aquafaang_peaks": read_aquafaang_p
            "gff3_regions": read_gff3_regions, "vcf": read_vcf, "rna_counts": read_rna_counts,
            "gff3_transcripts": read_gff3_transcripts, "gff3_ncbi_transcripts": read_gff3_ncbi_transcripts, "vcf_info": read_vcf_info, "gene_tsv": read_gene_tsv,
            "nfrasqual": read_nfrasqual, "genetic_map": read_genetic_map, "ss4r": read_ss4r,
-           "variant_scores": read_variant_scores, "summits": read_summits}
+           "variant_scores": read_variant_scores, "variant_score_set": read_variant_score_set, "summits": read_summits}
 POSITIONAL = ("interval", "nearest", "count", "point", "features")  # layer types with chrom, start, end
 UNIQUE = {"point": ["chrom", "end", "ref", "alt"], "count": ["chrom", "end"], "gene": ["gene_id"]}  # annotate's join keys
 
@@ -402,7 +454,8 @@ def raw_sources(cfg):
     extra += [cfg[k] for k in ("aliases", "synteny") if cfg.get(k)]
     extra += cfg["rsid"]["files"] if cfg.get("rsid") else []
     extra += bgee_sources(cfg.get("bgee"))
-    return [s for layer in cfg["layers"] for s in sources(layer)] + extra
+    return [dict(s, format=layer["format"], layer=layer["name"]) if layer.get("format") in SCORE_FORMATS and "format" not in s
+            else s for layer in cfg["layers"] for s in sources(layer)] + extra
 
 
 SALMOBASE = "https://salmobase.org/datafiles/"
@@ -508,12 +561,12 @@ def fetch(layers_yaml, data_dir, mirror=None):
                 try:
                     download(url, part)
                 except urllib.error.HTTPError as e:
-                    if e.code != 404 or layer.get("format") != "variant_scores":
+                    if e.code != 404 or layer.get("format") not in SCORE_FORMATS:
                         raise
                     # a score file is another project's, published on its own schedule: the release is built without it
                     part.unlink(missing_ok=True)
                     print(f"snpdata: {layer['url']} is not published (404): build will leave the layer "
-                          f"{layer.get('name', target.name)} out", flush=True)
+                          f"{layer.get('layer') or layer.get('name', target.name)} out", flush=True)
                     continue
                 if layer.get("query") and part.read_bytes()[:11] == b"Query ERROR":  # BioMart answers 200 with its error
                     message = part.read_text()[:200]
@@ -740,9 +793,9 @@ def build(layers_yaml, data_dir, out_dir, reuse=None, memory=None, threads=None,
     ends = {}  # chrom -> largest end over the positional layers
     for layer in cfg["layers"]:
         paths = [data / s["file"] for s in sources(layer)]
-        if layer["format"] == "variant_scores" and not all(p.exists() for p in paths):
+        if layer["format"] in SCORE_FORMATS and not all(p.exists() for p in paths):
             # a model's scores come from another project (fetch says when they are not published): a release without them
-            print(f"{layer['name']}: left out, {paths[0].name} is not in {data}", flush=True)
+            print(f"{layer['name']}: left out, {next(p for p in paths if not p.exists()).name} is not in {data}", flush=True)
             continue
         settings = {k: v for k, v in (dict(layer, meme="motif.meme") if layer["format"] == "motif_effects" else layer).items()
                     if k not in ("file", "files", "columns", "query", "info")}
@@ -774,6 +827,8 @@ def build(layers_yaml, data_dir, out_dir, reuse=None, memory=None, threads=None,
             con.execute(f"CREATE OR REPLACE TABLE layer AS {READERS[layer['format']](*args)}")
         if layer["type"] == "interval":
             check_no_overlap(con, layer["name"])
+        if layer["format"] == "variant_score_set":  # every model scores the same variants, or the rows would not line up
+            check_same_variants(con, layer, [p for s, p in zip(layer["files"], paths) if s.get("kind", "scores") == "scores"])
         if layer["type"] in UNIQUE:
             check_unique(con, layer["name"], UNIQUE[layer["type"]])
         positional = layer["type"] in POSITIONAL

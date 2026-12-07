@@ -318,8 +318,37 @@ annotate gives `chrombpnet_gill` (true when the variant was scored), `chrombpnet
 `_effect`; the portal shows them in the Table's Scores column, on the card and in the Locus browser's 'Predicted
 allele effects' rows, and the benchmark compares the top 10% and 1% with matched controls. A layer counts in tiers
 only once G sets `variant_scores: {chrombpnet_gill: <percentile>}` and a `chrombpnet_gill` weight in snpscore's
-weights.yaml. The gill ChromBPNet scores are the first such layer (layers.yaml; where the file comes from:
-[docs/ORION.md](../docs/ORION.md)). A score file is another project's, published on its own schedule: where its
-address answers 404, `fetch` says so and goes on, and `build` leaves the layer out of that release.
+weights.yaml. A score file is another project's, published on its own schedule: where its address answers 404, `fetch`
+says so and goes on, and `build` leaves the layer out of that release. Two more columns are read since 2026-12-01:
+`pvalue` (the portal shows it beside the effect and marks p < 0.01, DECISIONS #81) and `jsd_pvalue`.
+
+**Several models' scores of the same variants** (format `variant_score_set`, G 2026-12-07) are one layer, their values
+side by side in one row per variant, so that annotate joins one table: the 14 ChromBPNet models of salmo-chrombpnet,
+layers.yaml `chrombpnet` (as 14 layers annotate took 10 s and 2.1 GB a million SNPs, as one 1.5 s and 1 GB). Its
+`models` name each model (`key`, `label`, `group`: the Locus browser's sub-groups, the `tissue` ones shown first) and its
+`files` each model's score file (`model`, as above) and training peaks (`model`, `kind: peaks`, narrowPeak):
+
+```yaml
+  - name: chrombpnet
+    type: point
+    format: variant_score_set
+    label: ChromBPNet
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    models:
+      - {key: brain, label: ChromBPNet Brain, group: tissue}
+      - ...
+    files:
+      - {model: brain, file: chrombpnet/chrombpnet_brain.tsv.gz, url: .../Brain/scores/chrombpnet_brain.tsv.gz}
+      - {model: brain, kind: peaks, file: chrombpnet/brain_training_peaks.narrowPeak.gz, url: .../Brain/training_peaks.narrowPeak.gz}
+```
+
+`build` stops unless every model scores the same variants. The layer's columns are `<key>_score`, `<key>_effect` (4
+decimals), `<key>_percentile` (5), `<key>_pvalue` (float32) and `<key>_in_peak` (inside the model's own training
+peaks: start < pos <= end), as decimals 216 MB for the 14 models' 1,581,477 SNPs; annotate reads them back as doubles
+and gives `chrombpnet` (true when the variant was scored) and `chrombpnet_<key>_score` and so on, the same names a
+layer of its own would give (so `variant_scores: {chrombpnet_gill: ...}` names the gill model either way), turning
+every model's effect to the input's alt allele. The test fixture's rows are cut from the published files by
+`prep/make_fixture_chrombpnet.py`.
 
 Progress and next steps: [docs/TRACKER.md](../docs/TRACKER.md).
