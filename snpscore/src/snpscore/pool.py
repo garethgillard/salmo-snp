@@ -150,9 +150,10 @@ def build_pool(release_dir, background=None, assay=None, threads=4, memory_limit
             annotated.unlink()
         con = connect([work], out, threads, memory_limit)
         tmp = out / f".pool-{uuid.uuid4().hex}.parquet"
-        try:  # DuckDB reads a file list in its order, so the parts stay in genome order
+        try:  # DuckDB reads a file list in its order, so the parts stay in genome order; zstd: the pool with the 14
+            # ChromBPNet models is 354 MB instead of 483 (2026-12-07; the pool of release 2026-11-26 174 instead of 251)
             con.execute(f"""COPY (SELECT * FROM read_parquet([{', '.join(lit(p) for p in pieces)}]))
-                            TO {lit(tmp)} (FORMAT parquet)""")
+                            TO {lit(tmp)} (FORMAT parquet, COMPRESSION zstd)""")
             tmp.replace(out / "pool.parquet")
         finally:  # a failed COPY leaves no partial file in the release
             tmp.unlink(missing_ok=True)
