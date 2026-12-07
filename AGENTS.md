@@ -412,6 +412,19 @@ Decided:
   public SNP" (Claude's plan, for G to confirm once the chat has timed a pilot: the missing scorers and nulls, then the
   1.58M public SNPs in a peak of any model with all 14 models x 5 folds, about 664 GPU-hours, 4.6 days on six GPUs;
   the other 7.7M after, as G decides). The precomputed files become score layers of a later data release.
+- The 14 ChromBPNet models in the portal (G, 2026-12-07, on the salmo-chrombpnet chat's hand-back of 2026-12-07 and
+  Claude's plan: "All sounds good. Proceed as you recommend on all points. Aim to have a deployment on nrec complete.
+  Build either in the cloud or on Orion for this"): every model's scores of the 1,581,477 public SNPs inside a
+  training peak of any model (the mean of five, with its p-value; docs/CHROMBPNET.md) are one release layer,
+  `chrombpnet` (format variant_score_set, the models side by side: as 14 layers a job took 10 s and 2.1 GB a million
+  SNPs, as one 1.5 s and 1 GB; 216 MB in the release as decimals), shown and never counted (#33). The Table's Scores
+  column names the strongest model among those with p < 0.01 and how many reach it ('↓ 40% Late somitogenesis · p
+  0.00031 · 13 models p < 0.01'); the card lists all 14, p < 0.01 marked and the rest pale, ahead of the Predict
+  button; the Locus browser has a row per model in three groups (the six tissues shown, the head kidney and embryo
+  stages one click away), its ticks pale where p >= 0.01 and hollow outside the model's own training peaks (the
+  layer's `<key>_in_peak`). A combined layer is computed by the portal, not stored; the models' training peaks are
+  not tracks (AQUA-FAANG's ATAC peaks are). The other 7.7 million SNPs show 'not scored' (Predict runs any SNP).
+  The release is built on Orion (its Synchrosmolt input is only there; docs/ORION.md "The next build"). DECISIONS #83-#86.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
@@ -443,7 +456,8 @@ Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm
   IDs with one offset (layers.yaml liftover); fSalSal1 from same-chromosome minimap2 asm5 alignments, mapq >= 5,
   overlapping blocks dropped (DECISIONS #37; the alignment postponed, G 2026-11-06: no fSalSal1
   tables in a release until I20).
-- The gill ChromBPNet scores' first set (2026-11-25, DECISIONS #60): until every site is scored, the public and
+- The gill ChromBPNet scores' first set (2026-11-25, DECISIONS #60; superseded on 2026-12-07 by the 14 models' layer,
+  above): until every site is scored, the public and
   Synchrosmolt SNPs inside the model's own training peaks (216,592 SNPs in the gill MACS2 peaks; 216,586 scored in
   release 2026-11-25, on CPU in about an hour), where its predictions mean the most. The layer's percentile is the scorer's, among 100,000 random public
   SNPs, so 'top 1%' reads the same whichever set is scored.
