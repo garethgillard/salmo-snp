@@ -173,7 +173,7 @@ EXPORT_COLUMNS = {  # Table column -> the result columns a TSV of it holds: what
     "known": ("known_locus", "known_locus_dist", "known_effect_allele", "known_effect_note"),
     "molqtl": ("molqtl", "molqtl_tissues", "molqtl_kinds", "molqtl_best_bf"), "gerp": ("gerp", "gerp_score"), "pike": ("pike",),
     "summit": ("summit_distance", "summit_rank", "summit_signal", "summit_condition"),
-    "regbuild": ("regbuild", "regbuild_type", "regbuild_id"), "scores": ("{score}_score", "{score}_percentile", "{score}_effect", "{score}_pvalue"),
+    "regbuild": ("regbuild", "regbuild_type", "regbuild_id"), "scores": ("{score}_score", "{score}_percentile", "{score}_effect", "{score}_pvalue", "{score}_in_peak"),
     "maf": ("maf", "af", "public_af_maf", "public_af_af"), "cm": ("cm_female", "cm_male"),
     "assay": ("assay_status", "assay_reasons", "assay_flank"), "flags": ("blacklist", "lore", "strand_ambiguous", "flank_variants"),
     "ref_check": ("ref_check",)}
@@ -239,8 +239,7 @@ def _open(request, key, write=False, chip=False):
             con.execute(f"CREATE VIEW v0 AS {jobs.scored_sql('r', weights, columns, trait, d)}")
     else:
         con.execute("CREATE VIEW v0 AS SELECT * FROM r")
-    scores = variant_scores_sql([(n, label) for n, label in jobs.score_layers(d) if n + "_percentile" in columns],
-                                columns, jobs.score_words(d), jobs.score_log2(d))
+    scores = variant_scores_sql(jobs.score_models(d), columns)
     extra = f", {scores} AS variant_scores" if scores else ""
     if (d / "gwas.parquet").exists():  # GWAS jobs: the association statistics for the Table's p and beta columns
         con.execute(f"CREATE VIEW v1 AS SELECT v0.*, s.neglog10p, s.beta, s.se{extra} FROM v0 "
@@ -857,34 +856,101 @@ def locus_note(g):
     return " · ".join(x for x in (where, alleles) if x)
 
 
-def variant_scores_sql(layers, columns=(), words=None, log2=()):
-    """The view's variant_scores column for the release's score layers [(name, label)] (I15): a list of {label, score,
-    percentile, effect, pvalue, up, down, reference, log2}. score, percentile, effect and pvalue are NULL where the SNP is
-    outside a model's scored set, effect and pvalue also in a layer without one (it is the signed effect of this row's alt allele); up, down
-    and reference are the layer's words (jobs.score_words); log2: its effect is a log2 fold change (jobs.score_log2).
-    None without score layers."""
-    if not layers:
+SCORE_FIELDS = ("score", "percentile", "effect", "pvalue", "in_peak")
+
+
+def variant_scores_sql(models, columns=()):
+    """The view's variant_scores column for the score models (jobs.score_models) whose columns the result has (I15): a
+    list of {label, short, group, layer, score, percentile, effect, pvalue, in_peak, up, down, reference, log2}. The
+    values are NULL where the SNP is outside a model's scored set (its layer's flag column is false), effect, pvalue
+    and in_peak also where the model has none (effect: the signed effect of this row's alt allele; in_peak: inside the
+    model's own training peaks); the rest says how the model reads (jobs.score_models). None without score models."""
+    models = [m for m in models if m["name"] + "_percentile" in columns]
+    if not models:
         return None
-    def item(n, label):
-        up, down, reference = (words or {}).get(n) or ("higher", "lower", "the variants scored")
-        effect, pvalue = (f"CASE WHEN {ident(n)} THEN {ident(n + '_' + c)} END" if n + "_" + c in columns else "NULL::DOUBLE"
-                          for c in ("effect", "pvalue"))
-        return (f"{{'label': {lit(label)}, 'score': CASE WHEN {ident(n)} THEN {ident(n + '_score')} END, "
-                f"'percentile': CASE WHEN {ident(n)} THEN {ident(n + '_percentile')} END, 'effect': {effect}, 'pvalue': {pvalue}, "
-                f"'up': {lit(up)}, 'down': {lit(down)}, 'reference': {lit(reference)}, 'log2': {'true' if n in log2 else 'false'}}}")
-    return f"[{', '.join(item(n, label) for n, label in layers)}]"
+
+    def item(m):
+        def value(c):
+            empty = "NULL::BOOLEAN" if c == "in_peak" else "NULL::DOUBLE"
+            return f"CASE WHEN {ident(m['flag'])} THEN {ident(m['name'] + '_' + c)} END" if m["name"] + "_" + c in columns else empty
+        return ("{" + f"'label': {lit(m['label'])}, 'short': {lit(m['short'])}, 'group': {lit(m['group'] or '')}, "
+                f"'layer': {lit(m['layer'])}, " + "".join(f"'{c}': {value(c)}, " for c in SCORE_FIELDS)
+                + f"'up': {lit(m['up'])}, 'down': {lit(m['down'])}, 'reference': {lit(m['reference'])}, "
+                f"'log2': {'true' if m['log2'] else 'false'}" + "}")
+    return f"[{', '.join(item(m) for m in models)}]"
 
 
 def row_scores(snp):
     """A row's variant scores as variant_scores_sql gives them: the view's column, or (a variant page's row, annotated
-    on the fly) built from the release's score layers' own columns."""
+    on the fly) built from the release's score models' own columns."""
     if "variant_scores" in snp:
         return snp["variant_scores"] or []
-    words, log2 = jobs.score_words(), jobs.score_log2()
-    return [dict(zip(("up", "down", "reference"), words[n]), label=label, log2=n in log2, score=snp.get(n + "_score") if snp.get(n) else None,
-                 percentile=snp.get(n + "_percentile") if snp.get(n) else None,
-                 effect=snp.get(n + "_effect") if snp.get(n) else None, pvalue=snp.get(n + "_pvalue") if snp.get(n) else None)
-            for n, label in jobs.score_layers() if n + "_percentile" in snp]
+    return [{"label": m["label"], "short": m["short"], "group": m["group"] or "", "layer": m["layer"], "up": m["up"],
+             "down": m["down"], "reference": m["reference"], "log2": m["log2"],
+             **{c: snp.get(m["name"] + "_" + c) if snp.get(m["flag"]) else None for c in SCORE_FIELDS}}
+            for m in jobs.score_models() if m["name"] + "_percentile" in snp]
+
+
+def score_groups(scores):
+    """A row's variant scores by layer, in order: [(layer, [score, ...])]. A layer of one model (variant_scores) is a
+    group of one; the 14 ChromBPNet models of a set are one group."""
+    out = []
+    for s in scores:
+        if out and out[-1][0] == s.get("layer"):
+            out[-1][1].append(s)
+        else:
+            out.append((s.get("layer"), [s]))
+    return out
+
+
+def strongest(scores):
+    """The model to name first for a set's scores of one SNP (G, 2026-12-07): the largest change among those with
+    p < 0.01, else the largest change; None when no model scored the SNP."""
+    scored = [s for s in scores if s.get("score") is not None]
+    if not scored:
+        return None
+    sig = [s for s in scored if significant(s)]
+    return max(sig or scored, key=lambda s: abs(s["effect"]) if s.get("effect") is not None else s["score"])
+
+
+def significant(s):
+    """P < 0.01 against the model's shuffled null, the cut-off ChromBPNet's variant study used (DECISIONS #81)."""
+    return s.get("pvalue") is not None and s["pvalue"] < 0.01
+
+
+def set_text(scores, family):
+    """(label, text, tooltip) of a set's scores of one SNP in one (G, 2026-12-07): the strongest model's change and
+    p-value, and how many models reach p < 0.01: ('ChromBPNet', '↓ 14% Gill · p 0.004 · 3 models p < 0.01', ...);
+    every model is on the card."""
+    best = strongest(scores)
+    if best is None:
+        return family, "not scored", "Outside the variants these models scored: no score, not a low one"
+    sig = [s for s in scores if significant(s)]
+    arrow, size, way = change(best)
+    text = f"{arrow} {size} {best['short']}" if arrow else f"{size} {best['short']}"
+    if best.get("pvalue") is not None:
+        text += f" · p {p_text(best['pvalue'])}"
+    if len(sig) > 1:
+        text += f" · {len(sig)} models p < 0.01"
+    tip = (f"The largest predicted change among the {len(scores)} models"
+           + (" with p < 0.01 against its shuffled null" if significant(best) else "") + f": {best['label']}, the alt allele {way}")
+    if sig:
+        tip += ". p < 0.01 in: " + "; ".join(f"{s['short']} {' '.join(change(s)[:2])} (p {p_text(s['pvalue'])})" for s in sig)
+    return family, text, tip + ". Every model on the SNP's card"
+
+
+def change(s):
+    """(arrow, size, way) of a model's signed effect: ('↓', '14%', 'predicted less accessible') for a log2 fold change
+    (the predicted change of the signal), ('↑', '0.82', ...) for another; ('', 'no change', ...) when it rounds to none."""
+    effect = s.get("effect")
+    if not effect:
+        return "", "no change" if effect is not None else score_number(s["score"]), "predicted unchanged"
+    up = effect > 0
+    way = "predicted " + (s.get("up") or "higher" if up else s.get("down") or "lower")
+    if s.get("log2"):
+        pct = abs(100 * (2 ** effect - 1))
+        return ("↑" if up else "↓"), (f"{pct:.0f}%" if pct >= 1 else f"{pct:.1f}%"), way
+    return ("↑" if up else "↓"), score_number(abs(effect)), way
 
 
 def score_number(x, sign=False):
@@ -908,6 +974,12 @@ def score_text(s):
         tip += (f". p = {p_text(p)} against the model's shuffled null" + (", below 0.01, the cut-off of ChromBPNet's "
                 "variant study" if p < 0.01 else ""))
     return label, text, tip
+
+
+def family(scores):
+    """The name the models of a set share: 'ChromBPNet' for 'ChromBPNet Gill', 'ChromBPNet Brain', ..."""
+    first = scores[0]["label"]
+    return first[: -len(scores[0]["short"])].strip() if first.endswith(scores[0]["short"]) and first != scores[0]["short"] else first
 
 
 def p_text(p):
@@ -973,7 +1045,8 @@ def _row(r, groups, in_preset, active_states, caveats):
         out["gene_more"], out["gene_tip"] = g("n_genes") - 1, f"{g('n_genes')} genes: {g('genes')}"
     if g("length") is not None:
         out["size"], out["size_tip"] = sv_size(g)
-    out["scores"] = [score_text(s) for s in g("variant_scores") or []]
+    out["scores"] = [score_text(group[0]) if len(group) == 1 else set_text(group, family(group))
+                     for _, group in score_groups(g("variant_scores") or [])]
     if g("molqtl"):  # 'Brain, Gonad (e, ca)', the features as the tooltip
         out["molqtl"] = (f"{(g('molqtl_tissues') or '').replace(',', ', ')} ({(g('molqtl_kinds') or '').replace(',', ', ')})",
                          g("molqtl_features") or "")

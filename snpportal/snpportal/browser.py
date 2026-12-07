@@ -750,42 +750,67 @@ EFFECT_FULL = 0.5  # |log2 fold change| at which an effect tick is full height (
 
 
 def scores_group(s, ax, data):
-    """Predicted allele effects: one row per score layer of the release (layers.yaml format variant_scores, such as
-    a ChromBPNet model), one tick per scored variant in the window. Where the layer has the signed effect of the alt
-    allele, the tick points up in red when the model's prediction rises with it (ChromBPNet: more accessible) and down
-    in blue when it falls, as the scorer's own browser track colours them, and its height is the effect's size (G,
-    2026-11-26: "make it obvious the size difference in the atac peak, not just p-value significance of it"):
-    square-root scaled, full from EFFECT_FULL. Without a signed effect it is a grey tick up, its height the score's
-    rank. None in a release without score layers."""
-    rows, legend, mid, reach = [], [], 17, 15
-    for label, layer in (data.get("scores") or {}).items():
-        signed = any(e is not None for *_, e in layer["sites"])
+    """Predicted allele effects: one row per score model of the release (locus.score_rows: a layer of its own, or each
+    model of a set such as the 14 ChromBPNet models), one tick per scored variant in the window. Where the model has the
+    signed effect of the alt allele, the tick points up in red when its prediction rises with it (ChromBPNet: more
+    accessible) and down in blue when it falls, as the scorer's own browser track colours them, and its height is the
+    effect's size (G, 2026-11-26: "make it obvious the size difference in the atac peak, not just p-value significance
+    of it"): square-root scaled, full from EFFECT_FULL. Without a signed effect it is a grey tick up, its height the
+    score's rank. With p-values (G, 2026-12-07): a tick in full colour where p < 0.01 against the model's shuffled null,
+    pale above it; hollow where the variant lies outside the model's own training peaks. A set's models in their groups
+    (tissues, head kidney, embryo stages) under thin lines, the tissues shown and the others one click away. None in a
+    release without score models."""
+    rows, more, legend, mid, reach = [], [], [], 17, 15
+    pales = hollows = False
+    for layer in (data.get("scores") or {}).values():
+        signed = any(site[5] is not None for site in layer["sites"])
         ticks = [f'<line x1="{-W}" x2="{2 * W}" y1="{mid}" y2="{mid}" stroke="{G[300]}" stroke-width="0.6"/>'] if signed else []
         base = mid if signed else 2 * mid - 1
-        for pos, ref, alt, score, p, effect in layer["sites"]:
-            h = max(2, reach * min(1, (abs(effect or 0) / EFFECT_FULL) ** 0.5)) if signed else max(2, reach * p * 2)
+        for pos, ref, alt, score, p, effect, pvalue, in_peak in layer["sites"]:
+            h = max(2, reach * min(1, (abs(effect or 0) / EFFECT_FULL) ** 0.5)) if signed else max(2, reach * (p or 0) * 2)
             down = signed and (effect or 0) < 0
             colour = G[700] if not effect else palette.EFFECTS["down" if down else "up"]
             x, w = ax.x(pos - 1), max(2.2, ax.x(pos) - ax.x(pos - 1))
             change = abs(100 * (2 ** effect - 1)) if effect and layer.get("log2") else None
-            tip = f"{label} {results.score_number(score)} ({ref}>{alt})" + (
+            tip = f"{layer['label']} {results.score_number(score)} ({ref}>{alt})" + (
                 f": the alt allele is predicted {layer['down'] if down else layer['up']}"
                 + (f", {change:.0f}% {'less' if down else 'more'} signal" if change is not None else "")
                 + f" (effect {results.score_number(effect, sign=True)})" if effect else "")
-            ticks.append(f'<rect x="{x:.1f}" y="{base if down else base - h:.1f}" width="{w:.1f}" height="{h:.1f}" fill="{colour}">'
-                         f'<title>{escape(tip)}; larger than at {100 * p:.1f}% of {escape(layer["reference"])}</title></rect>')
+            tip += f"; larger than at {100 * (p or 0):.1f}% of {layer['reference']}"
+            pale = pvalue is not None and pvalue >= 0.01
+            hollow = in_peak is False
+            pales, hollows = pales or pale, hollows or hollow
+            if pvalue is not None:
+                tip += f"; p = {results.p_text(pvalue)} against the model's shuffled null" + ("" if pale else " (p < 0.01)")
+            if hollow:
+                tip += "; outside the model's own training peaks"
+            paint = (f'fill="none" stroke="{colour}" stroke-width="0.9"' if hollow else f'fill="{colour}"') + (
+                ' opacity="0.35"' if pale else "")
+            y = base if down else base - h
+            ticks.append(f'<rect x="{x + (0.45 if hollow else 0):.1f}" y="{y:.1f}" width="{max(1.3, w - (0.9 if hollow else 0)):.1f}" '
+                         f'height="{h:.1f}" {paint}><title>{escape(tip)}</title></rect>')
         if not layer["sites"]:
             ticks.append(empty(4, mid - 4))
         n = len(layer["sites"])
-        rows.append(row(label, trk(2 * mid, "".join(ticks)), f"{n:,} scored variant{'' if n == 1 else 's'} here",
-                        title=f"{label}: the model's prediction for each variant it scored; height = its rank among "
-                              f"{layer['reference']}"))
+        grouped = bool(layer.get("group"))
+        r = row(layer["short"] if grouped else layer["label"], trk(2 * mid, "".join(ticks)),
+                f"{n:,} scored variant{'' if n == 1 else 's'} here", tissue=layer.get("group"),
+                title=f"{layer['label']}: the model's prediction for each variant it scored; height = the size of the change")
+        (more if grouped and layer["group"] != "tissue" else rows).append(r)
         if signed and not legend:
             legend = [("sp-effect-up", f"up: alt allele {layer['up']}"), ("sp-effect-down", f"down: alt allele {layer['down']}")]
-    if not rows:
+    if not rows and not more:
         return None
-    return group("scores", "Predicted allele effects", "height = the size of the predicted change" if legend else "height = rank",
-                 rows, legend=legend, about="Sequence-model predictions for the variants each model scored (a release's score layers)")
+    every = separated(rows + more)  # thin lines between the groups, the first of the others' under the tissues too
+    rows, more = every[:len(rows)], every[len(rows):]
+    legend += ([("sp-effect-up sp-effect-pale", "pale: p ≥ 0.01")] if pales else []) + (
+        [("sp-effect-hollow", "hollow: outside the model's peaks")] if hollows else [])
+    family = next((v["label"][:-len(v["short"])].strip() for v in data["scores"].values() if v.get("group")), "")
+    return group("scores", "Predicted allele effects" + (f": {family}" if family else ""),
+                 "height = the size of the predicted change" if legend else "height = rank", rows, more=more,
+                 more_label=f"+{len(more)} models" if more else "", legend=legend,
+                 about="Sequence-model predictions for the variants each model scored (the release's score layers); "
+                       "shown, never counted in a tier")
 
 
 # ---- the page ----

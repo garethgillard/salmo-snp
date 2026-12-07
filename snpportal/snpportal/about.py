@@ -518,7 +518,8 @@ def methods_text(m, w):
     except (ImportError, AttributeError, TypeError, KeyError, ValueError):
         pass
     layers = {x["name"] for x in m.get("layers", [])}
-    scores = [x.get("label") or x["name"] for x in m.get("layers", []) if x.get("format") == "variant_scores"]
+    scores = [(x.get("label") or x["name"]) + (f" ({len(x['models'])} models)" if x.get("models") else "")
+              for x in m.get("layers", []) if x.get("format") in ("variant_scores", "variant_score_set")]
     counted = bool((w or {}).get("variant_scores"))  # G has set a percentile for a score layer
     n = len([c for c in explore.layer("chromatin").get("columns", []) if c != "summary"])
     text = (f"SNPs were annotated with snpscore {m.get('snpscore_version') or ''} against release {m.get('version')} on "

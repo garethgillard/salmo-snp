@@ -32,7 +32,7 @@ import snpscore
 from snpscore import motif as sm
 from snpscore.annotate import genome_location
 from snpscore.fasta import Fasta
-from snpscore.formats import lit
+from snpscore.formats import lit, q as ident
 from snpscore.score import CHROMATIN_CONDITIONS, NOT_CONDITIONS, preset_conditions
 
 from . import explore, figures, jobs, locus_svg, palette, results, search
@@ -209,19 +209,27 @@ def molqtl_rows(chrom, start, end):
 
 
 def score_rows(chrom, start, end, limit=20000):
-    """{label: {sites: [(pos, ref, alt, score, percentile, effect)], up, down, reference, log2}} of the release's
-    per-variant score layers (I15) in a window. effect is the signed effect of the alt allele, None in a layer without
-    one; up, down and reference are the layer's words for it (jobs.score_words); log2: its effect is a log2 fold change."""
-    out, words, log2 = {}, jobs.score_words(), jobs.score_log2()
-    for name, label in jobs.score_layers():
-        path = jobs.release() / f"{name}.parquet"
-        if path.exists():
-            con = jobs.connect([jobs.release()])
-            has = "effect" in [r[0] for r in con.execute(f"DESCRIBE SELECT * FROM read_parquet({lit(path)})").fetchall()]
-            sites = con.execute(
-                f"SELECT \"end\", ref, alt, score, percentile, {'effect' if has else 'NULL'} FROM read_parquet({lit(path)}) "
-                f"WHERE chrom = ? AND \"end\" > ? AND \"end\" <= ? ORDER BY \"end\" LIMIT {int(limit)}", [chrom, start, end]).fetchall()
-            out[label] = dict(zip(("up", "down", "reference"), words[name]), sites=sites, log2=name in log2)
+    """{model name: {label, short, group, sites: [(pos, ref, alt, score, percentile, effect, pvalue, in_peak)], up, down,
+    reference, log2}} of the release's score models (jobs.score_models: a layer of its own, or each model of a set such
+    as the 14 ChromBPNet models) in a window, in the models' order. effect is the signed effect of the alt allele,
+    pvalue its p-value and in_peak whether the SNP lies in the model's own training peaks, None in a layer without them;
+    up, down and reference are the layer's words; log2: its effect is a log2 fold change."""
+    out, con, columns = {}, None, {}
+    for m in jobs.score_models():
+        path = jobs.release() / m["file"]
+        if not path.exists():
+            continue
+        con = con or jobs.connect([jobs.release()])
+        if path not in columns:
+            columns[path] = {r[0] for r in con.execute(f"DESCRIBE SELECT * FROM read_parquet({lit(path)})").fetchall()}
+
+        def col(c, kind="DOUBLE"):  # a set's values are decimals: read as doubles, as annotate does
+            return f"{ident(m['prefix'] + c)}::{kind}" if m["prefix"] + c in columns[path] else f"NULL::{kind}"
+        sites = con.execute(
+            f"SELECT \"end\", ref, alt, {col('score')}, {col('percentile')}, {col('effect')}, {col('pvalue')}, "
+            f"{col('in_peak', 'BOOLEAN')} FROM read_parquet({lit(path)}) "
+            f"WHERE chrom = ? AND \"end\" > ? AND \"end\" <= ? ORDER BY \"end\" LIMIT {int(limit)}", [chrom, start, end]).fetchall()
+        out[m["name"]] = {**{k: m[k] for k in ("label", "short", "group", "up", "down", "reference", "log2")}, "sites": sites}
     return out
 
 
@@ -506,6 +514,7 @@ def evidence(snp, weights, trait, synthetic=False, snps=()):
     ev["duplicates"] = duplicates(snp)
     ev["marker"] = marker_chips(snp, ev)
     ev["facts"] = facts(snp, ev, states, chosen, set((weights or {}).get("active_states", [])))
+    ev["effects"] = effect_rows(snp)
     ev["shown_only"] = any(f[3] in SHOWN_ONLY for f in ev["facts"])
     ev["caveats"] = caveats(snp, ev)
     ev["details"] = details(snp)
@@ -616,10 +625,42 @@ def facts(snp, ev, states, chosen, active_states):
                         "known"))
     if g("molqtl"):
         out.append(chip("molQTL lead", "", f"{(g('molqtl_tissues') or '').replace(',', ', ')}: not counted unless you give it a weight", "molqtl"))
-    for s in results.row_scores(snp):  # I15: per-variant scores (DeepFARM, ...), 'not scored' outside a model's set
-        label, text, tip = results.score_text(s)
-        out.append(chip(f"{label} {text}".replace(" · ", ", "), "" if s["score"] is not None else "muted", tip, "scores"))
+    for _, group in results.score_groups(results.row_scores(snp)):  # I15: per-variant scores, 'not scored' outside a
+        # model's set; a set of models (the 14 ChromBPNet models) in one chip, every model in the Predicted allele effect
+        label, text, tip = results.score_text(group[0]) if len(group) == 1 else results.set_text(group, results.family(group))
+        out.append(chip(f"{label} {text}".replace(" · ", ", "), "" if any(x["score"] is not None for x in group) else "muted",
+                        tip, "scores"))
     return ordered(out)
+
+
+def effect_rows(snp):
+    """The card's table of a set's models for this SNP (G, 2026-12-07: all 14 ChromBPNet models on the card, read from
+    the release at once; the Predict button runs them for the fold models and the profiles): [{name, family, rows:
+    [{group, sep, short, arrow, size, dir, p, sig, rank, in_peak, tip}]}] for each set that scored the SNP, the rows in
+    the models' order, a thin line above the first of each group (tissues, head kidney, embryo stages)."""
+    out = []
+    for layer, group in results.score_groups(results.row_scores(snp)):
+        if len(group) < 2 or all(x["score"] is None for x in group):
+            continue
+        rows, above = [], None
+        for x in group:
+            if x["score"] is None:
+                continue
+            arrow, size, way = results.change(x)
+            top = max(1, round(100 * (1 - x["percentile"]))) if x.get("percentile") is not None else None
+            rows.append({"group": x.get("group"), "sep": above is not None and x.get("group") != above, "short": x["short"],
+                         "arrow": arrow, "size": size, "dir": "up" if arrow == "↑" else "down" if arrow == "↓" else "none",
+                         "p": results.p_text(x["pvalue"]) if x.get("pvalue") is not None else "", "sig": results.significant(x),
+                         "rank": f"top {top}%" if top is not None else "", "in_peak": x.get("in_peak"),
+                         "tip": f"{x['label']}: the alt allele {way}" + (f", log2 fold change {results.score_number(x['effect'], sign=True)}"
+                                                                         if x.get("effect") else "")
+                                + (f"; a larger change than at {100 * x['percentile']:.1f}% of {x['reference']}" if x.get("percentile") is not None else "")
+                                + (f"; p = {results.p_text(x['pvalue'])} against the model's shuffled null" if x.get("pvalue") is not None else "")
+                                + ("; inside the model's own training peaks" if x.get("in_peak") else
+                                   "; outside the model's own training peaks, where its predictions mean less" if x.get("in_peak") is False else "")})
+            above = x.get("group")
+        out.append({"name": layer, "family": results.family(group), "rows": rows})
+    return out
 
 
 def marker_chips(snp, ev):

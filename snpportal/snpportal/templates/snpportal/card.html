@@ -7,7 +7,8 @@
    then what is shown and never counted (keys summit, pike, molqtl, scores), and caveats. Then sections that fold under
    a title row (portal.js keeps a fold from card to card): the functional evidence at the locus (its title links to the
    locus browser; a mini locus browser with the SNP's peak per condition under it; molQTL); TF motifs; the predicted
-   allele effect (predict: a button per sequence model of the assembly, which runs the model for this SNP, predict.py;
+   allele effect (ev.effects: a set's models precomputed for this SNP, a row each, p < 0.01 in full and the rest pale,
+   G 2026-12-07; predict: a button per sequence model of the assembly, which runs the model for this SNP, predict.py;
    its htmx attributes undo the results page's hx-select, which the drawer inherits); as a marker (assay and flank,
    duplicates, the Design panel); context (published association; expression, the user's own columns and details
    closed). Parts render only when their columns exist.{% endcomment %}
@@ -44,8 +45,15 @@
     <p class="sp-muted mb-2">Logos on the + strand, letter height = information content; the SNP's column is outlined.{% if ev.motifs.more %} {{ ev.motifs.more }} more motif{{ ev.motifs.more|pluralize }} in Details.{% endif %} Predicted binding, not proof of it.</p>
   </details>{% endif %}
 
-  {% if predict %}<details class="sp-cs" id="cs-predict" open><summary><h3 class="sp-cs-h">Predicted allele effect</h3>
-      <span class="sp-as sp-as-plain" title="A sequence model, run for this SNP when you ask: what it predicts with each allele. Not counted in the tier">on demand</span></summary>
+  {% if predict or ev.effects %}<details class="sp-cs" id="cs-predict" open><summary><h3 class="sp-cs-h">Predicted allele effect</h3>
+      {% if ev.effects %}<span class="sp-as sp-as-plain" title="Each model's prediction for this SNP, precomputed for the public SNPs in the models' peaks: the mean of its five fold models. Not counted in the tier">{{ ev.effects.0.rows|length }} models</span>
+      {% else %}<span class="sp-as sp-as-plain" title="A sequence model, run for this SNP when you ask: what it predicts with each allele. Not counted in the tier">on demand</span>{% endif %}</summary>
+    {% for e in ev.effects %}<table class="sp-effects mb-2" aria-label="{{ e.family }}: each model's predicted effect of the alt allele">
+      <tbody>{% for r in e.rows %}<tr class="{% if r.sep %}sp-effects-sep {% endif %}{% if not r.sig %}sp-effects-pale{% endif %}" title="{{ r.tip }}">
+        <th scope="row">{{ r.short }}</th><td class="sp-effect-{{ r.dir }}-text">{{ r.arrow }} {{ r.size }}</td>
+        <td>{% if r.sig %}<span class="sp-sig" title="p &lt; 0.01 against the model's shuffled null">p {{ r.p }}</span>{% elif r.p %}p {{ r.p }}{% endif %}</td>
+        <td class="sp-muted">{{ r.rank }}</td><td class="sp-muted">{% if r.in_peak is False %}outside its peaks{% endif %}</td></tr>{% endfor %}</tbody>
+    </table>{% endfor %}
     {% for m in predict %}<div id="predict-{{ m.name }}" class="mb-2">{% if m.missing %}<p class="sp-muted mb-1">{{ m.label }} {{ m.missing }}</p>
       {% else %}<button type="button" class="btn btn-sm btn-outline-secondary" hx-get="{{ m.url }}" hx-target="#predict-{{ m.name }}" hx-swap="innerHTML"
               hx-select="unset" hx-select-oob="unset" hx-push-url="false" hx-indicator="#predict-busy-{{ m.name }}" hx-disabled-elt="this"
