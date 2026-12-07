@@ -621,5 +621,9 @@ class VariantScoreTest(SimpleTestCase):  # I15: a SYNTHETIC per-variant score la
                     self.assertIn("+8 models", browser)  # head kidney and the embryo stages, one click away
                     self.assertIn("pale: p ≥ 0.01", browser)  # brain's tick at the SNP
                     self.assertIn("ChromBPNet Late somitogenesis 0.74 (T&gt;C): the alt allele is predicted less accessible, 40% less", browser)
+                    self.assertIn('<section class="sp-grp" id="g-scores"', browser)
+                    self.assertIn('sp-tissue-Gonad" aria-hidden="true"></i><span class="sp-trk-name">Ovary', browser)  # its tissue's colour
+                    opened = self.client.get(reverse("snpportal:locus"), {"r": "25:28603041-28613041", "open": "scores"}).content.decode()
+                    self.assertIn('<section class="sp-grp open" id="g-scores"', opened)  # a link (or a move) keeps the models open
                 finally:
                     logging.disable(logging.NOTSET)

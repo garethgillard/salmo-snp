@@ -44,7 +44,7 @@ ASSAYS = {"RNA": ("RNA-seq", "expression; + strand up, &#8722; down; conditions 
           "H3K4me1": ("ChIP-seq H3K4me1", "enhancers, active and primed"), "H3K27me3": ("ChIP-seq H3K27me3", "polycomb repression"),
           "CTCF": ("ChIP-seq CTCF", "insulators")}
 SKIP_TISSUES = {"Sperm"}  # sperm ChIP is left out (salmobase answers 403 for its files)
-GROUPS = ("genes", "public", "peaks", "hmm", "assays", *ASSAYS)  # the groups ?open= may list
+GROUPS = ("genes", "public", "scores", "peaks", "hmm", "assays", *ASSAYS)  # the groups ?open= may list
 NCBI_GENE = locus.NCBI_GENE
 ISOFORM_ROWS = 40  # rows of the expanded isoform tracks before '+N more transcripts: zoom in'
 EMPTY = locus_svg.EMPTY  # what every empty lane says
@@ -130,11 +130,11 @@ def empty(x, y):
     return locus_svg._t(x, y, EMPTY, TEXT, G[700])
 
 
-def separated(rows):
-    """`rows` with sep set on each row whose tissue differs from the row above (BodyMap tissues, the ImmunoMap's head
-    kidney, the DevMap's embryo stages): a thin line above it (G, 2026-11-20)."""
+def separated(rows, key="tissue"):
+    """`rows` with sep set on each row whose tissue (or other key) differs from the row above (BodyMap tissues, the
+    ImmunoMap's head kidney, the DevMap's embryo stages): a thin line above it (G, 2026-11-20)."""
     for above, r in zip([None] + rows, rows):
-        r["sep"] = above is not None and r["tissue"] != above["tissue"]
+        r["sep"] = above is not None and r[key] != above[key]
     return rows
 
 
@@ -749,7 +749,17 @@ def other_group(s, ax, data):
 EFFECT_FULL = 0.5  # |log2 fold change| at which an effect tick is full height (41% more or less signal), PROVISIONAL
 
 
-def scores_group(s, ax, data):
+MODEL_TISSUES = {"Ovary": "Gonad", "Testis": "Gonad", "head kidney": "HeadKidney", "embryo": "Embryo"}
+
+
+def model_tissue(layer):
+    """The tissue whose colour marks a model's row (as the conditions' rows elsewhere): the head kidney's and the
+    embryo's for their groups, the gonad's for ovary and testis, else the tissue the model is named after."""
+    t = MODEL_TISSUES.get(layer.get("group"), MODEL_TISSUES.get(layer.get("short"), layer.get("short")))
+    return t if t in palette.TISSUES else None
+
+
+def scores_group(s, ax, data, open_=()):
     """Predicted allele effects: one row per score model of the release (locus.score_rows: a layer of its own, or each
     model of a set such as the 14 ChromBPNet models), one tick per scored variant in the window. Where the model has the
     signed effect of the alt allele, the tick points up in red when its prediction rises with it (ChromBPNet: more
@@ -794,21 +804,22 @@ def scores_group(s, ax, data):
         n = len(layer["sites"])
         grouped = bool(layer.get("group"))
         r = row(layer["short"] if grouped else layer["label"], trk(2 * mid, "".join(ticks)),
-                f"{n:,} scored variant{'' if n == 1 else 's'} here", tissue=layer.get("group"),
+                f"{n:,} scored variant{'' if n == 1 else 's'} here", tissue=model_tissue(layer) if grouped else None,
                 title=f"{layer['label']}: the model's prediction for each variant it scored; height = the size of the change")
+        r["kin"] = layer.get("group")
         (more if grouped and layer["group"] != "tissue" else rows).append(r)
         if signed and not legend:
             legend = [("sp-effect-up", f"up: alt allele {layer['up']}"), ("sp-effect-down", f"down: alt allele {layer['down']}")]
     if not rows and not more:
         return None
-    every = separated(rows + more)  # thin lines between the groups, the first of the others' under the tissues too
+    every = separated(rows + more, "kin")  # thin lines between the groups, the first of the others' under the tissues too
     rows, more = every[:len(rows)], every[len(rows):]
     legend += ([("sp-effect-up sp-effect-pale", "pale: p ≥ 0.01")] if pales else []) + (
         [("sp-effect-hollow", "hollow: outside the model's peaks")] if hollows else [])
     family = next((v["label"][:-len(v["short"])].strip() for v in data["scores"].values() if v.get("group")), "")
     return group("scores", "Predicted allele effects" + (f": {family}" if family else ""),
                  "height = the size of the predicted change" if legend else "height = rank", rows, more=more,
-                 more_label=f"+{len(more)} models" if more else "", legend=legend,
+                 more_label=f"+{len(more)} models" if more else "", open_=open_, legend=legend,
                  about="Sequence-model predictions for the variants each model scored (the release's score layers); "
                        "shown, never counted in a tier")
 
@@ -838,7 +849,7 @@ def context(request, s, layout):
     deadline = float(jobs.setting("SNPPORTAL_SIGNAL_DEADLINE", 4.0))
     notes = []
     groups = [tracks_group(request, v, ax), genes_group(request, v, ax, data, open_), public_group(v, ax, data, open_),
-              scores_group(v, ax, data),
+              scores_group(v, ax, data, open_),
               peaks_group(v, ax, data, cfg, prefix, deadline, open_, notes),
               hmm_group(v, ax, data, cfg, prefix, deadline, open_, notes)]
     synthetic = bool(info.get("synthetic")) or any(locus.synthetic_track(t) for t in (cfg or {}).get("tracks", []))
