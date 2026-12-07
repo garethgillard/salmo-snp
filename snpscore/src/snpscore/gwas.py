@@ -201,7 +201,8 @@ def read(con, path, known=(), alias=None, max_snps=None):
     con.execute(f"CREATE OR REPLACE TEMP TABLE raw AS SELECT row_number() OVER () AS row, * FROM ({source(path, layout, limit)})")
     rows = con.execute("SELECT count(*) FROM raw").fetchone()[0]
     if max_snps and rows > max_snps:
-        raise TooMany(f"The file has more than {max_snps:,} rows. Split it, or run snpscore locally.")
+        raise TooMany(f"The file has more than {max_snps:,} rows, the most read here at once. Split it, or use the "
+                      "snpscore command.")
 
     def text(c):
         return f"nullif(upper(trim(r.{q(c)})), '')" if c in names else "NULL::VARCHAR"

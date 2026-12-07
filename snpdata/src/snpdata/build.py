@@ -324,17 +324,19 @@ def read_variant_scores(path, layer):
     #               set with a lower score (ties share one value);
     #   effect      the signed effect of the alt allele (ChromBPNet: log2 fold change of predicted accessibility, alt
     #               over ref). annotate turns it to the input's alt allele; the portal draws its direction.
-    # annotate gives <layer>_score, <layer>_percentile (and <layer>_effect), and <layer> false (shown 'not scored')
-    # for a variant outside the set.
+    #   pvalue, jsd_pvalue  the empirical p-values of the score and of the JSD against the model's shuffled null
+    #               (ChromBPNet: Marderstein, Kundu et al. 2025; DECISIONS #80-#82); the portal shows the first.
+    # annotate gives <layer>_score, <layer>_percentile (and <layer>_effect, _pvalue, _jsd_pvalue), and <layer> false
+    # (shown 'not scored') for a variant outside the set.
     with (gzip.open if str(path).endswith(".gz") else open)(path, "rt", encoding="utf-8") as f:
         head = f.readline().rstrip("\r\n").split("\t")
     percentile = "try_cast(percentile AS DOUBLE)" if "percentile" in head else "NULL::DOUBLE"
-    effect = ", try_cast(effect AS DOUBLE) AS effect" if "effect" in head else ""
+    extra = [c for c in ("effect", "pvalue", "jsd_pvalue") if c in head]
     return f"""
         SELECT chrom, pos - 1 AS start, pos AS "end", ref, alt, score,
-               round(coalesce(percentile, percent_rank() OVER (ORDER BY score)), 4) AS percentile{", effect" if effect else ""}
+               round(coalesce(percentile, percent_rank() OVER (ORDER BY score)), 4) AS percentile{"".join(", " + c for c in extra)}
         FROM (SELECT chrom, try_cast(pos AS BIGINT) AS pos, upper(ref) AS ref, upper(alt) AS alt,
-                     try_cast(score AS DOUBLE) AS score, {percentile} AS percentile{effect}
+                     try_cast(score AS DOUBLE) AS score, {percentile} AS percentile{"".join(f", try_cast({c} AS DOUBLE) AS {c}" for c in extra)}
               FROM read_csv({lit(path)}, delim='\t', header=true, all_varchar=true, quote=''))
         WHERE pos IS NOT NULL AND score IS NOT NULL"""
 

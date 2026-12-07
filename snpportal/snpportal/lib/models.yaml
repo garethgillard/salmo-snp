@@ -4,7 +4,8 @@
 # alt allele is predicted to be when the effect is above and below zero; `what` completes "predicted ... in";
 # `source` and `method` are the short citation the card shows, `citation` the full one.
 # A model's release is published apart from the data releases, so this file is the portal's, not a release's.
-# The order is the portal's order of tissues (Brain, gonads, Liver, Muscle, Gill, Head kidney), as the Locus browser's rows.
+# The order is the portal's order of tissues (Brain, gonads, Liver, Muscle, Gill, Head kidney), as the Locus browser's rows,
+# then the DevMap's embryo stages in the order they come.
 Ssal_v3.1:
   # G, 2026-11-28: "add in the latest data that is on salmobase": the brain, ovary and testis models (2026-11-27 and 28)
   - name: chrombpnet_brain
@@ -126,4 +127,72 @@ Ssal_v3.1:
     citation: >-
       salmo-chrombpnet HeadKidney_invivo_vibrio v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
       bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG ImmunoMap head kidney ATAC-seq after an in vivo Vibrio injection (six fish)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  # G, 2026-12-01: "we have the full data from all conditions trained with chrombpnet": the DevMap's five embryo
+  # stages (on salmobase since 2026-12-01), listed before their scorer/ files are published, as the ImmunoMap's were
+  # (their model cards: 'this release has no scorer'); 'not published yet' until they are there.
+  - name: chrombpnet_late_blastulation
+    label: ChromBPNet Late blastulation
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/LateBlastulation/
+    what: ATAC-seq accessibility in embryos at late blastulation
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet LateBlastulation v1 (NMBU), trained on AQUA-FAANG DevMap ATAC-seq of three pools of embryos at late blastulation; its model card finds its SNP effects untested (no genotyped embryos or caQTL)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet LateBlastulation v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG DevMap ATAC-seq of embryos at late blastulation (three pools)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_mid_gastrulation
+    label: ChromBPNet Mid gastrulation
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/MidGastrulation/
+    what: ATAC-seq accessibility in embryos at mid gastrulation
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet MidGastrulation v1 (NMBU), trained on AQUA-FAANG DevMap ATAC-seq of three pools of embryos at mid gastrulation; its model card finds its SNP effects untested (no genotyped embryos or caQTL)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet MidGastrulation v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG DevMap ATAC-seq of embryos at mid gastrulation (three pools)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_early_somitogenesis
+    label: ChromBPNet Early somitogenesis
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/EarlySomitogenesis/
+    what: ATAC-seq accessibility in embryos at early somitogenesis
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet EarlySomitogenesis v1 (NMBU), trained on AQUA-FAANG DevMap ATAC-seq of three pools of embryos at early somitogenesis; its model card finds its SNP effects untested (no genotyped embryos or caQTL)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet EarlySomitogenesis v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG DevMap ATAC-seq of embryos at early somitogenesis (three pools)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_mid_somitogenesis
+    label: ChromBPNet Mid somitogenesis
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/MidSomitogenesis/
+    what: ATAC-seq accessibility in embryos at mid somitogenesis
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet MidSomitogenesis v1 (NMBU), trained on AQUA-FAANG DevMap ATAC-seq of three pools of embryos at mid somitogenesis; its model card finds its SNP effects untested (no genotyped embryos or caQTL)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet MidSomitogenesis v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG DevMap ATAC-seq of embryos at mid somitogenesis (three pools)
+    licence: PolyForm Noncommercial 1.0.0, NMBU
+  - name: chrombpnet_late_somitogenesis
+    label: ChromBPNet Late somitogenesis
+    version: v1
+    url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/LateSomitogenesis/
+    what: ATAC-seq accessibility in embryos at late somitogenesis
+    direction: [more accessible, less accessible]
+    reference: 100,000 random public SNPs
+    source: salmo-chrombpnet LateSomitogenesis v1 (NMBU), trained on AQUA-FAANG DevMap ATAC-seq of three pools of embryos at late somitogenesis; its model card finds its SNP effects untested (no genotyped embryos or caQTL)
+    method: Pampari A et al. ChromBPNet. bioRxiv 2024, doi:10.1101/2024.12.25.630221
+    citation: >-
+      salmo-chrombpnet LateSomitogenesis v1 (NMBU; salmobase.org datafiles/datasets/chrombpnet); Pampari A et al. ChromBPNet.
+      bioRxiv 2024, doi:10.1101/2024.12.25.630221; trained on AQUA-FAANG DevMap ATAC-seq of embryos at late somitogenesis (three pools)
     licence: PolyForm Noncommercial 1.0.0, NMBU

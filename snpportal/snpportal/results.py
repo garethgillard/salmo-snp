@@ -173,7 +173,7 @@ EXPORT_COLUMNS = {  # Table column -> the result columns a TSV of it holds: what
     "known": ("known_locus", "known_locus_dist", "known_effect_allele", "known_effect_note"),
     "molqtl": ("molqtl", "molqtl_tissues", "molqtl_kinds", "molqtl_best_bf"), "gerp": ("gerp", "gerp_score"), "pike": ("pike",),
     "summit": ("summit_distance", "summit_rank", "summit_signal", "summit_condition"),
-    "regbuild": ("regbuild", "regbuild_type", "regbuild_id"), "scores": ("{score}_score", "{score}_percentile", "{score}_effect"),
+    "regbuild": ("regbuild", "regbuild_type", "regbuild_id"), "scores": ("{score}_score", "{score}_percentile", "{score}_effect", "{score}_pvalue"),
     "maf": ("maf", "af", "public_af_maf", "public_af_af"), "cm": ("cm_female", "cm_male"),
     "assay": ("assay_status", "assay_reasons", "assay_flank"), "flags": ("blacklist", "lore", "strand_ambiguous", "flank_variants"),
     "ref_check": ("ref_check",)}
@@ -859,17 +859,18 @@ def locus_note(g):
 
 def variant_scores_sql(layers, columns=(), words=None, log2=()):
     """The view's variant_scores column for the release's score layers [(name, label)] (I15): a list of {label, score,
-    percentile, effect, up, down, reference, log2}. score, percentile and effect are NULL where the SNP is outside a
-    model's scored set, effect also in a layer without one (it is the signed effect of this row's alt allele); up, down
+    percentile, effect, pvalue, up, down, reference, log2}. score, percentile, effect and pvalue are NULL where the SNP is
+    outside a model's scored set, effect and pvalue also in a layer without one (it is the signed effect of this row's alt allele); up, down
     and reference are the layer's words (jobs.score_words); log2: its effect is a log2 fold change (jobs.score_log2).
     None without score layers."""
     if not layers:
         return None
     def item(n, label):
         up, down, reference = (words or {}).get(n) or ("higher", "lower", "the variants scored")
-        effect = f"CASE WHEN {ident(n)} THEN {ident(n + '_effect')} END" if n + "_effect" in columns else "NULL::DOUBLE"
+        effect, pvalue = (f"CASE WHEN {ident(n)} THEN {ident(n + '_' + c)} END" if n + "_" + c in columns else "NULL::DOUBLE"
+                          for c in ("effect", "pvalue"))
         return (f"{{'label': {lit(label)}, 'score': CASE WHEN {ident(n)} THEN {ident(n + '_score')} END, "
-                f"'percentile': CASE WHEN {ident(n)} THEN {ident(n + '_percentile')} END, 'effect': {effect}, "
+                f"'percentile': CASE WHEN {ident(n)} THEN {ident(n + '_percentile')} END, 'effect': {effect}, 'pvalue': {pvalue}, "
                 f"'up': {lit(up)}, 'down': {lit(down)}, 'reference': {lit(reference)}, 'log2': {'true' if n in log2 else 'false'}}}")
     return f"[{', '.join(item(n, label) for n, label in layers)}]"
 
@@ -882,7 +883,7 @@ def row_scores(snp):
     words, log2 = jobs.score_words(), jobs.score_log2()
     return [dict(zip(("up", "down", "reference"), words[n]), label=label, log2=n in log2, score=snp.get(n + "_score") if snp.get(n) else None,
                  percentile=snp.get(n + "_percentile") if snp.get(n) else None,
-                 effect=snp.get(n + "_effect") if snp.get(n) else None)
+                 effect=snp.get(n + "_effect") if snp.get(n) else None, pvalue=snp.get(n + "_pvalue") if snp.get(n) else None)
             for n, label in jobs.score_layers() if n + "_percentile" in snp]
 
 
@@ -900,6 +901,21 @@ def score_text(s):
     direction, or 'not scored'."""
     if s["score"] is None:
         return s["label"], "not scored", "Outside the variants this model scored: no score, not a low one"
+    label, text, tip = _score_text(s)
+    if s.get("pvalue") is not None:  # DECISIONS #81: the p-value of the score shown, P < 0.01 (the paper's cut-off) said
+        p = s["pvalue"]
+        text += f" · p {p_text(p)}"
+        tip += (f". p = {p_text(p)} against the model's shuffled null" + (", below 0.01, the cut-off of ChromBPNet's "
+                "variant study" if p < 0.01 else ""))
+    return label, text, tip
+
+
+def p_text(p):
+    """A p-value in two significant figures: 0.0043, 1.4e-6."""
+    return f"{p:.2g}".replace("e-0", "e-")
+
+
+def _score_text(s):
     top = max(1, round(100 * (1 - s["percentile"])))
     tip = f"Higher than {100 * s['percentile']:.1f}% of {s.get('reference') or 'the variants scored'}"
     effect = s.get("effect")

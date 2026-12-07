@@ -491,6 +491,22 @@ def test_long_lists_are_written_in_sorted_parts(release, tmp_path, monkeypatch):
     assert sorted(p.name for p in tmp_path.iterdir() if "part" in p.name) == ["parts.rejects.tsv", "parts.tsv", "parts.validation.json"]
 
 
+def test_long_lists_are_annotated_in_parts(release, tmp_path, monkeypatch):
+    # G, 2026-12-01 ("option 1"): a list longer than CHUNK is annotated a part at a time, within the same memory
+    # whatever its length; the output, its order and the report are those of one go
+    whole = annotate(FIXTURE / "snps.vcf", release, tmp_path / "whole.tsv")
+    one = annotate(FIXTURE / "snps.vcf", release, tmp_path / "whole.parquet")
+    monkeypatch.setattr(sys.modules["snpscore.annotate"], "CHUNK", 400)  # 7 parts of the fixture's 2,519 SNPs at 2 GB
+    parts = annotate(FIXTURE / "snps.vcf", release, tmp_path / "parts.tsv")
+    assert parts.read_text() == whole.read_text()
+    assert report(parts) == report(whole)
+    pq = annotate(FIXTURE / "snps.vcf", release, tmp_path / "parts.parquet")
+    assert read(pq) == read(one)
+    meta = dict(duckdb.sql(f"SELECT decode(key), decode(value) FROM parquet_kv_metadata('{pq}')").fetchall())
+    assert meta["snpscore_rules_sha256"] == report(pq)["rules"]["sha256"]  # it names its rules, as in one go
+    assert not [p.name for p in tmp_path.iterdir() if p.name.startswith(".")]  # the parts are gone
+
+
 def test_golden_annotate_hash(release, tmp_path):
     h = hashlib.sha256()
     for name in ("snps.vcf", "snps.tsv"):
@@ -524,8 +540,9 @@ def test_variant_score_layer(tmp_path, monkeypatch):  # I15: a SYNTHETIC per-var
     import yaml
     sites = fixture_sites(3)  # scores 0.1, 0.5 and 0.9 for the fixture's first three sites; every other SNP is unscored
     scores = tmp_path / "variant_scores_SYNTHETIC.tsv"
-    scores.write_text("chrom\tpos\tref\talt\tscore\teffect\n" + "".join(  # effect: the signed effect of the alt allele
-        f"{c}\t{p}\t{r}\t{a}\t{s}\t{e}\n" for (c, p, _, r, a), s, e in zip(sites, (0.1, 0.5, 0.9), (-0.1, 0.5, -0.9))))
+    scores.write_text("chrom\tpos\tref\talt\tscore\teffect\tpvalue\tjsd_pvalue\n" + "".join(  # effect: the signed effect of
+        f"{c}\t{p}\t{r}\t{a}\t{s}\t{e}\t{pv}\t0.5\n"  # the alt allele; p-values against a shuffled null (#81)
+        for (c, p, _, r, a), s, e, pv in zip(sites, (0.1, 0.5, 0.9), (-0.1, 0.5, -0.9), (0.6, 0.04, 2e-4))))
     layer = {"name": "synscore", "type": "point", "format": "variant_scores", "file": str(scores), "label": "Synthetic",
              "description": "SYNTHETIC test scores"}
     b = importlib.import_module("snpdata.build")
@@ -537,10 +554,12 @@ def test_variant_score_layer(tmp_path, monkeypatch):  # I15: a SYNTHETIC per-var
     assert (first["synscore"], first["synscore_score"], first["synscore_percentile"]) == (True, 0.1, 0.0)
     assert (last["synscore_score"], last["synscore_percentile"]) == (0.9, 1.0)
     assert (first["synscore_effect"], last["synscore_effect"]) == (-0.1, -0.9)
+    assert (first["synscore_pvalue"], last["synscore_pvalue"], last["synscore_jsd_pvalue"]) == (0.6, 2e-4, 0.5)
     c, p, _, r, a = sites[1]  # the same site with its alleles the other way round: the effect of this alt allele
     (tmp_path / "swapped.tsv").write_text(f"chrom\tpos\tref\talt\n{c}\t{p}\t{a}\t{r}\n")
     swapped, = read(annotate(tmp_path / "swapped.tsv", rel, tmp_path / "swapped.parquet"))
     assert (swapped["synscore_alleles"], swapped["synscore_score"], swapped["synscore_effect"]) == ("swapped", 0.5, -0.5)
+    assert swapped["synscore_pvalue"] == 0.04  # the p-value of |effect|: the same either way round
     other = next(r for k, r in rows.items() if k not in {(c, int(p)) for c, p, *_ in sites})
     assert other["synscore"] is False and other["synscore_score"] is None  # outside the scored set: not scored, not 0
     weights = load_weights()  # weight 0 / no percentile: shown, never counted; with G's numbers it counts

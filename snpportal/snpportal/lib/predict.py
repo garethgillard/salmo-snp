@@ -20,7 +20,9 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import threading
+import time
 import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -36,6 +38,7 @@ BASES = "ACGT"
 COMPLEMENT = str.maketrans(BASES, BASES[::-1])
 _LOCK = threading.Lock()  # one download or prediction at a time in a process: each takes the cores it is given
 WAIT = 120  # seconds a prediction waits for the ones before it (all five folds of a model: some seconds), then says busy
+REFRESH = 24 * 3600  # seconds between checks of a model release's SHA256SUMS for files added or changed (refresh)
 
 
 class Unavailable(Exception):
@@ -89,6 +92,27 @@ def unlisted(name, want):
         raise Unavailable(f"{name} is not among the model's published files")
 
 
+def refresh(base, folder):
+    """A model release can change in place: files added and files replaced (2026-12-01: the shuffled null with a new
+    scorer/manifest.json). When the SHA256SUMS fetched with the files is older than REFRESH, fetch it again and remove
+    the files whose checksum it no longer lists, so that they are fetched again when next used. Without a network the
+    files kept are used, and it tries again an hour later."""
+    sums = Path(folder) / "SHA256SUMS"
+    try:
+        if not sums.exists() or time.time() - sums.stat().st_mtime < REFRESH:
+            return
+        part = sums.with_name("SHA256SUMS.part")
+        download(base + "SHA256SUMS", part)
+    except OSError:
+        os.utime(sums, (time.time(), time.time() - REFRESH + 3600))
+        return
+    old, new = listed(sums), listed(part)
+    for name, digest in old.items():
+        if new.get(name) != digest:
+            (Path(folder) / name).unlink(missing_ok=True)
+    part.rename(sums)
+
+
 def fetch(model, folder, name):
     """The model's file `name` (as in its release: scorer/fold_2.onnx) under `folder`, fetched on first use from the
     model's `url` and checked against the release's SHA256SUMS. On the server that publishes the model
@@ -102,6 +126,8 @@ def fetch(model, folder, name):
         unlisted(name, listed(Path(here)))
     folder = Path(folder)
     target = folder / name
+    if name == "scorer/manifest.json":  # once a day, whether the release changed since its files were fetched
+        refresh(base, folder)
     if target.exists():
         return target
     if not base.startswith("https://"):
@@ -278,14 +304,18 @@ def predict(model, folder, sequence, chrom, pos, ref, alt, threads=1, runners=No
 
 def self_test(model, folder, sequence, limit=None, threads=1):
     """This module against the model release's own test SNPs (scorer/test_variants.tsv: variant-scorer's scores of 200
-    SNPs): (SNPs compared, the largest difference of effect, jsd and active-allele quantile). The release's own scorer
-    accepts 0.001."""
+    SNPs, each by its held-out fold): (SNPs compared, the largest difference of effect, jsd, active-allele quantile and,
+    once the release has its null, of the p-values of |effect| and jsd: 0 before). The release's own scorer accepts
+    0.001; its p-values lie within about 1.4e-4 of variant-scorer's (the null's float32 ties)."""
+    fetch(model, folder, "scorer/manifest.json")  # NotPublished for a model whose scorer is not published yet
     lines = fetch(model, folder, "scorer/test_variants.tsv").read_text().splitlines()
-    head, runners, worst, n = lines[0].split("\t"), {}, [0.0, 0.0, 0.0], 0
+    head, runners, worst, n = lines[0].split("\t"), {}, [0.0, 0.0, 0.0, 0.0], 0
+    pairs = (("effect", "logfc"), ("jsd", "jsd"), ("active_allele_quantile", "active_allele_quantile"))
     for line in lines[1:][:limit]:
         r = dict(zip(head, line.split("\t")))
         got = predict(model, folder, sequence, r["chrom"], int(r["pos"]), r["ref"], r["alt"], threads, runners)
-        pairs = (("effect", "logfc"), ("jsd", "jsd"), ("active_allele_quantile", "active_allele_quantile"))
-        worst = [max(w, abs(got[a] - float(r[b]))) for w, (a, b) in zip(worst, pairs)]
+        worst[:3] = [max(w, abs(got[a] - float(r[b]))) for w, (a, b) in zip(worst, pairs)]
+        if got["pvalue"] is not None and r.get("abs_logfc_pval"):
+            worst[3] = max(worst[3], abs(got["pvalue"] - float(r["abs_logfc_pval"])), abs(got["jsd_pvalue"] - float(r["jsd_pval"])))
         n += 1
     return n, *worst
