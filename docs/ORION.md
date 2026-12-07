@@ -13,24 +13,32 @@ Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
 G, 2026-11-25: "From now, the builds will run on orion in a separate orion ssh chat, using a build plan it pulls
 from the repo and serve the data by syncing it to salmobase."
 
-**The plan.** No build is planned: G says when the next one starts. The plan of 2026-11-26 (G's scoring decisions:
-the `cne` layer, the pools with the genome, the benchmark's check) is built, published and, since 2026-11-28, named in
-serve.py: releases `atlantic_salmon-Ssal_v3.1-2026-11-26` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26` ("The latest
-build", below). What waits for a build, each when G says:
-- **More ChromBPNet score layers.** salmobase has salmon models of liver (2026-11-26), brain, ovary, testis and muscle
-  (2026-11-27 and 28) beside gill's, in `datafiles/datasets/chrombpnet/AtlanticSalmon/v1/`, and the card's Predict
-  button runs all six for one SNP (lib/models.yaml). The ImmunoMap's three head kidney models (`HeadKidney_invivo_pbs`,
-  `_polyIC`, `_vibrio`) are trained there (their folds and QC, 2026-11-30) and listed in lib/models.yaml, but have no
-  `scorer/` yet: the card says 'not published yet' for them until the ChromBPNet chat publishes it (G asked for it
-  first, 2026-11-30). None of the five has a `scores/` file yet, so `chrombpnet_gill` is the only score layer. A layer per model needs its scores of the release's SNPs first (as for gill: the SNPs in
-  the model's own training peaks, "What it needed" under "The build before"), then an entry in layers.yaml, shown and
-  not counted. The ovary model's own card finds its Tn5 bias not fully removed (at most 0.005, where ChromBPNet's test
-  asks below 0.003), and the muscle model's in four of its five folds (at most 0.003).
-- The score layers' p-values against a shuffled null (G, 2026-11-29; [CHROMBPNET.md](CHROMBPNET.md), "Significance"):
-  the `pvalue` and `jsd_pvalue` columns of the score files, once the ChromBPNet chat hands them back. A release takes
-  them when snpdata reads them.
-- The missense run ([MISSENSE.md](MISSENSE.md)), the ChromBPNet scores of every public site, and allelic imbalance in
-  the 12 fish (the tests that decide DECISIONS #53 and #58).
+**The plan (G, 2026-12-07: "Proceed as you recommend on all points. Aim to have a deployment on nrec complete. Build
+either in the cloud or on Orion for this").** One release, salmon only: `atlantic_salmon-Ssal_v3.1-<date>` with the
+14 ChromBPNet models as one layer, `chrombpnet`, in the place of `chrombpnet_gill` (layers.yaml; snpdata README "A
+per-variant score"). It cannot be built in a cloud session: the Synchrosmolt parents' file is only here, and salmobase
+has no raw mirror. Rainbow trout has no ChromBPNet scores, so `rainbow_trout-USDA_OmykA_1.1-2026-11-26` stays as it is:
+do not rebuild it.
+- **New inputs:** each model's `scores/chrombpnet_<key>.tsv.gz` (37 MB) and `training_peaks.narrowPeak.gz`, 28 files,
+  from `datafiles/datasets/chrombpnet/AtlanticSalmon/v1/<Model>/` (published 2026-12-03 to 07); fetch reads them from
+  the share (SNPDATA_SALMOBASE) into `data/raw/chrombpnet/`.
+- **Every layer is computed again:** build.py changed (the new reader), so `--reuse` copies nothing (it compares the
+  code); the whole build ran 18 minutes here last time. Each layer but the new one should come out byte for byte as in
+  `atlantic_salmon-Ssal_v3.1-2026-11-26` (a full row order since 2026-11-25), so its `changes since` must name only
+  `chrombpnet` (new) and `chrombpnet_gill` (gone). Anything else: stop and tell G.
+- **Expect:** `chrombpnet: 1581477 rows`, 72 columns, about 216 MB (measured in a cloud session from the same files:
+  46 s on 4 cores). The build stops if the 14 files do not score the same SNPs.
+- **The pool** is built in the job as always: it is new, as the release is (snpscore stays 0.1.0, so the trout pool
+  still fits).
+- **Test** with `prep/orion_test.sbatch atlantic_salmon-Ssal_v3.1-<date> rainbow_trout-USDA_OmykA_1.1-2026-11-26`;
+  **publish** the salmon release only, `MODE=dry` then, with G's go-ahead, `MODE=run bash prep/orion_publish.sh
+  atlantic_salmon-Ssal_v3.1-<date>`.
+- **Hand back** to the cloud chat the version, the `changes since` and summary lines and the test's last line: it names
+  the release in serve.py and runs the NREC deploy (G's go-ahead of 2026-12-07).
+
+What else waits for a build, each when G says: the ChromBPNet scores of the other 7.7 million public SNPs (G decides
+whether), the missense run ([MISSENSE.md](MISSENSE.md)), and allelic imbalance in the 12 fish (the tests that decide
+DECISIONS #53 and #58).
 
 **The first salmobase release, 0.1.0** (G, 2026-11-30: "a first release version that has the chrombpnet predictions,
 but just for the tissues and immunomap, not the dev stages ... not the p-values yet"): the code of main from

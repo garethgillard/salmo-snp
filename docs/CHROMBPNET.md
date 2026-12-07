@@ -543,6 +543,11 @@ weeks on six GPUs: more than G's week. Claude's plan, for G to confirm once the 
   check of 200 random rows against the scorer's `--folds all` (the card's way of computing).
 - A `layers.yaml` entry per model for G (salmo-snp's biology file), as under "What to hand back" below.
 
+**Handed back (2026-12-07):** every model's `scores/` on salmobase, with READMEs: 1,581,477 SNPs (the release's
+1,581,500 in a peak of any model, less 23 within 948 bp of the start of chromosomes 2, 6 and 15), the same SNPs in the
+same order in all 14 files; checked by the cloud chat (sha256, order, every SNP in the release). In salmo-snp they are
+one layer, `chrombpnet` (G, 2026-12-07; DECISIONS #83-#86), not 14.
+
 **What salmo-snp then does** (the cloud chat, by pull request): each file becomes a score layer of the next data
 release (built on Orion; G adds the layers). The Table's Scores column, the SNP card and the Locus browser's
 'Predicted allele effects' rows (a track per model) then show the precomputed effects at once; the card's Predict

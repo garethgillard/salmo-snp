@@ -176,7 +176,8 @@ def methods_text(manifest, weights, preset="all", release_dir=None, finemap=None
     ]
     if weights.get("weights"):
         w, presets = weights["weights"], weights.get("presets") or {}
-        scores = [l["name"] for l in manifest.get("layers", []) if l.get("format") == "variant_scores"]
+        scores = [l["name"] + (f" ({len(l['models'])} models)" if l.get("models") else "")
+                  for l in manifest.get("layers", []) if l.get("format") in ("variant_scores", "variant_score_set")]
         conds = ", ".join(presets.get(preset) or [])
         some = bool(conds) and preset != "all"  # a subset of the conditions; else all of them, so nothing is active elsewhere
         text.append(

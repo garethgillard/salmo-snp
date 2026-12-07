@@ -5,7 +5,16 @@ sections after it record what was built (ticked when built and tested), and thei
 Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DECISIONS.md) (ask, don't decide).
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
-## Where things stand (2026-12-01)
+## Where things stand (2026-12-07)
+- **2026-12-07: the 14 ChromBPNet models' scores** (the salmo-chrombpnet chat's hand-back: every model's scores of
+  the 1,581,477 public SNPs in a peak of any model, the mean of five with p-values, on salmobase; checked here: every
+  file's sha256, the same SNPs in the same order in all 14, all of them in the release, the READMEs' counts). G: "Proceed
+  as you recommend on all points. Aim to have a deployment on nrec complete" (DECISIONS #83-#86): one layer
+  `chrombpnet` (snpdata `variant_score_set`) in the place of `chrombpnet_gill`; the Table names the strongest model with
+  p < 0.01, the card lists all 14, the Locus browser a row per model in three groups. Code merged and deployed to
+  NREC with the current release (the card's Predict runs all 14 with p-values); the release with the layer is built
+  on Orion (ORION.md "The next build"), then named in serve.py and deployed. A 5M-SNP list with the layer, at 2 GB:
+  in the PR.
 - **2026-12-01**: the guided tour retaken for 0.1.0 (PR #52; on the NREC demo, main 8b08240, smoke ok). The 0.1.0
   image's memory measured (SALMOBASE.md "What it takes"): a 4M-SNP list ran out of a job's 2 GB, so a long list is
   now scored in parts (snpscore `chunk_size`: 5M in 11 minutes and 2.1 GB at 2 GB; 1M in 145 s and 1.1 GB at 1 GB).

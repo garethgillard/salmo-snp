@@ -343,14 +343,20 @@ def point_sql(name, cols, parquet, layer):
                 WHEN s.ref = l.alt AND (s.alt IS NULL OR s.alt = l.ref) THEN 'swapped'
                 WHEN {fref} = l.ref AND (s.alt IS NULL OR {falt} = l.alt) THEN 'strand_flip'
                 WHEN {fref} = l.alt AND (s.alt IS NULL OR {falt} = l.ref) THEN 'strand_flip_swapped'"""
+    scores = layer.get("format") in ("variant_scores", "variant_score_set")
+
+    def value(c):  # a set's values are stored as decimals (snpdata read_variant_score_set): read back as doubles
+        return f"{q(c)}::DOUBLE" if layer.get("format") == "variant_score_set" and c.endswith(
+            ("_score", "_effect", "_percentile", "_pvalue")) else q(c)
+
     def swapped(c):  # an ALT allele frequency (af, <population>_af) or count (ac, with an) in the input's alt allele;
-        # a score layer's `effect` (signed, of the layer's alt allele) changes sign
+        # a score layer's `effect` (signed, of the layer's alt allele; a set's <model>_effect) changes sign
         return (f"round(1 - {q(c)}, 6)" if c == "af" or c.endswith("_af") else
                 f"{q('an')} - {q(c)}" if c == "ac" and "an" in cols else
-                f"-{q(c)}" if c == "effect" else None)
+                f"-{value(c)}" if c == "effect" or scores and c.endswith("_effect") else None)
     values = "".join(", CASE WHEN m = 'other' THEN NULL"
                      + (f" WHEN m IN ('swapped', 'strand_flip_swapped') THEN {swapped(c)}" if swapped(c) else "")
-                     + f" ELSE {q(c)} END AS {q(name + '_' + c)}" for c in cols if c not in ("ref", "alt"))
+                     + f" ELSE {value(c)} END AS {q(name + '_' + c)}" for c in cols if c not in ("ref", "alt"))
     return f"""
         SELECT idx, found AND m IS DISTINCT FROM 'other' AS {q(name)}{values}, m AS {q(name + '_alleles')} FROM (
             SELECT s.idx, l."end" IS NOT NULL AS found, l.*,

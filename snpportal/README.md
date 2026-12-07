@@ -299,9 +299,11 @@ about 1,700 of 59,000 genes), ortholog symbol or description. Help's Files and s
 Locus browser groups, top to bottom: Genes and variants (your SNPs, published loci, genes), Public SNPs (a combined
 row with a segment per dataset at each site; opened, one row per dataset with height = MAF: the 504-fish panel, its 12
 AQUA-FAANG fish, the Synchrosmolt parents; colours in `palette.SNP_SETS`), Predicted allele effects (in a release
-with score layers, such as the gill ChromBPNet model's: one row per model and a tick per scored SNP, its height the
-score's rank; up and red where the alt allele is predicted more accessible, down and blue where less, as the
-ChromBPNet scorer's own browser track colours them; `palette.EFFECTS`), Regulatory elements, Chromatin states,
+with score layers, such as the 14 ChromBPNet models': one row per model and a tick per scored SNP, its height the size
+of the change; up and red where the alt allele is predicted more accessible, down and blue where less, as the
+ChromBPNet scorer's own browser track colours them, `palette.EFFECTS`; pale where p >= 0.01 against the model's null,
+hollow outside the model's own training peaks; the six tissues' rows shown and the head kidney's and embryo stages'
+one click away, G 2026-12-07), Regulatory elements, Chromatin states,
 Functional assays, TF motifs (public SNPs in robust peaks that change a motif match: ticks, the two largest changes
 enlarged in wedges below them, and from 150 bp every changed motif's logo over the reference sequence; windows go
 down to 60 bp) and Other annotation (Ensembl regulatory, GERP constrained, pike alignment, molQTL leads; G,

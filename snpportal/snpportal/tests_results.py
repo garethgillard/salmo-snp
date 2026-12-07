@@ -591,3 +591,39 @@ class VariantScoreTest(SimpleTestCase):  # I15: a SYNTHETIC per-variant score la
                     self.assertIn("ChromBPNet Gill", browser)  # the release's own layer has a row too
                 finally:
                     logging.disable(logging.NOTSET)
+
+    def test_the_chrombpnet_models(self):
+        """The 14 ChromBPNet models as one layer (G, 2026-12-07): the Table's Scores column names the strongest model
+        among those with p < 0.01 and how many reach it; the card lists every model in its groups, p < 0.01 marked and
+        the rest pale; the Locus browser has a row per model, the tissues shown and the others one click away."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            snpdata.build(DATA / "layers.yaml", FIXTURE, tmp / "release")
+            with override_settings(SNPSCORE_RELEASE=str(tmp / "release"), SNPPORTAL_RESULTS_DIR=str(tmp / "results"),
+                                   SNPPORTAL_WORKERS=0):
+                logging.disable(logging.WARNING)
+                try:  # 25:28608041 T>C: p < 0.01 in 13 models (not brain's, 0.014), the largest change late somitogenesis's
+                    url = self.client.post(reverse("snpportal:upload"), {"paste": "25 28608041 T C\n25 28996360 C T"}).url.split("?")[0]
+                    table = self.client.get(url, {"tab": "table", "cols": "1", "col": ["tier", "scores"]}).content.decode()
+                    self.assertIn("ChromBPNet ↓ 40% Late somitogenesis · p 0.00031 · 13 models p &lt; 0.01", table)
+                    self.assertIn("p &lt; 0.01 in: Ovary ↓ 33% (p 0.00019)", table)  # the tooltip lists them
+                    self.assertIn("ChromBPNet not scored", table)  # vgll3 Met54Thr: in no model's peak
+                    key = url.rstrip("/").split("/")[-1]
+                    card = self.client.get(reverse("snpportal:card", args=[key, 0]), follow=True).content.decode()
+                    self.assertIn("ChromBPNet ↓ 40% Late somitogenesis, p 0.00031, 13 models p &lt; 0.01", card)  # one key fact
+                    self.assertIn('<table class="sp-effects mb-2"', card)
+                    self.assertEqual((card.count("sp-effects-pale"), card.count('<span class="sp-sig"'), card.count("sp-effects-sep")),
+                                     (1, 13, 2))  # brain pale; lines above head kidney and the embryo stages
+                    self.assertIn('<th scope="row">Late somitogenesis</th><td class="sp-effect-down-text">↓ 40%</td>', card)
+                    self.assertIn(">14 models</span>", card)
+                    browser = self.client.get(reverse("snpportal:locus"), {"r": "25:28603041-28613041"}).content.decode()
+                    self.assertIn("Predicted allele effects: ChromBPNet", browser)
+                    self.assertIn("+8 models", browser)  # head kidney and the embryo stages, one click away
+                    self.assertIn("pale: p ≥ 0.01", browser)  # brain's tick at the SNP
+                    self.assertIn("ChromBPNet Late somitogenesis 0.74 (T&gt;C): the alt allele is predicted less accessible, 40% less", browser)
+                    self.assertIn('<section class="sp-grp" id="g-scores"', browser)
+                    self.assertIn('sp-tissue-Gonad" aria-hidden="true"></i><span class="sp-trk-name">Ovary', browser)  # its tissue's colour
+                    opened = self.client.get(reverse("snpportal:locus"), {"r": "25:28603041-28613041", "open": "scores"}).content.decode()
+                    self.assertIn('<section class="sp-grp open" id="g-scores"', opened)  # a link (or a move) keeps the models open
+                finally:
+                    logging.disable(logging.NOTSET)

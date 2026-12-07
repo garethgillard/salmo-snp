@@ -256,7 +256,54 @@ def test_score_layer_not_published(release, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(build_module, "load_yaml", lambda p: (lambda c: {**c, "layers": c["layers"] + [layer]} if "layers" in c else c)(load(p)))
     out = build(DATA / "layers.yaml", DATA / "tests" / "fixture", tmp_path / "without", reuse=release)
     names = [l["name"] for l in json.loads((out / "manifest.json").read_text())["layers"]]
-    assert "later" not in names and "chrombpnet_gill" in names and not (out / "later.parquet").exists()
+    assert "later" not in names and "chrombpnet" in names and not (out / "later.parquet").exists()
+    # one file of a layer of several models (G, 2026-12-07: the 14 ChromBPNet models as one layer) not published: the
+    # same, for the whole layer
+    models = {**layer, "name": "models", "format": "variant_score_set", "models": [{"key": "a"}, {"key": "b"}],
+              "files": [{"model": "a", "file": "a.tsv.gz", "url": "https://example.org/a.tsv.gz"},
+                        {"model": "b", "file": "b.tsv.gz", "url": "https://example.org/b.tsv.gz"}]}
+    (tmp_path / "layers.yaml").write_text(yaml.safe_dump({"layers": [models]}))
+    build_module.fetch(tmp_path / "layers.yaml", tmp_path / "raw")
+    assert "a.tsv.gz is not published (404): build will leave the layer models out" in capsys.readouterr().out
+
+
+def test_score_set_layer(release, tmp_path):
+    """The 14 ChromBPNet models as one layer (G, 2026-12-07): one row per SNP, each model's values side by side, in the
+    models' order, with whether the SNP lies in the model's own training peaks; the build stops when the models do not
+    score the same SNPs."""
+    import gzip
+
+    import duckdb
+    from snpdata.build import check_same_variants, read_variant_score_set
+    ROWS = 731  # the fixture's rows, the same for every model (prep/make_fixture_chrombpnet.py)
+    layer = next(x for x in json.loads((release / "manifest.json").read_text())["layers"] if x["name"] == "chrombpnet")
+    keys = [m["key"] for m in layer["models"]]
+    assert layer["format"] == "variant_score_set" and len(keys) == 14 and keys[:2] == ["brain", "ovary"] and layer["rows"] == ROWS
+    assert layer["columns"][2:7] == ["brain_score", "brain_effect", "brain_percentile", "brain_pvalue", "brain_in_peak"]
+    con = duckdb.connect()
+    t = {c: ty for c, ty, *_ in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{release / layer['file']}')").fetchall()}
+    assert (t["gill_score"], t["gill_percentile"], t["gill_pvalue"], t["gill_in_peak"]) == ("DECIMAL(9,4)", "DECIMAL(9,5)", "FLOAT", "BOOLEAN")
+    fixture = DATA / "tests" / "fixture" / "chrombpnet"
+    first = (gzip.open(fixture / "chrombpnet_gill.tsv.gz", "rt").read().splitlines()[1]).split("\t")
+    got = con.execute(f"""SELECT gill_score, gill_effect, gill_percentile, gill_pvalue FROM read_parquet('{release / layer['file']}')
+                          WHERE chrom = ? AND "end" = ? AND ref = ? AND alt = ?""", first[:2] + first[2:4]).fetchall()[0]
+    assert [float(x) for x in got[:3]] == [round(float(first[4]), 4), round(float(first[5]), 4), round(float(first[6]), 5)]
+    assert abs(got[3] - float(first[7])) < 1e-6 * float(first[7])
+    peaks = [l.split("\t")[:3] for l in gzip.open(fixture / "gill_training_peaks.narrowPeak.gz", "rt").read().splitlines()]
+    inside = {(c, p) for c, p, flag in con.execute(f"SELECT chrom, \"end\", gill_in_peak FROM read_parquet('{release / layer['file']}')").fetchall() if flag}
+    want = {(c, p) for c, p in con.execute(f"SELECT chrom, \"end\" FROM read_parquet('{release / layer['file']}')").fetchall()
+            if any(pc.removeprefix("chr") == c and int(s) < p <= int(e) for pc, s, e in peaks)}
+    assert inside == want and 0 < len(inside) < ROWS  # some in gill's own peaks, the others in other models' only
+    # a model that scores one SNP fewer stops the build
+    short = tmp_path / "short.tsv.gz"
+    lines = gzip.open(fixture / "chrombpnet_brain.tsv.gz", "rt").read().splitlines()
+    with gzip.open(short, "wt") as f:
+        f.write("\n".join(lines[:-1]) + "\n")
+    two = {"name": "two", "models": [{"key": "a"}, {"key": "b"}], "files": [{"model": "a", "file": "a"}, {"model": "b", "file": "b"}]}
+    paths = [fixture / "chrombpnet_brain.tsv.gz", short]
+    con.execute(f"CREATE TABLE layer AS {read_variant_score_set(paths, two)}")
+    with pytest.raises(SystemExit, match=f"a scores {ROWS} variants, the 2 models together {ROWS - 1}"):
+        check_same_variants(con, two, paths)
 
 
 def test_fetch_again_when_salmobase_changed(tmp_path, monkeypatch, capsys):

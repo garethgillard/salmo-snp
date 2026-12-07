@@ -532,31 +532,62 @@ def pool_note(where=None):
             f"them, {fix}; results already made keep their own rules.")
 
 
+GROUP_NAMES = {"tissue": "Tissues", "head kidney": "Head kidney (ImmunoMap)", "embryo": "Embryo stages (DevMap)"}
+
+
+def score_models(where=None):
+    """The models whose per-variant scores a job's snapshot or the current release holds (ROADMAP I15), in order: one
+    per layer of format variant_scores (the gill ChromBPNet layer until release 2026-11-26), and one per model of a
+    layer of format variant_score_set (the 14 ChromBPNet models side by side, G 2026-12-07). Each a dict: name (the
+    prefix of its annotate columns <name>_score, _effect, _percentile, _pvalue, _in_peak), label, flag (the annotate
+    column true where the layer scored the SNP), layer, file and cols (its values' columns there: score or
+    <key>_score...), group and short (a set's: 'tissue' and 'Gill'), up, down, reference (how its signed effect and
+    percentile read: layers.yaml `direction` and `reference`) and log2 (its effect is a log2 fold change)."""
+    out = []
+    for layer in manifest(where).get("layers", []):
+        fmt = layer.get("format")
+        if fmt not in ("variant_scores", "variant_score_set"):
+            continue
+        words = layer.get("direction") or []
+        up, down = words if len(words) == 2 else ("higher", "lower")
+        common = {"flag": layer["name"], "layer": layer["name"], "file": layer.get("file") or f"{layer['name']}.parquet",
+                  "up": str(up), "down": str(down), "reference": str(layer.get("reference") or "the variants scored"),
+                  "log2": "log2" in (layer.get("description") or "")}
+        if fmt == "variant_scores":
+            label = layer.get("label") or layer["name"]
+            out.append({**common, "name": layer["name"], "label": label, "short": label, "group": None, "prefix": ""})
+        else:
+            family = layer.get("label") or layer["name"]
+            for m in layer.get("models") or []:
+                label = m.get("label") or f"{family} {m['key']}"
+                out.append({**common, "name": f"{layer['name']}_{m['key']}", "label": label, "group": m.get("group"),
+                            "short": label[len(family):].strip() if label.startswith(family + " ") else label,
+                            "prefix": f"{m['key']}_"})
+    return out
+
+
 def score_layers(where=None):
-    """[(name, label)] of the per-variant score layers (layers.yaml format variant_scores, ROADMAP I15) of a job's
-    snapshot or the current release; the label is the layer's `label`, else its name."""
-    return [(layer["name"], layer.get("label") or layer["name"]) for layer in manifest(where).get("layers", [])
-            if layer.get("format") == "variant_scores"]
+    """[(name, label)] of the score models (score_models): the column prefix and the label of each."""
+    return [(m["name"], m["label"]) for m in score_models(where)]
 
 
 def score_log2(where=None):
-    """The score layers whose signed effect is a log2 fold change (ChromBPNet's: their description says so), so the
-    pages can say it as a percent change."""
-    return {layer["name"] for layer in manifest(where).get("layers", [])
-            if layer.get("format") == "variant_scores" and "log2" in (layer.get("description") or "")}
+    """The score models whose signed effect is a log2 fold change (ChromBPNet's: their layer's description says so), so
+    the pages can say it as a percent change."""
+    return {m["name"] for m in score_models(where) if m["log2"]}
 
 
 def score_words(where=None):
-    """{layer name: (up, down, reference)}: how a score layer's signed effect and its percentile read. `direction` in
+    """{model name: (up, down, reference)}: how a score model's signed effect and its percentile read. `direction` in
     layers.yaml names what the alt allele is predicted to be when the effect is above and below zero (ChromBPNet:
     'more accessible', 'less accessible'), `reference` the set the percentile ranks among."""
-    out = {}
-    for layer in manifest(where).get("layers", []):
-        if layer.get("format") == "variant_scores":
-            words = layer.get("direction") or []
-            up, down = words if len(words) == 2 else ("higher", "lower")
-            out[layer["name"]] = (str(up), str(down), str(layer.get("reference") or "the variants scored"))
-    return out
+    return {m["name"]: (m["up"], m["down"], m["reference"]) for m in score_models(where)}
+
+
+def score_flags(where=None):
+    """{model name: the annotate column that says the layer scored the SNP}: the model's own name for a layer of its
+    own, the layer's name for a model of a set."""
+    return {m["name"]: m["flag"] for m in score_models(where)}
 
 
 def release_info():
