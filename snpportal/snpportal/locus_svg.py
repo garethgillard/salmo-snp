@@ -12,6 +12,7 @@ from . import figures, palette
 
 WIDTH, GUTTER, RIGHT = 1200, 200, 14  # the gutter: the locus browser's label column
 TEXT, LABEL = 11, 12  # the smallest text in every figure here, and a lane's name (as the locus browser's HTML labels)
+LABEL_CHAR = 6.6  # px a character of TEXT-size bold text takes at most, about (capitals and digits)
 EMPTY = "none in this window"  # what an empty lane says, here and in the locus browser
 TISSUE_ORDER = ("Brain", "Gonad", "Liver", "Muscle", "Gill")  # the grid's tissue rows (head kidney and embryo rows follow)
 COLUMNS = (("Immature", "Female", "Imm F"), ("Immature", "Male", "Imm M"), ("Mature", "Female", "Mat F"), ("Mature", "Male", "Mat M"))
@@ -711,10 +712,11 @@ def motif_logos(hits, seq, w, ref, alt, width=640, row=34):
     """The motifs a SNP changes, over the stretch of its window they cover: one row each (the TF on the left; its
     logo on the + strand; the two alleles' scores against the match cut-off on the right), then the reference
     sequence, with the SNP's column outlined and its alt allele under it. Returns (svg body, panel width, height,
-    x of the SNP column's centre) drawn from 0,0; hits: snpscore.motif.hits()."""
+    x where the logos start) drawn from 0,0; hits: snpscore.motif.hits(). The TF names' column is as wide as the
+    longest name needs (STAT1::STAT2, TFAP2A(var.2)), about LABEL_CHAR px a character in bold."""
     lo = min([h["start"] for h in hits] + [w - 6])
     hi = max([h["start"] + len(h["probs"]) for h in hits] + [w + 7])
-    left, right, n = 72, 136, hi - lo
+    left, right, n = max(72, 6 + round(LABEL_CHAR * max(len(h["tf"]) for h in hits))), 136, hi - lo
     cw = max(4.0, min(12.0, (width - left - right) / n))
     body, y = [], 0
     for h in hits:
@@ -739,7 +741,7 @@ def motif_logos(hits, seq, w, ref, alt, width=640, row=34):
                    f'stroke="{palette.MOTIF}" stroke-width="1"/>')
     body.append(_t(sx + cw / 2, y + 21, alt, TEXT, palette.MOTIF, "middle", "700") + _t(left - 6, y + 10, "+ strand", TEXT, G[700], "end")
                 + _t(left - 6, y + 21, "alt", TEXT, G[700], "end"))
-    return "".join(body), left + n * cw + right, y + 24, sx + cw / 2
+    return "".join(body), left + n * cw + right, y + 24, left
 
 
 def sv_bar(ax, s, base, h, fill, height):

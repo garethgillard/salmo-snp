@@ -61,6 +61,15 @@ class PaletteTest(SimpleTestCase):
         self.assertIn(".st-Active_TSS{background:#B2182B", palette.css())
         self.assertIn(".stp-aquafaang-Active_TSS{background:#BF2026", palette.css())
 
+    def test_motif_names_fit(self):  # a long TF name is not cut at the card's left edge (STAT1::STAT2 read 'TAT1::STAT2')
+        from . import locus_svg
+        hit = {"tf": "STAT1::STAT2", "id": "MA0517.1", "strand": "+", "allele": "G", "ref_score": 19.2, "alt_score": 4.7,
+               "cut": 13.8, "start": 4, "probs": [[0.7, 0.1, 0.1, 0.1]] * 14}
+        body, width, height, left = locus_svg.motif_logos([hit], "A" * 30, 10, "G", "T")
+        self.assertGreaterEqual(left - 6, 6.2 * len(hit["tf"]))  # the name ends 6 px before the logos (6.2 px a character in bold)
+        self.assertIn(f'<text x="{left - 6:.1f}"', body)
+        self.assertEqual(locus_svg.motif_logos([{**hit, "tf": "SPI1"}], "A" * 30, 10, "G", "T")[3], 72)  # short names: as before
+
     def test_histogram_axis_is_whole_counts(self):
         from . import figures
         svg = figures.histogram([("0.00", 4000, "#000000", "", None, 8117.640888)], "MAF")
