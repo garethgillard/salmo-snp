@@ -421,8 +421,9 @@ Decided:
   SNPs, as one 1.5 s and 1 GB; 216 MB in the release as decimals), shown and never counted (#33). The Table's Scores
   column names the strongest model among those with p < 0.01 and how many reach it ('↓ 40% Late somitogenesis · p
   0.00031 · 13 models p < 0.01'); the card lists all 14, p < 0.01 marked and the rest pale, ahead of the Predict
-  button; the Locus browser has a row per model in three groups (the six tissues shown, the head kidney and embryo
-  stages one click away), its ticks pale where p >= 0.01 and hollow outside the model's own training peaks (the
+  button; the Locus browser has a combined row, the strongest model at each SNP by the Table's rule, and opened, a row
+  per model in three groups (G, 2026-12-08: "Make a combined track, like with the other combined tracks ... then have
+  the dropdown show all the model effects"), its ticks pale where p >= 0.01 and hollow outside the model's own training peaks (the
   layer's `<key>_in_peak`). A combined layer is computed by the portal, not stored; the models' training peaks are
   not tracks (AQUA-FAANG's ATAC peaks are). The other 7.7 million SNPs show 'not scored' (Predict runs any SNP).
   The release is built on Orion (its Synchrosmolt input is only there): atlantic_salmon-Ssal_v3.1-2026-12-07,

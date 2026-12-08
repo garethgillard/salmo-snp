@@ -302,8 +302,8 @@ AQUA-FAANG fish, the Synchrosmolt parents; colours in `palette.SNP_SETS`), Predi
 with score layers, such as the 14 ChromBPNet models': one row per model and a tick per scored SNP, its height the size
 of the change; up and red where the alt allele is predicted more accessible, down and blue where less, as the
 ChromBPNet scorer's own browser track colours them, `palette.EFFECTS`; pale where p >= 0.01 against the model's null,
-hollow outside the model's own training peaks; the six tissues' rows shown and the head kidney's and embryo stages'
-one click away, G 2026-12-07), Regulatory elements, Chromatin states,
+hollow outside the model's own training peaks; a combined row, the strongest model at each SNP as the Table's Scores
+column names it, and every model's row when opened, G 2026-12-08), Regulatory elements, Chromatin states,
 Functional assays, TF motifs (public SNPs in robust peaks that change a motif match: ticks, the two largest changes
 enlarged in wedges below them, and from 150 bp every changed motif's logo over the reference sequence; windows go
 down to 60 bp) and Other annotation (Ensembl regulatory, GERP constrained, pike alignment, molQTL leads; G,

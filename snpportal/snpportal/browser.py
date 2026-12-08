@@ -759,6 +759,55 @@ def model_tissue(layer):
     return t if t in palette.TISSUES else None
 
 
+def effect_tick(ax, layer, site, signed, mid, reach, before="", after=""):
+    """(svg, pale, hollow) of one scored variant's tick in a model's row (see scores_group); before and after: hover
+    text around the model's own (the combined row names the strongest model and the others with p < 0.01)."""
+    pos, ref, alt, score, p, effect, pvalue, in_peak = site
+    h = max(2, reach * min(1, (abs(effect or 0) / EFFECT_FULL) ** 0.5)) if signed else max(2, reach * (p or 0) * 2)
+    down = signed and (effect or 0) < 0
+    colour = G[700] if not effect else palette.EFFECTS["down" if down else "up"]
+    x, w = ax.x(pos - 1), max(2.2, ax.x(pos) - ax.x(pos - 1))
+    change = abs(100 * (2 ** effect - 1)) if effect and layer.get("log2") else None
+    tip = f"{layer['label']} {results.score_number(score)} ({ref}>{alt})" + (
+        f": the alt allele is predicted {layer['down'] if down else layer['up']}"
+        + (f", {change:.0f}% {'less' if down else 'more'} signal" if change is not None else "")
+        + f" (effect {results.score_number(effect, sign=True)})" if effect else "")
+    tip += f"; larger than at {100 * (p or 0):.1f}% of {layer['reference']}"
+    pale, hollow = pvalue is not None and pvalue >= 0.01, in_peak is False
+    if pvalue is not None:
+        tip += f"; p = {results.p_text(pvalue)} against the model's shuffled null" + ("" if pale else " (p < 0.01)")
+    if hollow:
+        tip += "; outside the model's own training peaks"
+    paint = (f'fill="none" stroke="{colour}" stroke-width="0.9"' if hollow else f'fill="{colour}"') + (
+        ' opacity="0.35"' if pale else "")
+    y = (mid if signed else 2 * mid - 1) - (0 if down else h)
+    return (f'<rect x="{x + (0.45 if hollow else 0):.1f}" y="{y:.1f}" width="{max(1.3, w - (0.9 if hollow else 0)):.1f}" '
+            f'height="{h:.1f}" {paint}><title>{escape(before + tip + after)}</title></rect>', pale, hollow)
+
+
+def combined_effects(ax, models, signed, mid, reach):
+    """(svg body, pale, hollow) of a set's combined row: at each variant the strongest model's tick, by the Table's rule
+    (results.strongest: the largest change among the models with p < 0.01, else the largest), its hover text naming
+    the models with p < 0.01 (G, 2026-12-08: "a combined track, like with the other combined tracks")."""
+    at, body, pales, hollows = {}, [], False, False
+    for layer in models:
+        for site in layer["sites"]:
+            at.setdefault(site[:3], []).append({"layer": layer, "site": site, "score": site[3], "effect": site[5],
+                                                "pvalue": site[6], "short": layer["short"], "log2": layer.get("log2"),
+                                                "up": layer.get("up"), "down": layer.get("down")})
+    for _, scores in sorted(at.items()):
+        best, sig = results.strongest(scores), [x for x in scores if results.significant(x)]
+        if best is None:
+            continue
+        before = f"The strongest of {len(scores)} models{' with p < 0.01' if results.significant(best) else ''}: "
+        after = ("; p < 0.01 in " + (f"{len(sig)} models: " if len(sig) > 1 else "")
+                 + ", ".join(f"{x['short']} {' '.join(results.change(x)[:2])}" for x in sig)) if sig else "; no model p < 0.01"
+        svg, pale, hollow = effect_tick(ax, best["layer"], best["site"], signed, mid, reach, before, after)
+        body.append(svg)
+        pales, hollows = pales or pale, hollows or hollow
+    return body, pales, hollows
+
+
 def scores_group(s, ax, data, open_=()):
     """Predicted allele effects: one row per score model of the release (locus.score_rows: a layer of its own, or each
     model of a set such as the 14 ChromBPNet models), one tick per scored variant in the window. Where the model has the
@@ -767,59 +816,49 @@ def scores_group(s, ax, data, open_=()):
     effect's size (G, 2026-11-26: "make it obvious the size difference in the atac peak, not just p-value significance
     of it"): square-root scaled, full from EFFECT_FULL. Without a signed effect it is a grey tick up, its height the
     score's rank. With p-values (G, 2026-12-07): a tick in full colour where p < 0.01 against the model's shuffled null,
-    pale above it; hollow where the variant lies outside the model's own training peaks. A set's models in their groups
-    (tissues, head kidney, embryo stages) under thin lines, the tissues shown and the others one click away. None in a
-    release without score models."""
-    rows, more, legend, mid, reach = [], [], [], 17, 15
-    pales = hollows = False
-    for layer in (data.get("scores") or {}).values():
+    pale above it; hollow where the variant lies outside the model's own training peaks. A set's models (G, 2026-12-08)
+    are one combined row, the strongest model at each variant (combined_effects), and open, a row each in their groups
+    (tissues, head kidney, embryo stages) under thin lines. None in a release without score models."""
+    mid, reach = 17, 15
+    layers = list((data.get("scores") or {}).values())
+    if not layers:
+        return None
+    rows, more, legend, pales, hollows = [], [], [], False, False
+
+    def line(signed):  # the no-change line of a signed row
+        return [f'<line x1="{-W}" x2="{2 * W}" y1="{mid}" y2="{mid}" stroke="{G[300]}" stroke-width="0.6"/>'] if signed else []
+    for layer in layers:
         signed = any(site[5] is not None for site in layer["sites"])
-        ticks = [f'<line x1="{-W}" x2="{2 * W}" y1="{mid}" y2="{mid}" stroke="{G[300]}" stroke-width="0.6"/>'] if signed else []
-        base = mid if signed else 2 * mid - 1
-        for pos, ref, alt, score, p, effect, pvalue, in_peak in layer["sites"]:
-            h = max(2, reach * min(1, (abs(effect or 0) / EFFECT_FULL) ** 0.5)) if signed else max(2, reach * (p or 0) * 2)
-            down = signed and (effect or 0) < 0
-            colour = G[700] if not effect else palette.EFFECTS["down" if down else "up"]
-            x, w = ax.x(pos - 1), max(2.2, ax.x(pos) - ax.x(pos - 1))
-            change = abs(100 * (2 ** effect - 1)) if effect and layer.get("log2") else None
-            tip = f"{layer['label']} {results.score_number(score)} ({ref}>{alt})" + (
-                f": the alt allele is predicted {layer['down'] if down else layer['up']}"
-                + (f", {change:.0f}% {'less' if down else 'more'} signal" if change is not None else "")
-                + f" (effect {results.score_number(effect, sign=True)})" if effect else "")
-            tip += f"; larger than at {100 * (p or 0):.1f}% of {layer['reference']}"
-            pale = pvalue is not None and pvalue >= 0.01
-            hollow = in_peak is False
+        ticks = line(signed)
+        for site in layer["sites"]:
+            svg, pale, hollow = effect_tick(ax, layer, site, signed, mid, reach)
+            ticks.append(svg)
             pales, hollows = pales or pale, hollows or hollow
-            if pvalue is not None:
-                tip += f"; p = {results.p_text(pvalue)} against the model's shuffled null" + ("" if pale else " (p < 0.01)")
-            if hollow:
-                tip += "; outside the model's own training peaks"
-            paint = (f'fill="none" stroke="{colour}" stroke-width="0.9"' if hollow else f'fill="{colour}"') + (
-                ' opacity="0.35"' if pale else "")
-            y = base if down else base - h
-            ticks.append(f'<rect x="{x + (0.45 if hollow else 0):.1f}" y="{y:.1f}" width="{max(1.3, w - (0.9 if hollow else 0)):.1f}" '
-                         f'height="{h:.1f}" {paint}><title>{escape(tip)}</title></rect>')
         if not layer["sites"]:
             ticks.append(empty(4, mid - 4))
-        n = len(layer["sites"])
         grouped = bool(layer.get("group"))
         r = row(layer["short"] if grouped else layer["label"], trk(2 * mid, "".join(ticks)),
-                f"{n:,} scored variant{'' if n == 1 else 's'} here", tissue=model_tissue(layer) if grouped else None,
+                tissue=model_tissue(layer) if grouped else None,
                 title=f"{layer['label']}: the model's prediction for each variant it scored; height = the size of the change")
         r["kin"] = layer.get("group")
-        (more if grouped and layer["group"] != "tissue" else rows).append(r)
+        (more if grouped else rows).append(r)
         if signed and not legend:
             legend = [("sp-effect-up", f"up: alt allele {layer['up']}"), ("sp-effect-down", f"down: alt allele {layer['down']}")]
-    if not rows and not more:
-        return None
-    every = separated(rows + more, "kin")  # thin lines between the groups, the first of the others' under the tissues too
-    rows, more = every[:len(rows)], every[len(rows):]
+    models = [x for x in layers if x.get("group")]
+    family = next((v["label"][:-len(v["short"])].strip() for v in models), "")
+    if models:
+        signed = any(site[5] is not None for x in models for site in x["sites"])
+        body, pale, hollow = combined_effects(ax, models, signed, mid, reach)
+        rows.insert(0, row("Combined", trk(2 * mid, "".join(line(signed) + (body or [empty(4, mid - 4)]))), "the strongest model",
+                           title=f"{family or 'The models'}: at each variant the largest predicted change among the {len(models)} "
+                                 "models, among those with p < 0.01 when any reach it (as the Table's Scores column); every "
+                                 "model a row of its own when open"))
+        more = separated(more, "kin")  # thin lines between the groups of models
     legend += ([("sp-effect-up sp-effect-pale", "pale: p ≥ 0.01")] if pales else []) + (
         [("sp-effect-hollow", "hollow: outside the model's peaks")] if hollows else [])
-    family = next((v["label"][:-len(v["short"])].strip() for v in data["scores"].values() if v.get("group")), "")
     return group("scores", "Predicted allele effects" + (f": {family}" if family else ""),
                  "height = the size of the predicted change" if legend else "height = rank", rows, more=more,
-                 more_label=f"+{len(more)} models" if more else "", open_=open_, legend=legend,
+                 more_label=f"{len(more)} models" if more else "", open_=open_, legend=legend,
                  about="Sequence-model predictions for the variants each model scored (the release's score layers); "
                        "shown, never counted in a tier")
 

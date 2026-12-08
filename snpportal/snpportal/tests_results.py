@@ -595,7 +595,8 @@ class VariantScoreTest(SimpleTestCase):  # I15: a SYNTHETIC per-variant score la
     def test_the_chrombpnet_models(self):
         """The 14 ChromBPNet models as one layer (G, 2026-12-07): the Table's Scores column names the strongest model
         among those with p < 0.01 and how many reach it; the card lists every model in its groups, p < 0.01 marked and
-        the rest pale; the Locus browser has a row per model, the tissues shown and the others one click away."""
+        the rest pale; the Locus browser has a combined row, the strongest model at each SNP, and a row per model when
+        opened (G, 2026-12-08)."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             snpdata.build(DATA / "layers.yaml", FIXTURE, tmp / "release")
@@ -618,7 +619,11 @@ class VariantScoreTest(SimpleTestCase):  # I15: a SYNTHETIC per-variant score la
                     self.assertIn(">14 models</span>", card)
                     browser = self.client.get(reverse("snpportal:locus"), {"r": "25:28603041-28613041"}).content.decode()
                     self.assertIn("Predicted allele effects: ChromBPNet", browser)
-                    self.assertIn("+8 models", browser)  # head kidney and the embryo stages, one click away
+                    self.assertIn(">14 models</span>", browser)  # every model one click away
+                    self.assertIn('<span class="sp-trk-name">Combined</span>', browser.split('id="g-scores"')[1])
+                    self.assertIn("The strongest of 14 models with p &lt; 0.01: ChromBPNet Late somitogenesis 0.74 (T&gt;C)", browser)
+                    self.assertIn("; p &lt; 0.01 in 13 models: Ovary ↓ 33%", browser)
+                    self.assertNotIn("scored variant", browser)  # G: no count under the rows
                     self.assertIn("pale: p ≥ 0.01", browser)  # brain's tick at the SNP
                     self.assertIn("ChromBPNet Late somitogenesis 0.74 (T&gt;C): the alt allele is predicted less accessible, 40% less", browser)
                     self.assertIn('<section class="sp-grp" id="g-scores"', browser)

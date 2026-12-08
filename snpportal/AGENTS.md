@@ -48,7 +48,8 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   (format variant_scores; the first is the gill ChromBPNet model's; since 2026-12-07 the 14 ChromBPNet models as one
   layer of format variant_score_set, each model its own entry in `jobs.score_models()`, with its layer's flag column,
   group and short name: the Table's Scores column names the strongest model with p < 0.01, `results.set_text`; the
-  card lists all 14, `locus.effect_rows`; the browser a row each, the tissues shown, G 2026-12-07) are the Locus
+  card lists all 14, `locus.effect_rows`; the browser a combined row, the strongest model at each SNP, and opened a row
+  each, G 2026-12-08: browser.combined_effects) are the Locus
   browser's 'Predicted allele effects' group (browser.scores_group: a tick per scored SNP, up and red where the alt allele is predicted more
   accessible, down and blue where less, `palette.EFFECTS`; height = the size of the change, browser.EFFECT_FULL) and the Table's Scores column and the
   card's chip, with an arrow (results.score_text). The words come from the layer's `direction` and `reference` in
