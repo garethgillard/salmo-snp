@@ -27,7 +27,10 @@ jobs:
     if: github.ref == 'refs/heads/main' && vars.NREC_HOST != ''
     runs-on: ubuntu-latest
     concurrency: nrec
-    timeout-minutes: 45  # a deploy takes ~20 s, a pool minutes; a stuck one shouldn't hold the nrec group for GitHub's 6 h
+    # A deploy takes ~30 s. A stale pool ~40 minutes a species: its release and genome come from salmobase to GitHub's
+    # runner at under 1 MB/s (2026-12-08: 31 minutes for salmon's, then 5 to build the pool), so 45 minutes cut off
+    # trout's after salmon's. A stuck run still shouldn't hold the nrec group for GitHub's 6 h.
+    timeout-minutes: 120
     env:
       HOST: ${{ vars.NREC_HOST }}
     steps:

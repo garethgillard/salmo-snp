@@ -499,10 +499,10 @@ def popouts(s, ax, found, body, y, n=2, gap=24):
         if hits:
             shown.append((i, v, locus_svg.motif_logos(hits, seq, w, v["ref"].upper(), v["alt"].upper(), width=slot, row=34)))
     y0, tallest = y + 14, 0
-    for i, v, (panel, pw, ph, sx) in shown:
+    for i, v, (panel, pw, ph, left) in shown:
         px = i * (slot + gap) + (slot - pw) / 2
         x = ax.x(v["pos"] - 0.5)
-        body.insert(0, f'<path d="M{x:.1f} {y - 1} L{px + 72:.1f} {y0} L{px + pw - 136:.1f} {y0}Z" fill="{G[100]}"/>')  # under the ticks
+        body.insert(0, f'<path d="M{x:.1f} {y - 1} L{px + left:.1f} {y0} L{px + pw - 136:.1f} {y0}Z" fill="{G[100]}"/>')  # under the ticks
         body.append(f'<g transform="translate({px:.1f} {y0})">{panel}</g>')
         tallest = max(tallest, ph)
     if len(found) > len(shown):
