@@ -659,9 +659,11 @@ info` says where); then `salmo-snp serve`. A new release is built and published 
   /srv/snpportal/releases/, which settings.py finds beside the default release. Only what changed is fetched: a
   file a release on the VM already holds with the same sha256 is copied from it, and a genome with the manifest's
   sha256 is kept. update.sh runs the steps of the commit it has just checked out (since 2026-11-25: a change to them
-  takes effect in the deploy that brings it, not one deploy later). A stale pool of any species is the deploy workflow's
-  (update.sh names each stale release; the job builds its pool from the release on salmobase and sends it,
-  `update.sh pool <version>`). A new release, in short: build and publish it on Orion, name it in serve.py RELEASE or
+  takes effect in the deploy that brings it, not one deploy later). A stale pool of any species (after a change to
+  weights.yaml or snpscore) is replaced by the one published beside its release when that fits (species.sh; G,
+  2026-12-08: "make the deploy take the published pool", which the chat on Orion rebuilds and publishes, docs/ORION.md
+  "A pool after a change to the rules"); else it is the deploy workflow's (update.sh names each still stale; the job
+  builds its pool from the release on salmobase, about 40 minutes a species, and sends it, `update.sh pool <version>`). A new release, in short: build and publish it on Orion, name it in serve.py RELEASE or
   RELEASES, merge, deploy. Until 2026-11-24 the releases were GitHub data releases (data-<version>:
   `prep/github_release.sh`, `prep/release_from_demo.sh`); the `species-data` workflow still builds a release on
   GitHub's runner and sends it to the VM (`update.sh` `release <version>` -> `species.sh stdin`), but salmon can't
@@ -674,4 +676,5 @@ info` says where); then `salmo-snp serve`. A new release is built and published 
   demo (its health page, and the known-loci example scored for each species): a red last step means the demo needs
   a look. Then tell G what went live (the merges since the last deploy run), with the smoke test's lines. A new
   data release is built and published on Orion (docs/ORION.md) and the deploy installs it; a stale public pool (after a weights.yaml or snpscore
-  change) is built on GitHub's runner and sent by the same workflow run (snpportal/README.md "Deploying the demo").
+  change) is taken from salmobase when the chat on Orion has published one that fits, else built on GitHub's runner
+  and sent by the same workflow run (snpportal/README.md "Deploying the demo").

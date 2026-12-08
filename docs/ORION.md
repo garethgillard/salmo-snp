@@ -14,8 +14,10 @@ Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
 G, 2026-11-25: "From now, the builds will run on orion in a separate orion ssh chat, using a build plan it pulls
 from the repo and serve the data by syncing it to salmobase."
 
-**The plan:** none yet. The last one planned, the 14 ChromBPNet models (G, 2026-12-07), is built and published:
-"The latest build" below.
+**The plan:** no release to build. The last one planned, the 14 ChromBPNet models (G, 2026-12-07), is built and
+published: "The latest build" below. What is asked now is a pool (G, 2026-12-08: "I could do the rebuild on orion"):
+the public pool of atlantic_salmon-Ssal_v3.1-2026-12-07 scored with the rules of main and published, as in "A pool
+after a change to the rules" below.
 
 What else waits for a build, each when G says: the ChromBPNet scores of the other 7.7 million public SNPs (G decides
 whether), the missense run ([MISSENSE.md](MISSENSE.md)), and allelic imbalance in the 12 fish (the test that decides
@@ -23,11 +25,11 @@ DECISIONS #58; #53 was decided on 2026-12-08 from the ChromBPNet test).
 
 **The tier rules changed on 2026-12-08** (weights.yaml: ChromBPNet counts 1 point from |log2 FC| 0.5 in any model,
 DECISIONS #53). The pools published with atlantic_salmon-Ssal_v3.1-2026-12-07 and rainbow_trout-USDA_OmykA_1.1-
-2026-11-26 were scored with the earlier rules, so code from then on does not use them: the NREC deploy builds its
-pools on GitHub's runner, and `salmo-snp download` builds one with the genome (a few minutes). With the next
-salmo-snp version for salmobase, publish both releases' pools scored with the new rules and that version (`snpscore pool` with the
-genome, as in "How a build runs"), so that the server and installs take them. Trout's tiers do not change (it has no
-ChromBPNet layer); only the rules' stamp does.
+2026-11-26 were scored with the earlier rules, so code from then on does not use them: the NREC deploy
+builds the demo's on GitHub's runner, and `salmo-snp download` builds one with the genome (a few minutes).
+Salmon's can be published again now (no salmo-snp version names that release); trout's with the next salmo-snp
+version for salmobase, as 0.1.0 still takes the one published (Claude's recommendation, 2026-12-08; G decides).
+Trout's tiers do not change (it has no ChromBPNet layer); only the rules' stamp does.
 
 **The first salmobase release, 0.1.0** (G, 2026-11-30: "a first release version that has the chrombpnet predictions,
 but just for the tissues and immunomap, not the dev stages ... not the p-values yet"): the code of main from
@@ -334,6 +336,33 @@ salmon job 18 minutes and 6.1 GB, the trout job 15 minutes and 11 GB with every 
 inputs there, 7 and 11 minutes. With the layers of the release before copied, what is left is the checksums of the
 inputs, the tables that are always made again (rs IDs, flank keys, position conversion) and the pool (half a
 minute): the next log's seconds will say how long.
+
+## A pool after a change to the rules
+
+A release's public pool (`releases/<version>/pool/`, beside the snapshot and not in its SHA256SUMS) is a cache
+scored with the tier rules: code takes it only when it was made for that release with its own weights.yaml,
+snpscore version and site rule (`snpscore.pool.fits`), so a merge that changes weights.yaml or snpscore makes every
+published pool stale for main. Since 2026-12-08 (G: "make the deploy take the published pool") the NREC deploy takes
+the pool published beside each release the demo serves when it fits, a minute or two (`deploy/species.sh`); else the
+deploy workflow builds one on GitHub's runner, about 40 minutes a species. `salmo-snp download` takes a published
+pool the same way. To rebuild one here, in the clone (`~/git/salmo-snp`, whose environment has the folders installed
+editable, so a pull is enough):
+
+```bash
+git pull                                       # main: the rules and snpscore the demo runs
+cd snpdata
+srun --partition=orion --account=biovit_elixir --cpus-per-task=16 --mem=64G \
+  snpscore pool --release release/<version> --memory 48GB --threads 16    # no time limit (G's rule); half a minute
+python -c 'import json, sys; b = json.load(open(sys.argv[1])); print(b["n_sites"], b["assay_checked"], b["weights_sha256"])' \
+  release/<version>/pool/background.json       # assay_checked true: the genome was found, so coding consequences
+MODE=dry bash prep/orion_publish.sh <version>  # on a login node; then MODE=run, with G's go-ahead
+```
+
+`orion_publish.sh` sends the new pool with the release's other files (rsync sends only what changed). The demo takes
+it at its next deploy, and installs from main when they next download. A published pool is one per release: a
+version whose rules differ (an install of 0.1.0, or the salmobase server of a released version, which builds none)
+then no longer takes it, so publish for main only a release that no released version names, or with the version
+going to salmobase.
 
 ## On Orion: what was found, what is done, what is next (2026-11-25, 01:53)
 

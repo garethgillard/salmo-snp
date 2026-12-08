@@ -4,6 +4,8 @@
 # nrec.sh runs it too.
 # After installing, deploy/species.sh fetches the releases this code names (serve.py RELEASE, and RELEASES: rainbow
 # trout) that the VM doesn't hold yet, from salmobase (serve.py DATA_URL): the portal's species bar then offers them.
+# It also replaces a stale public pool (after a change to weights.yaml or snpscore) with the one published beside its
+# release when that fits this code (G, 2026-12-08); only the pools still stale are left to the deploy workflow.
 # `release <version>` takes such a release as a tar on stdin instead (the species-data workflow builds and sends it).
 # The commit comes in SSH_ORIGINAL_COMMAND (or $1); anything that is not a commit on origin/main means origin/main.
 # If the portal doesn't answer after the restart, it goes back to the previous commit and fails.
@@ -65,8 +67,9 @@ if [ -n "${UPDATE_STEPS:-}" ]; then  # the steps of the commit that `install` (b
   # chrombpnet: numpy and onnxruntime, so that the card's Predict button runs the model here (about 150 MB while it runs)
   "$ROOT/venv/bin/pip" install -q --upgrade --upgrade-strategy eager gunicorn -e snpscore -e "snpportal[chrombpnet]"
   # The public pool is never built here: the VM's 2 GB RAM can't, and trying swapped for 17 min until the SSH session
-  # dropped (2026-11-06). The deploy workflow builds it and sends it (`pool` below) when a line here says so.
-  bash snpportal/deploy/species.sh || true  # the releases this code names, fetched once from salmobase
+  # dropped (2026-11-06). species.sh takes a stale one's replacement from salmobase when one published there fits;
+  # the deploy workflow builds and sends (`pool` below) each that a line here still says is stale.
+  bash snpportal/deploy/species.sh || true  # the releases this code names, fetched once from salmobase, and pools
   for r in "$release" "$ROOT"/releases/*; do  # every species' pool: the workflow reads these lines
     [ -f "$r/manifest.json" ] || continue
     if stale "$r"; then echo "the public pool is stale: $(version "$r") (new weights.yaml or snpscore)" >&2; fi

@@ -1,5 +1,6 @@
 """The demo VM's deploy scripts on a mock of its folders. deploy/species.sh's cleanup rule (G, 2026-11-25): a release
-the code no longer names is removed only when no job, Design panel or saved project kept there was made with it.
+the code no longer names is removed only when no job, Design panel or saved project kept there was made with it; and
+a stale pool is replaced by the one published beside its release when that fits (G, 2026-12-08).
 deploy/update.sh: the steps after the checkout are the new commit's own, and a commit the portal does not answer at
 is taken back."""
 import json
@@ -52,6 +53,49 @@ def test_cleanup_removes_only_unnamed_releases_nothing_was_made_with(tmp_path):
     serve.write_text(names)
     assert cleanup()[1] == ["trout-2026-11-24"]  # the named release stays, with the default one beside releases/
     assert (root / "release" / "manifest.json").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a bash script of the Linux demo VM")
+def test_a_stale_pool_is_replaced_by_a_published_one_that_fits(tmp_path):
+    """After a change to weights.yaml or snpscore, species.sh takes the pool published beside a named release (the
+    Orion chat publishes them) only when it was made for the code installed here and has all its sites; any other
+    pool stays stale, for the deploy workflow to build on GitHub's runner (G, 2026-12-08)."""
+    import duckdb
+    from snpscore.pool import stale, stamp
+    root, data = tmp_path / "srv", tmp_path / "data"
+    (root / "venv" / "bin").mkdir(parents=True)
+    (root / "venv" / "bin" / "python").write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')  # with snpscore (a venv's too)
+    (root / "venv" / "bin" / "python").chmod(0o755)
+    serve = root / "salmo-snp" / "snpportal" / "snpportal" / "serve.py"
+    serve.parent.mkdir(parents=True)
+    serve.write_text('RELEASE = "salmon-1"\nRELEASES = {"atlantic_salmon": RELEASE, "rainbow_trout": "trout-1"}\n')
+
+    def pool(folder, version, sites, **made):  # a pool of `sites` rows whose background.json says `made`
+        folder.mkdir(parents=True, exist_ok=True)
+        duckdb.connect().execute(f"COPY (SELECT range AS pos FROM range({sites})) TO '{folder / 'pool.parquet'}' (FORMAT parquet)")
+        (folder / "background.json").write_text(json.dumps({"release": version, "n_sites": sites, **stamp(), **made}))
+
+    for folder, v in ((root / "release", "salmon-1"), (root / "releases" / "trout-1", "trout-1")):
+        (folder / "manifest.json").parent.mkdir(parents=True)
+        (folder / "manifest.json").write_text(json.dumps({"version": v}))
+        pool(folder / "pool", v, 3, weights_sha256="the rules before")
+    published = data / "releases" / "salmon-1" / "pool"
+    pool(published, "salmon-1", 4, n_sites=5)  # made for this code, but cut short on the way
+    pool(data / "releases" / "trout-1" / "pool", "trout-1", 4, weights_sha256="other rules")
+
+    def deploy():
+        env = {**os.environ, "SNPPORTAL_ROOT": str(root), "SALMO_SNP_DATA_URL": data.as_uri()}
+        return subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
+
+    out = deploy()
+    assert stale(root / "release") and stale(root / "releases" / "trout-1"), out.stderr  # neither is taken
+    assert out.stderr.count("none published fits this code") == 2
+    pool(published, "salmon-1", 4)
+    out = deploy()
+    assert not stale(root / "release") and "public pool of salmon-1 taken" in out.stdout, out.stderr
+    assert duckdb.connect().execute(f"SELECT count(*) FROM '{root / 'release' / 'pool' / 'pool.parquet'}'").fetchall() == [(4,)]
+    assert stale(root / "releases" / "trout-1")  # left to the workflow
+    assert not list(root.rglob(".pool-*")) and not list(root.rglob("pool.previous"))
 
 
 @pytest.mark.skipif(os.name == "nt", reason="a bash script of the Linux demo VM")
