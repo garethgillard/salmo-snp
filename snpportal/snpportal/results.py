@@ -73,13 +73,14 @@ TERMS = {"active": "active in a condition", "active_elsewhere": "active elsewher
          "weak": "weak state, active in no condition", "coding": "CDS (protein change or unknown)", "synonymous": "CDS (synonymous)",
          "splice": "splice region", "utr": "UTR",
          "constrained": "GERP constrained", "regbuild": "Ensembl regulatory", "molqtl": "molQTL lead (display only)",
-         "motif": "TF motif change in a peak", "pike": "aligns to pike", "summit": "near a strong ATAC summit"}
+         "motif": "TF motif change in a peak", "pike": "aligns to pike", "summit": "near a strong ATAC summit",
+         "chrombpnet": "predicted allele effect (ChromBPNet)"}
 ACTIVITY = {  # the Chromatin filter: what a SNP must be in, in at least one of the ticked conditions (a filter only)
     "peak": ("Robust ATAC peak", "inside an AQUA-FAANG robust ATAC peak, in any chromatin state"),
     "active": ("Active state", "inside a peak in an active state (Active TSS or Active enhancer)")}
 TERM_SHORT = {"active": "active", "active_elsewhere": "active elsewhere", "weak": "weak", "coding": "CDS", "synonymous": "synonymous",
               "splice": "splice", "utr": "UTR", "constrained": "constrained", "regbuild": "Ensembl reg.", "molqtl": "molQTL",
-              "motif": "TF motif", "pike": "pike", "summit": "ATAC summit"}
+              "motif": "TF motif", "pike": "pike", "summit": "ATAC summit", "chrombpnet": "ChromBPNet"}
 QUIET = ("unknown_chromosomes", "aliases_applied", "alias_warnings", "columns_renamed", "columns_dropped",
          "duplicates_merged", "indels", "multiallelic")  # upload QC lines left out when empty or zero
 REJECTS = {"unknown_chrom": "unknown chromosome", "missing_chrom": "no chromosome", "bad_pos": "no valid position",
@@ -133,6 +134,10 @@ COLUMNS = {
                   "(immature F, M; mature F, M), Gill (no mature F), head kidney (PBS, poly I:C, Vibrio), then 5 embryo stages; "
                   "a grey tick: no peak",
                   ("chromatin",), []),
+    "scores": ("Scores", "ChromBPNet's predicted change in ATAC-seq accessibility with the alt allele: the strongest model "
+               "(the largest change with p < 0.01 against its shuffled null, else the largest), its p-value and how many "
+               "models reach p < 0.01. 'not scored': outside the public SNPs scored; the card lists every model, and its "
+               "Predict runs any SNP", ("variant_scores",), [("{effect}", False)]),  # the header: the models' name (score_label)
     "known": ("Known locus", "A published locus of the known-loci catalogue within the window: this SNP, or one nearby (how "
               "far); 'caveat': hover for it", ("known_locus",), [("known_locus_dist", True)]),
     "molqtl": ("molQTL", "Lead SNP of an eQTL (e) or caQTL (ca) in 12 fish; not counted unless you give it a weight (Weights)",
@@ -146,9 +151,6 @@ COLUMNS = {
                "among that condition's peaks (top 5% = stronger than 95% of them); hover for the signal and the condition",
                ("summit_distance",), [("summit_distance", True), ("summit_rank", False)]),
     "regbuild": ("Ensembl reg.", "Ensembl 116 regulatory build feature", ("regbuild_type",), [("regbuild_type", True)]),
-    "scores": ("Scores", "Per-variant scores (such as ChromBPNet's predicted effect on accessibility): an arrow where the model "
-               "gives the direction of the alt allele's effect, the score, and how high it ranks in the model's reference "
-               "set (else among the variants it scored); 'not scored' outside them", ("variant_scores",), []),
     "maf": ("MAF", MAF_TIP, ("maf", "af", "public_af_maf"), [("{maf}", True)]),
     "cm": ("cM (F/M)", "Genetic map position, female / male cM (Brekke et al. 2023 linkage map, interpolated)",
            ("cm_female",), [("cm_female", True)]),
@@ -158,11 +160,12 @@ COLUMNS = {
     "ref_check": ("Ref. check", "Input ref allele against the Ssal_v3.1 genome", ("ref_check",), [("ref_check", True)]),
 }  # in display order: the score, the SNP, where it is, what it is, then genotyping
 NUMERIC = ("size", "p", "beta", "pip", "gerp", "maf", "cm")  # right-aligned, header and cells (the score: centred, narrow)
-DEFAULT_COLUMNS = ("score", "id", "size", "gene", "region", "chromatin", "known", "maf", "assay", "flags")
+DEFAULT_COLUMNS = ("score", "id", "size", "gene", "region", "chromatin", "scores", "known", "maf", "assay", "flags")
 FILTER_COLUMNS = {"tier": "tier", "max_tier": "tier", "term": "score", "min_score": "score", "chrom": "id", "region": "region", "gene": "gene",
                   "tissue": "chromatin", "maturity": "chromatin", "sex": "chromatin", "act": "chromatin", "known": "known",
-                  "molqtl": "molqtl", "min_maf": "maf", "max_maf": "maf", "assay": "assay", "hide_lore": "assay", "track": "id"}  # hide_*: flags
-GWAS_COLUMNS = ("score", "id", "p", "beta", "pip", "gene", "region", "chromatin")
+                  "molqtl": "molqtl", "min_maf": "maf", "max_maf": "maf", "assay": "assay", "hide_lore": "assay", "track": "id",
+                  "model": "scores", "min_change": "scores", "sig": "scores", "way": "scores"}  # hide_*: flags
+GWAS_COLUMNS = ("score", "id", "p", "beta", "pip", "gene", "region", "chromatin", "scores")
 EXPORT_COLUMNS = {  # Table column -> the result columns a TSV of it holds: what the Table shows, not all 95 columns (G,
     # 2026-11-27, from users); {score} is each score layer; chromatin_states puts the 27 conditions' states in one column
     "tier": ("tier",), "score": ("tier", "tier_score", "tier_evidence"),  # the data keep the tier "size": ("end", "length", "svtype", "svlen"),
@@ -173,7 +176,7 @@ EXPORT_COLUMNS = {  # Table column -> the result columns a TSV of it holds: what
     "known": ("known_locus", "known_locus_dist", "known_effect_allele", "known_effect_note"),
     "molqtl": ("molqtl", "molqtl_tissues", "molqtl_kinds", "molqtl_best_bf"), "gerp": ("gerp", "gerp_score"), "pike": ("pike",),
     "summit": ("summit_distance", "summit_rank", "summit_signal", "summit_condition"),
-    "regbuild": ("regbuild", "regbuild_type", "regbuild_id"), "scores": ("{score}_score", "{score}_percentile", "{score}_effect", "{score}_pvalue", "{score}_in_peak"),
+    "regbuild": ("regbuild", "regbuild_type", "regbuild_id"),  # scores: export_select (a model's columns, or a set's strongest)
     "maf": ("maf", "af", "public_af_maf", "public_af_af"), "cm": ("cm_female", "cm_male"),
     "assay": ("assay_status", "assay_reasons", "assay_flank"), "flags": ("blacklist", "lore", "strand_ambiguous", "flank_variants"),
     "ref_check": ("ref_check",)}
@@ -386,6 +389,12 @@ def filters(request, types, weights, d=None):
         params = {k: v for k, v in (("tissue", ",".join(tissues)), ("maturity", maturity), ("sex", sex),
                                     ("act", level if level != "peak" else None)) if v}
         out.append((params, f"Chromatin: {chromatin_text(chromatin)}", " OR ".join(f"{ident('chromatin_' + c)} {test}" for c in mine) or "false"))
+    models = effect_models(d, types)
+    effect = effect_choice(request, models) if models else None
+    if effect:  # the predicted effects (a filter only: the tiers count the rule of the job's weights.yaml)
+        ticked, least, sig, way = effect
+        params = {k: v for k, v in (("model", ",".join(ticked)), ("min_change", least), ("sig", "1" if sig else None), ("way", way)) if v}
+        out.append((params, f"{score_label(models)}: {effect_text(effect, models)}", effect_filter_sql(effect, models)))
     if get("min_score", "").isdecimal() and int(get("min_score")) > 0 and "tier_score" in types:
         out.append(({"min_score": get("min_score")}, f"Score ≥ {int(get('min_score'))}", f"tier_score >= {int(get('min_score'))}"))
     terms = [t for t in picks(request, "term") if t in (weights or {}).get("weights", {})]
@@ -451,8 +460,39 @@ def evidence_text(evidence, terms=None):
     out = []
     for x in parts:
         head, sep, items = x.partition(": ")
-        out.append(head + sep + ", ".join(STAGE_LABELS.get(i) or figures.tissue_name(i) for i in items.split(",")) if sep else x)
+        out.append(head + sep + ", ".join(STAGE_LABELS.get(i) or figures.tissue_name(i) for i in items.split(",")) if sep else score_evidence(x))
     return "; ".join(out)
+
+
+SCORE_PIECE = re.compile(r"(?P<name>\w+) (?:(?P<key>\w+) )?(?P<score>[0-9.]+)(?: \((?P<n>\d+) of (?P<k>\d+) models\))?")
+
+
+def score_evidence(piece):
+    """A score layer's part of tier_evidence in words: snpscore's 'chrombpnet late_somitogenesis 0.74 (3 of 14 models)'
+    (a set of models, counted once: the largest score among the models that meet the rule) as 'ChromBPNet Late
+    somitogenesis |log2 FC| 0.74, 3 of 14 models', 'chrombpnet_gill 0.85' as 'ChromBPNet Gill |log2 FC| 0.85'; any
+    other part as it is."""
+    m = SCORE_PIECE.fullmatch(piece)
+    model = m and next((x for x in jobs.score_models() if x["name"] == (f"{m['name']}_{m['key']}" if m["key"] else m["name"])), None)
+    if not model:
+        return piece
+    return (f"{model['label']} {'|log2 FC| ' if model['log2'] else ''}{m['score']}"
+            + (f", {m['n']} of {m['k']} models" if m["n"] else ""))
+
+
+def score_rule(weights, name):
+    """How the tier rules count a score layer or set, in words: '1 point in the tier when any of the models predicts a
+    change of at least 0.5 (log2), once however many do', or 'not counted in the tier'."""
+    w = ((weights or {}).get("weights") or {}).get(name)
+    rule = ((weights or {}).get("variant_scores") or {}).get(name)
+    if not w or rule is None:
+        return "not counted in the tier"
+    rule = rule if isinstance(rule, dict) else {"percentile": rule}
+    least, rank = rule.get("min_score"), rule.get("percentile")
+    said = ([f"a change of at least {least:g} (log2)"] if least is not None else []) + \
+        ([f"a rank of at least {rank:g} among {jobs.score_words().get(name, ('', '', 'the variants scored'))[2]}"] if rank is not None else [])
+    return (f"{w:g} point{'s' * (w != 1)} in the tier when any of the models predicts " + " and ".join(said or ["any score"])
+            + ", once however many do")
 
 
 def reason_text(reason):
@@ -593,6 +633,7 @@ def table(request, key, job=None):
     view = "vt" if gwas else "v"
     get = request.GET.get
     summary = jobs.read_json(jobs.folder(key) / "summary.json")
+    models = effect_models(d, types)  # the predicted allele effects' models (ChromBPNet): the Scores column, its filter
     maf, maf_source = jobs.maf_sql(types)
     available = [k for k, (_, _, needs, _) in COLUMNS.items() if k != "tier" and (not needs or any(c in types for c in needs))]
     default = [k for k in (GWAS_COLUMNS if gwas else DEFAULT_COLUMNS) if k in available]
@@ -618,7 +659,8 @@ def table(request, key, job=None):
         shown_conds[-1] = (params, label, f"({sql}) OR file_row_number = {snp}")
     selection_conds, conds = conds, shown_conds  # the selection leaves the − rows out; the table shows what the selector asks
     where = _where(conds)
-    order = [f"{sql.format(maf=maf)} {'ASC' if asc != desc else 'DESC'} NULLS LAST" for sql, asc in (COLUMNS[sort][3] if sort else [])]
+    order = [f"{sql.format(maf=maf, effect=f'({strongest_sql(models)}).size')} {'ASC' if asc != desc else 'DESC'} NULLS LAST"
+             for sql, asc in (COLUMNS[sort][3] if sort else [])]  # Scores: the change it shows (strongest)
     order += tie_break(types, maf) if sort in ("tier", "score") else []  # one tier and score: DECISIONS #7
     # Count and page on the raw result r (no tiers join) unless the filters or the sort use a column only v has right
     only_v = (set(types) - {c for c, in con.execute("SELECT column_name FROM (DESCRIBE r)").fetchall()}) | set(jobs.TIER_COLUMNS)
@@ -699,6 +741,23 @@ def table(request, key, job=None):
            bool(ticked["region"]), "Where the SNP falls in the nearest gene, and its effect on the protein; any of the ticked ones",
            name="region", any="Any gene region", column="region",
            options=[(x, CONSEQUENCE_FILTERS[x][0], x in ticked["region"], "") for x in offered])
+    if models:  # the predicted effects, on the Scores column (G, 2026-12-08: "a column for this in the table that we can filter on")
+        choice = effect_choice(request, models)
+        on_models, least, sig, way = choice or ([], None, False, None)
+        groups = {}
+        for m in models:  # the models by group: tissues, head kidney (PBS, poly I:C, Vibrio), embryo stages
+            group = MODEL_GROUPS.get(m["group"], (m["group"] or "").capitalize())
+            short = m["short"][len(group):].strip() if group and m["short"].lower().startswith(group.lower() + " ") else m["short"]
+            groups.setdefault(group, []).append((m["name"], short, m["name"] in on_models))
+        dd("effect", "effect", score_label(models), effect_text(choice, models) if choice else "any", bool(choice),
+           models=list(groups.items()) if len(models) > 1 else [],
+           changes=[("", "any", not least)] + [(x, "scored" if x == "0" else f"≥ {x}", x == least) for x in EFFECT_CHANGES],
+           sig=[("", "any", not sig), ("1", "< 0.01", sig)] if any(m["pvalue"] for m in models) else [],
+           ways=[("", "either", not way), ("up", models[0]["up"], way == "up"), ("down", models[0]["down"], way == "down")]
+           if any(m["effect"] for m in models) else [],
+           rule=score_rule(weights, models[0]["layer"]), column="scores",
+           reset=link(model=None, min_change=None, sig=None, way=None, page=None) if choice else None)
+        dds[-1]["anyon"] = not on_models
     chroms = sorted((summary.get("chrom_tiers", {}).get(chosen["trait"]) or {}), key=_chrom_key) or \
         sorted((c for c, in con.execute("SELECT DISTINCT chrom FROM r").fetchall()), key=_chrom_key)
     from . import mytracks
@@ -751,6 +810,8 @@ def table(request, key, job=None):
                    + ". A grey tick: no peak")
         if k == "id" and is_sv(types):
             tip = SV_ID_TIP
+        if k == "scores":
+            label = score_label(models)
         on = k == sort
         href = link(sort=k, desc="1" if on and not desc else "", page=None) if sorts else None
         way = ("ascending" if sorts[0][1] != desc else "descending") if on and sorts else ""  # the arrow says the real order
@@ -776,7 +837,8 @@ def table(request, key, job=None):
         "start": chosen.get("start", ""), "end": chosen.get("end", ""),
         "hidden": [(k, base[k]) for k in ("sort", "desc", "size") if base[k]]  # and filters with no control on the form
         + [(k, chosen[k]) for k in ("hide_reason", "max_maf") if k in chosen] + list(settings.items()),
-        "columns": [(k, COLUMNS[k][0], k in shown) for k in available if k != "id"], "chips": chips,
+        "columns": [(k, score_label(models) if k == "scores" else COLUMNS[k][0], k in shown) for k in available if k != "id"],
+        "chips": chips,
         "columns_default": link(cols="", col=[], page=None) if custom_cols else None,
         "clear": link(drop=filter_keys, page=None) if conds else None, "suggest": suggest,
         "headers": headers, "shown": shown, "rows": rows, "page": page, "pages": pages,
@@ -916,6 +978,71 @@ def strongest(scores):
 def significant(s):
     """P < 0.01 against the model's shuffled null, the cut-off ChromBPNet's variant study used (DECISIONS #81)."""
     return s.get("pvalue") is not None and s["pvalue"] < 0.01
+
+
+EFFECT_CHANGES = ("0", "0.2", "0.5", "1")  # the filter's least changes, |log2 FC| (0: scored); the score counts 0.5 (G, 2026-12-08)
+MODEL_GROUPS = {"tissue": "Tissues", "head kidney": "Head kidney", "embryo": "Embryo stages"}
+
+
+def effect_models(d, types):
+    """The score models (jobs.score_models) of the job folder `d` whose columns the result has, each with 'pvalue' and
+    'effect': whether it has those columns."""
+    return [{**m, "pvalue": f"{m['name']}_pvalue" in types, "effect": f"{m['name']}_effect" in types}
+            for m in jobs.score_models(d) if f"{m['name']}_score" in types]
+
+
+def score_label(models):
+    """The Scores column's header: the models' name when they are one layer ('ChromBPNet'), else 'Scores'."""
+    return family(models) if models and len({m["layer"] for m in models}) == 1 else "Scores"
+
+
+def strongest_sql(models):
+    """SQL of the model strongest() names for a row, as a struct {sig, size, model, effect, pvalue}: the largest change
+    (size, |log2 FC|) among the models with p < 0.01, else the largest; NULL where none scored it. `models`:
+    effect_models."""
+    def item(m):
+        def col(f):
+            return ident(f"{m['name']}_{f}") if f == "score" or m[f] else "NULL::DOUBLE"
+        return (f"CASE WHEN coalesce({ident(m['flag'])}, false) THEN {{'sig': coalesce({col('pvalue')} < 0.01, false), "
+                f"'size': coalesce(abs({col('effect')}), {col('score')}), 'model': {lit(m['short'])}, "
+                f"'effect': {col('effect')}, 'pvalue': {col('pvalue')}}} END")
+    return f"list_max([{', '.join(item(m) for m in models)}])" if models else "NULL"
+
+
+def effect_choice(request, models):
+    """The Scores column's filter (G, 2026-12-08: "a column for this in the table that we can filter on"): (the models
+    ticked, a least change or None, p < 0.01, 'up', 'down' or None); None when it filters nothing. `models`:
+    effect_models."""
+    get = request.GET.get
+    ticked = [m["name"] for m in models if m["name"] in picks(request, "model")]
+    least = get("min_change") if get("min_change") in EFFECT_CHANGES else None
+    sig = get("sig") == "1" and any(m["pvalue"] for m in models)
+    way = get("way") if get("way") in ("up", "down") and any(m["effect"] for m in models) else None
+    return (ticked, least, sig, way) if ticked or least or sig or way else None
+
+
+def effect_text(choice, models):
+    """The filter's choice in words: 'change ≥ 0.5 · p < 0.01 · less accessible · in Gill, Liver'."""
+    ticked, least, sig, way = choice
+    return " · ".join((["scored" if least == "0" else f"change ≥ {least}"] if least else []) + (["p < 0.01"] if sig else [])
+                      + ([models[0]["up" if way == "up" else "down"]] if way else [])
+                      + (["in " + ", ".join(m["short"] for m in models if m["name"] in ticked)] if ticked else []))
+
+
+def effect_filter_sql(choice, models):
+    """SQL: at least one of the ticked models (any, when none is) scored the SNP and meets every part of the choice."""
+    ticked, least, sig, way = choice
+
+    def one(m):
+        test = [f"coalesce({ident(m['flag'])}, false)"]
+        if least:
+            test.append(f"{ident(m['name'] + '_score')} >= {float(least)!r}")
+        if sig:
+            test.append(f"{ident(m['name'] + '_pvalue')} < 0.01" if m["pvalue"] else "false")
+        if way:
+            test.append(f"{ident(m['name'] + '_effect')} {'>' if way == 'up' else '<'} 0" if m["effect"] else "false")
+        return " AND ".join(test)
+    return " OR ".join(f"({one(m)})" for m in models if not ticked or m["name"] in ticked) or "false"
 
 
 def set_text(scores, family):
@@ -1475,10 +1602,12 @@ def table_columns(d, types, gwas=False):
     return [k for k in (GWAS_COLUMNS if gwas else DEFAULT_COLUMNS) if k in available]
 
 
-def export_select(types, keys, scores=()):
+def export_select(types, keys, models=()):
     """The SELECT list of a TSV of the Table's columns `keys`: the SNP (chrom, pos, id, ref, alt), the result columns
     behind each Table column in its order (EXPORT_COLUMNS), then the list's own columns (in_*) and those of a chip
-    comparison or a picked panel (KEPT)."""
+    comparison or a picked panel (KEPT). Scores (`models`: effect_models): a model's own columns, and for a set of
+    models what the Table shows, the strongest model, its effect and p-value and how many models reach p < 0.01
+    (chrombpnet_model, _effect, _pvalue, _models_p01); every model's columns are in the TSV of every column."""
     out, seen = [], set()
 
     def add(name, expr=None):
@@ -1489,16 +1618,29 @@ def export_select(types, keys, scores=()):
         if name in types:
             add(name)
     for key in keys:
-        for name in EXPORT_COLUMNS.get(key, ()):
-            for column in ([name.format(score=s) for s in scores] if "{score}" in name else [name]):
-                if column == "chromatin_states":
-                    conditions = [c for c in types if c.startswith("chromatin_") and c not in snpscore.score.NOT_CONDITIONS]
-                    if conditions:  # 'Brain_Immature_Female=Active_TSS; ...': the conditions with a state
-                        add(column, "nullif(concat_ws('; ', " + ", ".join(
-                            f"CASE WHEN {jobs.ident(c)} IS NOT NULL THEN {lit(c[len('chromatin_'):] + '=')} || {jobs.ident(c)} END"
-                            for c in conditions) + "), '')")
-                elif column in types:
-                    add(column)
+        for layer in dict.fromkeys(m["layer"] for m in models) if key == "scores" else ():
+            group = [m for m in models if m["layer"] == layer]
+            if len(group) == 1:
+                for field in SCORE_FIELDS:
+                    if f"{group[0]['name']}_{field}" in types:
+                        add(f"{group[0]['name']}_{field}")
+                continue
+            best = strongest_sql(group)
+            for field in ("model", "effect", "pvalue"):
+                add(f"{layer}_{field}", f"({best}).{field}")
+            tested = [f"CASE WHEN coalesce({jobs.ident(m['flag'])}, false) THEN {jobs.ident(m['name'] + '_pvalue')} END"
+                      for m in group if m["pvalue"]]
+            if tested:
+                add(f"{layer}_models_p01", f"len(list_filter([{', '.join(tested)}], lambda p: p < 0.01))")
+        for column in EXPORT_COLUMNS.get(key, ()):
+            if column == "chromatin_states":
+                conditions = [c for c in types if c.startswith("chromatin_") and c not in snpscore.score.NOT_CONDITIONS]
+                if conditions:  # 'Brain_Immature_Female=Active_TSS; ...': the conditions with a state
+                    add(column, "nullif(concat_ws('; ', " + ", ".join(
+                        f"CASE WHEN {jobs.ident(c)} IS NOT NULL THEN {lit(c[len('chromatin_'):] + '=')} || {jobs.ident(c)} END"
+                        for c in conditions) + "), '')")
+            elif column in types:
+                add(column)
     for name in types:
         if name.startswith("in_") or name in KEPT:
             add(name)

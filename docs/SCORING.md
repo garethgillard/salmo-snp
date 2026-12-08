@@ -27,7 +27,8 @@ Our own measurements on release 2026-11-20 are in section 6 (added 2026-11-22).
   a protein change and evolutionary constraint carry more per SNP than a regulatory element; an active promoter
   carries more than an active enhancer; a synonymous change is not a protein change. These are questions for G.
 - **What orders SNPs inside one locus is evidence at the base**, not the region: a predicted allele effect (the
-  ChromBPNet scores to come), allelic imbalance, a protein change. Chromatin states separate regions from the
+  14 ChromBPNet models' scores since release 2026-12-07; counted from |log2 FC| 0.5 since 2026-12-08), allelic
+  imbalance, a protein change. Chromatin states separate regions from the
   background and then tie. The tier is best presented as a region-level filter with honest ties.
 - **Where a functional score has paid off:** narrowing the candidates inside a GWAS locus, and choosing chip
   markers when it is combined with trait data and applied per genome segment. Inside one breeding population the
@@ -44,9 +45,13 @@ Our own measurements on release 2026-11-20 are in section 6 (added 2026-11-22).
   by chromatin state, and the prior slope the GWAS itself supports is 0.05 to 0.15 per score point, not 0.5.
 - **Conservation can do much more than it does.** The GERP layer has the highest odds of any term but touches 0.2%
   of SNPs. Sequence that still aligns to pike covers 16% of SNPs and is enriched at eQTL leads more strongly than an
-  active chromatin state (1.6 to 1.9 times; section 6). It is a layer since 2026-11-24, shown and not yet counted.
+  active chromatin state (1.6 to 1.9 times; section 6). It is a layer since 2026-11-24, counted since 2026-11-26
+  (pike 1, a pike CNE or GERP element 2).
 - **Two more layers, 2026-11-24.** The distance to the nearest ATAC summit and its signal strength are a layer too;
-  at eQTL leads they add nothing to the peak itself so far. A missense effect score is planned for Orion
+  at eQTL leads they add nothing to the peak itself so far (weight 0).
+- **ChromBPNet, tested 2026-12-08** (section 6): nothing at eQTL leads inside peaks; caQTL leads have a predicted change
+  of 0.5 or more 3 to 4 times as often as their controls, and the direction agrees with their allelic ratios. It
+  counts 1 point from 0.5 in any model (G, 2026-12-08). A missense effect score is planned for Orion
   ([MISSENSE.md](MISSENSE.md)).
 
 ## 2. What other projects do
@@ -474,6 +479,16 @@ What the data support:
   large effects; were it the reference allele's, 17 of 53), which answers DECISIONS #13's question for the caQTL
   rows; the eQTL rows come from the same tool.
 
+**G's choice (2026-12-08):** "Go with 0.5 or whatever you recommend makes the most sense given our results now from
+testing". Claude recommended, and weights.yaml has since that day: `chrombpnet: 1` with `variant_scores: {chrombpnet:
+{min_score: 0.5}}`, 1 point when any of the 14 models predicts |log2 FC| of at least 0.5 (the release's mean of five),
+counted once however many models do, whatever the rank or p-value (p < 0.01 adds nothing the size does not: the rows
+above). The reasons: from 0.5 is the one rule the caQTL leads support with an interval clear of 1, under both designs
+and both ways of reading the folds; it reaches few SNPs (0.11% of the pool, 2,250 up a tier); one point is what the
+other single pieces of evidence at the base get (a motif change, a UTR), so it moves a SNP by one tier at most. The
+eQTL leads give it no support, so it is a bet on what caQTLs show, stated on the Why these weights page. `summit`
+stays 0 until allelic imbalance tests it (#58). DECISIONS #53, #58.
+
 ### What a user can customise today
 
 From an audit of the code and demonstrations on a copy of the release (2026-11-22):
@@ -511,11 +526,11 @@ adds given the layers already there.
 
 | Layer | What it adds | Effort | Status |
 |---|---|---|---|
-| ChromBPNet allele effects, per condition | Evidence at the base: the kind that orders SNPs inside a peak or locus | Built: 14 models, release 2026-12-07 (docs/CHROMBPNET.md) | Tested 2026-12-08 (section 6): nothing at eQTL leads; caQTL leads support effects from 0.5 and their direction; the weight G's (#53) |
+| ChromBPNet allele effects, per condition | Evidence at the base: the kind that orders SNPs inside a peak or locus | Built: 14 models, release 2026-12-07 (docs/CHROMBPNET.md) | Tested 2026-12-08 (section 6): nothing at eQTL leads; caQTL leads support effects from 0.5 and their direction. Counted since 2026-12-08: 1 from 0.5 in any model, once (G; #53) |
 | Allelic imbalance in the 12 fish's ATAC and RNA reads | Measured, variant-level evidence, and a truth set for everything else | A by-product of the ChromBPNet evaluation on Orion | To ask of the Orion repository |
-| Conservation with pike (salmon-trout-pike alignment) | Broad conservation for 16% of SNPs; 1.6 to 1.9 at eQTL leads | Small: one 90 MB track on salmobase | Built 2026-11-24 (layer `pike`, salmon and trout; weight 0); in the data with the next release; DECISIONS #54 |
+| Conservation with pike (salmon-trout-pike alignment) | Broad conservation for 16% of SNPs; 1.6 to 1.9 at eQTL leads | Small: one 90 MB track on salmobase | Built 2026-11-24 (layer `pike`, salmon and trout); counted since 2026-11-26: pike 1, a pike CNE 2 as GERP (#54, #74) |
 | A missense effect score for coding SNPs | Separates damaging from harmless protein changes; coding is the one class both truth sets support, and all of it scores alike today | A protein language model on one GPU on Orion for a few hours, SIFT 4G as the cross-check | Planned: [MISSENSE.md](MISSENSE.md); DECISIONS #59 |
-| Distance to the ATAC summit, and signal strength | Graded accessibility in place of a yes-or-no state | Small: the nf-core peak files on salmobase | Built 2026-11-24 (layer `summit`, salmon and trout; weight 0); no gain at eQTL leads (section 6); DECISIONS #58 |
+| Distance to the ATAC summit, and signal strength | Graded accessibility in place of a yes-or-no state | Small: the nf-core peak files on salmobase | Built 2026-11-24 (layer `summit`, salmon and trout; weight 0); no gain at eQTL leads (section 6); 0 until allelic imbalance tests it (G, 2026-12-08; #58) |
 | A large fine-mapped eQTL set (the gill study of about 3,000 fish) | The strongest regulatory truth set in salmon | Depends on the authors' data | To ask |
 
 Tested and set aside: per-base GERP scores (section 6). Looked at and not a per-SNP layer: salmobase's TFBS folder,

@@ -14,16 +14,22 @@
 #tour-table-2 { left: 9.82%; top: 9.58%; width: 4.36%; height: 4.77%; }
 #tour-table-3 { left: 84.05%; top: 8.95%; width: 6.42%; height: 6.05%; }
 #tour-table-4 { left: 11.88%; top: 24.03%; width: 10.76%; height: 4.19%; }
-#tour-card img { aspect-ratio: 1200 / 688; }
-#tour-card-1 { left: 59.42%; top: 8.85%; width: 39.26%; height: 7.11%; }
-#tour-card-2 { left: 63.96%; top: 53.74%; width: 22.66%; height: 27.73%; }
-#tour-card-3 { left: 55.75%; top: 87.72%; width: 13.86%; height: 4.94%; }
-#tour-card-4 { left: 55.75%; top: 92.80%; width: 43.64%; height: 6.15%; }
-#tour-locus img { aspect-ratio: 1200 / 636; }
-#tour-locus-1 { left: 0.65%; top: 5.31%; width: 98.69%; height: 6.48%; }
-#tour-locus-2 { left: 0.65%; top: 11.48%; width: 98.69%; height: 22.59%; }
-#tour-locus-3 { left: 89.40%; top: 72.39%; width: 9.94%; height: 4.86%; }
-#tour-locus-4 { left: 0.65%; top: 93.91%; width: 98.69%; height: 4.86%; }
+#tour-card img { aspect-ratio: 1200 / 654; }
+#tour-card-1 { left: 59.42%; top: 9.31%; width: 39.26%; height: 7.48%; }
+#tour-card-2 { left: 63.96%; top: 56.53%; width: 22.66%; height: 29.17%; }
+#tour-card-3 { left: 55.75%; top: 86.92%; width: 43.64%; height: 6.47%; }
+#tour-card-4 { left: 55.75%; top: 92.42%; width: 43.64%; height: 6.47%; }
+#tour-effects img { aspect-ratio: 1200 / 580; }
+#tour-effects-1 { left: 21.52%; top: 15.43%; width: 31.85%; height: 24.62%; }
+#tour-effects-2 { left: 28.07%; top: 16.05%; width: 2.42%; height: 5.00%; }
+#tour-effects-3 { left: 59.42%; top: 10.50%; width: 39.26%; height: 8.44%; }
+#tour-effects-4 { left: 55.75%; top: 45.15%; width: 26.50%; height: 47.73%; }
+#tour-effects-5 { left: 55.75%; top: 92.89%; width: 13.86%; height: 5.86%; }
+#tour-locus img { aspect-ratio: 1200 / 640; }
+#tour-locus-1 { left: 0.65%; top: 5.27%; width: 98.69%; height: 6.43%; }
+#tour-locus-2 { left: 0.65%; top: 11.40%; width: 98.69%; height: 22.44%; }
+#tour-locus-3 { left: 89.40%; top: 72.58%; width: 9.94%; height: 4.82%; }
+#tour-locus-4 { left: 0.65%; top: 93.95%; width: 98.69%; height: 4.82%; }
 #tour-panel img { aspect-ratio: 1200 / 771; }
 #tour-panel-1 { left: 2.01%; top: 10.52%; width: 46.28%; height: 8.68%; }
 #tour-panel-2 { left: 2.01%; top: 34.31%; width: 46.28%; height: 7.76%; }

@@ -42,9 +42,10 @@ SYNTHETIC maturation GWAS; `example=public_50k` still works but is not offered),
 Paste positions, Genes or regions, Structural variants, GWAS) open with `?input=file|paste|regions|sv|gwas` (or
 `#gwas`); the Known SVs and SVs (synthetic) examples post `kind=sv`. On the Design panel,
 'Use the demo chip' compares the panel with the SYNTHETIC demo chip.
-`python manage.py tour_images [--base http://localhost:8000/snp/]` retakes the tour's screenshots (`static/snpportal/tour/`)
-from a running portal with headless Chrome (`--chrome` or `CHROME` if it is not in the usual place), in one fresh
-profile: it scores the examples, adds the known loci to that profile's Design panel with the demo chip, and writes
+`python manage.py tour_images [--base http://localhost:8000/snp/] [--only SLUG ...]` retakes the tour's screenshots
+(`static/snpportal/tour/`; with `--only`, those slides', the others keeping theirs) from a running portal with headless
+Chrome (`--chrome` or `CHROME` if it is not in the usual place; as root, a wrapper that adds `--no-sandbox`), in one
+fresh profile: it scores the examples, adds the known loci to that profile's Design panel with the demo chip, and writes
 `tour.css` with each callout's box. Retake them after changing a page the tour shows; `tests_tour` checks every slide has
 its image and boxes.
 
@@ -331,6 +332,26 @@ Public data on the pages (R1, R3-R8 of docs/ROADMAP.md 'Push 2'):
 - molQTL (`molqtl` columns): a card section (tissue, eQTL or caQTL, gene or peak, eigenMT-adjusted p, pi without a
   direction, citation and licence note), a Table column with its 'molQTL lead SNPs' filter (`molqtl=1`) and a
   locus-browser lane (read from `molqtl.parquet`). Weight 0: never counted in tiers.
+- Predicted allele effects (the `chrombpnet` layer, release 2026-12-07: the 14 ChromBPNet models' scores of the
+  1,581,477 public SNPs inside a training peak of any model, each the mean of the model's five fold models with its
+  p-value): the Table's ChromBPNet column (shown by default after Chromatin; G, 2026-12-08: "a column for this in
+  the table that we can filter on") names the strongest model with p < 0.01 and how many reach it ('↓ 40% Late
+  somitogenesis · p 0.00031 · 13 models p < 0.01'; `results.set_text`), sorts by that change (`results.strongest_sql`)
+  and filters by model (any of those ticked), a least change (|log2 FC| 0.2, 0.5, 1, or scored at all), p < 0.01 and
+  direction, all in one model (`model`, `min_change`, `sig`, `way`; `results.effect_choice`: a filter only, the tiers
+  keep their rule); its TSV holds the strongest model, its effect and p-value and how many models reach p < 0.01
+  (`chrombpnet_model`, `_effect`, `_pvalue`, `_models_p01`), every model's columns being in the TSV of every
+  column. The column is named after the layer when the release has one score layer ('Scores' otherwise). The card
+  lists all 14 (p < 0.01 marked, the rest pale; `locus.effect_rows`), and the Locus browser has the rows above. A
+  SNP the layer did not score shows 'not
+  scored'; the card's Predict button runs the models for any SNP (below). Counted since 2026-12-08 (G; DECISIONS
+  #53): 1 point when any model predicts |log2 FC| 0.5 or more, once however many (weights.yaml `variant_scores`).
+  'Why this tier' calls the term ChromBPNet and the evidence names the model with the largest change that counts and
+  how many do ('ChromBPNet Late somitogenesis |log2 FC| 0.74, 3 of 14 models'); the card's (i), the browser's
+  group (i), Help's How scores are made, Why these weights and Data and citing, and the methods text say the rule
+  from the rules in use (`results.score_rule`). The Tier rules mixer has a fader for the set ('ChromBPNet, any
+  model') and one per model (0 in the standard rules), each with its least change and rank. Own rules saved in a
+  browser before 2026-12-08 have no ChromBPNet weight, so they still count no score layer (`rules.compose`).
 - Genetic map: the card shows female and male cM, the Table a 'cM (F/M)' column, and the (unlinked) Panel tab's designer a 'Min spacing
   (cM)' field with the map to use (`snpportal.lib.panel.design(min_spacing_cm=, cm_map=)`; a median cM spacing KPI), when the
   `cm` columns exist.
@@ -435,7 +456,8 @@ peak-like the place is, the p-value against the model's shuffled null once the r
 marked, #81; docs/CHROMBPNET.md "Significance") and the model's source. The notes (how to read it, the method, the
 licence) are in the (i) at the top, and a closed fold, Profiles, holds each model's figure of the predicted signal with
 each allele (the model's 1,000 bp as an 11-bp running mean, and 75 bp either side of the SNP base by base). It is
-shown, never counted in a tier, and works for any SNP, in the release's score layer or not.
+never counted in a tier (the tiers count the release's precomputed scores, above), and works for any SNP, in the
+release's score layer or not.
 
 - **The model's rules** are its release's own (`lib/predict.py`, after the release's `scorer/chrombpnet_predict.py`):
   both alleles in a 2,114-bp window, both strands averaged, every fold model and their mean (`--folds all`; the counts,

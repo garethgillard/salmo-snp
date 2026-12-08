@@ -41,15 +41,19 @@ TERM_TEXT = {  # weights.yaml evidence terms -> what fires them (see snpscore.sc
     "synonymous": "A synonymous CDS change (or stop retained): no amino-acid change (weight under review).",
     "splice": "In a splice region.",
     "utr": "In a 5' or 3' UTR.",
-    "constrained": "Inside a GERP constrained element (65 fish).",
+    "constrained": "Inside a GERP constrained element (65 fish) or a conserved non-coding element of pike; once if both.",
     "regbuild": "Inside an Ensembl regulatory feature with no AQUA-FAANG peak.",
     "molqtl": "A molQTL lead SNP: shown, not scored.",
     "motif": "Inside a robust ATAC peak, one allele matches a JASPAR 2024 vertebrate motif at p < 1e-5 and the other "
              "doesn't, at least 4 bits (16-fold) apart.",
-    "pike": "The base aligns to northern pike in AQUA-FAANG's salmon-trout-pike alignment (gaps of up to 50 bp closed): "
-            "shown, not scored until the maintainer sets it.",
+    "pike": "The base aligns to northern pike in AQUA-FAANG's salmon-trout-pike alignment (gaps of up to 50 bp closed), "
+            "where nothing is constrained: conservation counts its highest evidence, not a sum.",
     "summit": "Within 50 bp of an ATAC summit in the strongest quarter of its condition's peaks, inside a robust peak: "
-              "shown, not scored until the maintainer sets it.",
+              "shown, not counted until allelic imbalance tests it.",
+    "chrombpnet": "Any of the 14 ChromBPNet models (six tissues, head kidney after three treatments, five embryo stages) "
+                  "predicts that the alt allele changes ATAC-seq accessibility by at least 0.5 (|log2 fold change|, the "
+                  "mean of the model's five fold models): counted once, however many models do. Precomputed for the "
+                  "public SNPs inside the models' training peaks; other SNPs are not scored.",
 }
 GLOSSARY = [  # (anchor, term, definition)
     ("peak", "Robust ATAC peak", "An AQUA-FAANG open-chromatin peak reproduced across samples. States are only known inside these peaks."),
@@ -66,6 +70,10 @@ GLOSSARY = [  # (anchor, term, definition)
      "AQUA-FAANG salmon-trout clades; also called its ohnolog."),
     ("coordinates", "Coordinates", "Ssal_v3.1, chromosomes 1–29. Layers use BED intervals; a SNP at 1-based pos is inside "
      "one when start < pos ≤ end."),
+    ("effect", "Predicted allele effect", "What a ChromBPNet model, trained on one condition's ATAC-seq, predicts the alt "
+     "allele does to accessibility around the SNP: a change in percent (log2 fold change), its rank among random public "
+     "SNPs and a p-value. 14 models in Atlantic salmon; by the standard rules a change of at least 0.5 (log2) in any of "
+     "them adds 1 to the score. A prediction, not a measurement."),
     ("sv", "Structural variant (SV)", "A deletion, duplication, inversion, insertion or any region, scored on the Structural "
      "variants tab by what it overlaps: per condition the strongest state of the peaks it overlaps, its most severe gene "
      "region, any GERP element or Ensembl feature; each kind counts once with the SNP weights, so an SV of one base scores "
@@ -130,6 +138,8 @@ LAYERS = {  # layer -> (what it is, source) for the Data page; other layers fall
     "motif": ("TF motif changes at SNPs in robust ATAC peaks (879 vertebrate motifs)", "JASPAR 2024"),
     "chrombpnet_gill": ("Predicted effect of the alt allele on gill ATAC-seq accessibility (a ChromBPNet model's "
                         "prediction; shown, not counted in scores)", "salmo-chrombpnet (NMBU)"),
+    "chrombpnet": ("Predicted effect of the alt allele on ATAC-seq accessibility by 14 ChromBPNet models, with p-values "
+                   "(counted from a change of 0.5, log2, in any model)", "salmo-chrombpnet (NMBU)"),
     "axiom": ("SNPs on the Axiom array of the Complex Gill Disease study, with frequencies in 1,710 fish", "ENA PRJEB107807"),
     "molqtl": ("molQTL lead SNPs in 12 fish (display only)", "nf-RASQUAL"),
     "cm": ("Genetic map position (cM)", "Brekke et al."),
@@ -232,6 +242,7 @@ def data(request):
                       None, sha, None, None))
     if (jobs.release() / "pool" / "pool.parquet").exists():
         files.append(("pool/pool.parquet", "Public variants annotated with this release (gene pages, candidate lists)", None, None, None, None))
+    from . import results
     salmon = jobs.species()["key"] == jobs.SALMON["key"]
     sections = [("layers", "Annotation layers"), ("samples", "Samples"), ("aquafaang-tracks", "Locus browser tracks"),
                 ("predicted-effects", "Predicted allele effects"), ("cite", "How to cite"), ("methods-text", "Methods text for a paper")]
@@ -243,7 +254,8 @@ def data(request):
         "tracks": track_summary(), "citations": CITATIONS if salmon else release_citations(m),
         "samples": None if salmon else jobs.species().get("samples") or [], "salmon": salmon, "known_loci": jobs.release_info()["known_loci"],
         "projects": [(atlas, assay, acc, ENA.format(acc)) for atlas, assay, acc in AQUAFAANG_PROJECTS], "fish": BODYMAP_FISH,
-        "population": next((x.get("population") for x in m.get("layers", []) if x["name"] == "public_af"), None)})
+        "population": next((x.get("population") for x in m.get("layers", []) if x["name"] == "public_af"), None),
+        "effects": [(label, k, results.score_rule(jobs.weights() or {}, name)) for name, label, k in jobs.score_sets()]})
 
 
 def release_citations(m):
@@ -424,6 +436,7 @@ def methods(request):
               for name in palette.STATES]
     blocks = [(name, name.replace("_", " "), [(k, _flat(v)) for k, v in (value.items() if isinstance(value, dict) else [("value", value)])])
               for name, value in w.items() if name not in STANDARD]
+    from . import results
     from .rules import LABELS as labels  # the mixer's names for the terms
     finemap = w.get("finemap") or {}
     sections = [("score", "The score"), ("weights", "Evidence weights"), ("tiers", "Score bands"), ("presets", "Conditions"),
@@ -434,7 +447,8 @@ def methods(request):
         "states": states, "emissions": EMISSIONS, "tiers": tiers, "blocks": blocks, "shares": shares_text(),
         "weights": [(name, labels.get(name, name), value, TERM_TEXT.get(name, ""))
                     for name, value in sorted((w.get("weights") or {}).items(), key=lambda kv: -kv[1])],
-        "finemap": finemap, "benchmark": rows[0]["positives"] if rows else None, "benchmark_fig": fig})
+        "finemap": finemap, "benchmark": rows[0]["positives"] if rows else None, "benchmark_fig": fig,
+        "effects": [(label, k, results.score_rule(w, name)) for name, label, k in jobs.score_sets()]})
 
 
 def _swatch(cls, fill):

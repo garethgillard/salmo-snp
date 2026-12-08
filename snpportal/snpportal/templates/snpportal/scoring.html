@@ -40,11 +40,6 @@
       <dt>The literature</dt><dd>{{ t.literature }}</dd>
       <dt>Our tests</dt><dd>{{ t.ours }}</dd>
     </dl></details>{% endfor %}
-  <details class="sp-fold" id="ev-chrombpnet"><summary>{{ chrombpnet.0 }} <span class="sp-weight-now">shown, not counted</span></summary>
-    <dl class="sp-terms">
-      <dt>The literature</dt><dd>{{ chrombpnet.1 }}</dd>
-      <dt>Our tests</dt><dd>{{ chrombpnet.2 }}</dd>
-    </dl></details>
 </section>
 
 <section class="sp-section" id="works" aria-labelledby="works-h"><h2 id="works-h">Does the score work?</h2>
@@ -93,12 +88,13 @@
     imbalance, a protein change. Chromatin states separate regions from the background, and then tie.</p>
 </section>
 
-<section class="sp-section" id="open" aria-labelledby="open-h"><h2 id="open-h">Still open</h2>
-  <p>The weights are the maintainer's to set, and these questions are open. The numbers refer to the project's
-    <a href="{{ decisions_url }}">list of decisions</a>.</p>
+<section class="sp-section" id="decisions" aria-labelledby="decisions-h"><h2 id="decisions-h">Decisions</h2>
+  <p>The weights are the maintainer's to set. These were the open questions, each now decided; the numbers refer to the
+    project's <a href="{{ decisions_url }}">list of decisions</a>. Still open: per-site allelic imbalance in the 12 fish,
+    which would test the summit rule and give the ChromBPNet effects a second test, and a missense effect score.</p>
   <div class="table-responsive"><table class="table table-sm sp-plain">
-    <thead><tr><th scope="col">Question</th><th scope="col">Today</th><th scope="col">What the evidence says</th><th scope="col">Recommended</th></tr></thead>
-    <tbody>{% for question, today, evidence, recommended in open %}<tr><th scope="row" class="fw-normal">{{ question }}</th><td>{{ today }}</td><td>{{ evidence }}</td><td>{{ recommended }}</td></tr>{% endfor %}</tbody>
+    <thead><tr><th scope="col">Question</th><th scope="col">The rule now</th><th scope="col">What the evidence said</th><th scope="col">Decided</th></tr></thead>
+    <tbody>{% for question, now, evidence, when in decided %}<tr><th scope="row" class="fw-normal">{{ question }}</th><td>{{ now }}</td><td>{{ evidence }}</td><td>{{ when }}</td></tr>{% endfor %}</tbody>
   </table></div>
 </section>
 

@@ -571,6 +571,14 @@ def score_layers(where=None):
     return [(m["name"], m["label"]) for m in score_models(where)]
 
 
+def score_sets(where=None):
+    """[(name, label, number of models)] of the release's sets of score models (format variant_score_set: the 14
+    ChromBPNet models), which the tier rules may count as one, once when any of the models meets the rule (G,
+    2026-12-08)."""
+    return [(x["name"], x.get("label") or x["name"], len(x.get("models") or [])) for x in manifest(where).get("layers", [])
+            if x.get("format") == "variant_score_set"]
+
+
 def score_log2(where=None):
     """The score models whose signed effect is a log2 fold change (ChromBPNet's: their layer's description says so), so
     the pages can say it as a percent change."""

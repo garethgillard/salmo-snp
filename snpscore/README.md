@@ -186,24 +186,39 @@ A SNP at 1-based `pos` is inside an interval when `start < pos <= end`.
 
 ## Tiers
 
-`tier_score` adds up the weights in `weights.yaml` for each kind of evidence a SNP has: an active chromatin state in a
-condition of the preset, active only elsewhere, a weak state, a CDS change to the protein or of unknown effect
-(`coding`), a synonymous CDS change or stop retained (`synonymous`; PROVISIONAL, weighted as `coding` until G decides; a
-weights.yaml without the key falls back to the coding weight), splice region, UTR, GERP constrained element, and an
-Ensembl regulatory feature where AQUA-FAANG has no peak, and an nf-RASQUAL molQTL lead (`molqtl`, weight 0: listed in
-`tier_terms` and `tier_evidence`, never scored until G decides). Two more terms are listed the same way, with weight 0
-until G sets them (2026-11-24): `pike`, sequence that aligns to northern pike, and `summit`, a SNP within
-`summit.max_distance` bp of an ATAC summit whose rank among its condition's peaks is at least `summit.min_rank`
-(the `summit` block of weights.yaml; `summit_distance`, `summit_signal`, `summit_rank` and `summit_condition` are in
-the output whatever the rule). `tier_evidence` names the coding consequence
+`tier_score` adds up the weights in `weights.yaml` (G's, 2026-11-26 and 2026-12-08) for each kind of evidence a SNP
+has: an active chromatin state in a condition of the preset (`active`), active only elsewhere (`active_elsewhere`), a
+weak state (`weak`), a CDS change to the protein or of unknown effect (`coding`), a synonymous CDS change or stop
+retained (`synonymous`; a weights.yaml without the key falls back to the coding weight), splice region, UTR, a GERP
+constrained element or a pike CNE (`constrained`), sequence that aligns to northern pike (`pike`), an Ensembl
+regulatory feature where AQUA-FAANG has no peak (`regbuild`), a TF motif one allele makes and the other breaks inside
+a robust ATAC peak (`motif`), and a predicted allele effect (`chrombpnet`, below). Two terms are listed in
+`tier_terms` and `tier_evidence` with weight 0, shown and not counted: an nf-RASQUAL molQTL lead (`molqtl`) and
+`summit`, a SNP within `summit.max_distance` bp of an ATAC summit whose rank among its condition's peaks is at least
+`summit.min_rank` (the `summit` block of weights.yaml; `summit_distance`, `summit_signal`, `summit_rank` and
+`summit_condition` are in the output whatever the rule; 0 until allelic imbalance tests it, G 2026-12-08).
+
+A score layer (../snpdata/README.md: format `variant_scores`, one model, or `variant_score_set`, several side by side)
+counts through the `variant_scores` block: `<layer>: {percentile: p, min_score: s}` (either may be left out; a bare
+number is a percentile) with a weight of the same name under `weights`, and a SNP counts when its percentile in the
+layer's reference set is at least p and its score at least s. A set counts once when any of its models meets the rule,
+and `tier_evidence` names the model with the largest score among those that do and how many do ('chrombpnet
+late_somitogenesis 0.74 (3 of 14 models)'); one model of a set is `<set>_<model>` (`chrombpnet_gill`), for rules
+that count it alone. The shipped rule (G, 2026-12-08, DECISIONS #53): `chrombpnet: {min_score: 0.5}`, weight 1, so
+1 point when any of the 14 ChromBPNet models predicts a change of accessibility of at least 0.5 in |log2 fold change|
+(the mean of its five fold models), whatever the rank: 0.11% of the public pool has it, and among SNPs inside peaks
+3.1% of caQTL leads against 0.8% of their matched controls (odds ratio 3.4 to 3.9; docs/SCORING.md section 6). Only a SNP the layer scored can have it (with alleles, or
+a SNP without alleles at a scored site); an SV never does, so a 1-bp SV scores as a SNP at that base except for this
+term (tests/test_sv.py). `tier_evidence` names the coding consequence
 ('missense p.Thr46Met', 'synonymous p.Thr46=', 'splice donor'), or 'CDS' / 'splice region' when it was not computed.
 Tiers are score cut-offs. A preset is a list of condition
 prefixes (e.g. `maturation: [Brain, Gonad]`). The shipped weights are whole numbers, so `tier_score` is an integer; a user's own rules may use one decimal place
 (G, 2026-11-26), summed in tenths so the cut-offs compare exactly, and `tier_score` is then a number with one decimal.
 Conservation counts its highest evidence, not a sum (G, 2026-11-26): `constrained` is a GERP element or a pike CNE
 (the `cne` layer), once if both, and `pike` counts only where neither is. Layers
-marked `synthetic: true` never count. All of this is provisional:
-see "Biology decisions" in ../AGENTS.md and `provisional` in the manifest.
+marked `synthetic: true` never count. The blocks G has still to confirm are listed under `provisional` in weights.yaml
+and the manifest (the summit rule's distance and rank, assay, design, finemap, priors); "Biology decisions" in
+../AGENTS.md has the rest.
 
 ## Structural variants
 

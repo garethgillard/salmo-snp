@@ -584,9 +584,10 @@ def candidate_job(request):
 TOUR = [  # One slide each, in the order of an analysis (G, 2026-12-01: "easy to follow the standard steps of analysis"):
     # a title (<= 6 words), text (<= 2 sentences, <= 40 words), the screenshot's alt text and numbered callouts (label,
     # element).
-    # 'shot' is for `manage.py tour_images`: the page ({snps}, {gwas}: the example jobs it scores), the browser width
-    # (and height, for a page that fills the window and scrolls inside), an element to click first, the crop and its
-    # tallest height/width; 'before' lists (page, button) whose form is POSTed first, as a click would.
+    # 'shot' is for `manage.py tour_images`: the page ({snps}, {gwas}, {public}: the example jobs it scores), the browser
+    # width (and height, for a page that fills the window and scrolls inside), elements to click first (one, or a list,
+    # each with an element to wait for), card sections to fold, the crop and its tallest height/width; 'before' lists
+    # (page, button) whose form is POSTed first, as a click would.
     # Elements are CSS selectors or 'text=<exact text>'; a list is their union, and a leading 'row' stretches it across
     # the crop.
     {"slug": "score", "title": "Score your list",
@@ -622,15 +623,30 @@ TOUR = [  # One slide each, in the order of an analysis (G, 2026-12-01: "easy to
               "wait": "#dd-active[open] .sp-dd-panel", "crop": [".sp-res-head", "#dd-active .sp-dd-panel", "tr[data-card]:nth-child(14)"]}},
     {"slug": "card", "title": "See why it got its score",
      "text": "The card adds up the SNP's evidence as blocks against the band cut-offs, and shows its peak and chromatin "
-             "state per condition. Predict runs the ChromBPNet models on each allele; As a marker checks it for genotyping.",
+             "state per condition. Below are its predicted allele effects and As a marker, which checks it for genotyping.",
      "alt": "The evidence card of akap11 Val214Met beside the Table: score blocks for an active state and a missense "
-            "change, a mini locus browser with the chromatin state per condition, the Predict button and the marker check.",
+            "change, a mini locus browser with the chromatin state per condition, the predicted allele effects (folded) and "
+            "the marker check.",
      "callouts": [("What earned the score; dashed lines: band cut-offs", "#card-body .sp-score svg"),
                   ("Its peak: chromatin state per condition", "#cs-locus svg svg"),
-                  ("Predict each allele's effect", "#cs-predict button"),
+                  ("Predicted allele effects: the next slide", "#cs-predict > summary"),
                   ("As a marker: assay check, GC and MAF", "#cs-marker > summary")],
-     "shot": {"path": "results/{snps}/?tab=table&snp=2", "width": 1400, "height": 1500,
+     "shot": {"path": "results/{snps}/?tab=table&snp=2", "width": 1400, "height": 1500, "fold": ["#cs-predict"],
               "crop": [".sp-card-bar", "#cs-marker > summary", "tr.sp-selected"]}},
+    {"slug": "effects", "title": "Check predicted allele effects",  # G, 2026-12-08: "so it's clear it's there to use"
+     "text": "The ChromBPNet column and the card show 14 models' predicted change in ATAC-seq accessibility for public SNPs "
+             "in peaks; filter by model, change, p-value or direction. A change of 0.5 (log2) in any model adds a point.",
+     "alt": "The Table of the public SNPs example filtered to a predicted change of at least 0.5, its ChromBPNet column "
+            "naming the strongest model, beside a SNP's card: the effect block in its score, the 14 models' predicted "
+            "changes with their p-values, and the Predict button.",
+     "callouts": [("The strongest model and its p-value", ["th.sp-col-scores", "tr[data-card]:nth-child(3) td:last-child"]),
+                  ("Filter by model, change, p-value or direction", "#dd-effect > summary"),
+                  ("A change of 0.5 in any model adds a point", "#card-body .sp-score svg"),
+                  ("All 14 models: the change, its p-value and rank", "#cs-predict table.sp-effects"),
+                  ("Run the models on any SNP", "#predict-all button")],
+     "shot": {"path": "results/{public}/?tab=table&min_change=0.5&cols=1&col=score&col=scores", "width": 1440,
+              "height": 1000, "click": ["tr[data-card]:nth-child(1) a.sp-snp"], "wait": ["#card-body #cs-predict"],
+              "fold": ["#cs-locus", "#cs-motif"], "crop": ["th.sp-col-scores", "tr[data-card]:nth-child(1)", ".sp-card-bar", "#predict-all"]}},
     {"slug": "locus", "title": "Explore a locus",
      "text": "The locus browser lines up genes, public SNPs, TF motif changes, predicted allele effects, regulatory elements, "
              "chromatin states and live RNA, ATAC and ChIP data from salmobase. Open it from a card, or for any region from the top bar.",

@@ -913,7 +913,7 @@ def export(request, key, job, fmt):
     if fmt == "tsv" and request.GET.get("columns") != "all":  # the Table's columns, not all (G, 2026-11-27, from users)
         found = dict(con.execute(f"SELECT column_name, column_type FROM (DESCRIBE SELECT * FROM {table})").fetchall())
         shown = results.table_columns(d, found, job.get("input_kind") == "gwas")
-        columns = results.export_select(found, shown, [s for s, _ in jobs.score_layers(d)])
+        columns = results.export_select(found, shown, results.effect_models(d, found))
         con.execute(f"CREATE OR REPLACE VIEW tsv AS SELECT file_row_number, {columns} FROM {table}")
         table = "tsv"
     formats = ["tsv", "bed"] + (list(VENDORS) if n <= cap and not sv else [])

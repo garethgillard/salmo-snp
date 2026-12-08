@@ -18,8 +18,16 @@ from the repo and serve the data by syncing it to salmobase."
 "The latest build" below.
 
 What else waits for a build, each when G says: the ChromBPNet scores of the other 7.7 million public SNPs (G decides
-whether), the missense run ([MISSENSE.md](MISSENSE.md)), and allelic imbalance in the 12 fish (the tests that decide
-DECISIONS #53 and #58).
+whether), the missense run ([MISSENSE.md](MISSENSE.md)), and allelic imbalance in the 12 fish (the test that decides
+DECISIONS #58; #53 was decided on 2026-12-08 from the ChromBPNet test).
+
+**The tier rules changed on 2026-12-08** (weights.yaml: ChromBPNet counts 1 point from |log2 FC| 0.5 in any model,
+DECISIONS #53). The pools published with atlantic_salmon-Ssal_v3.1-2026-12-07 and rainbow_trout-USDA_OmykA_1.1-
+2026-11-26 were scored with the earlier rules, so code from then on does not use them: the NREC deploy builds its
+pools on GitHub's runner, and `salmo-snp download` builds one with the genome (a few minutes). With the next
+salmo-snp version for salmobase, publish both releases' pools scored with the new rules and that version (`snpscore pool` with the
+genome, as in "How a build runs"), so that the server and installs take them. Trout's tiers do not change (it has no
+ChromBPNet layer); only the rules' stamp does.
 
 **The first salmobase release, 0.1.0** (G, 2026-11-30: "a first release version that has the chrombpnet predictions,
 but just for the tissues and immunomap, not the dev stages ... not the p-values yet"): the code of main from

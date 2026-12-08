@@ -47,13 +47,19 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
 - Model predictions (G, 2026-11-25: "that useful track from chrombpnet to show effects"): a release's score layers
   (format variant_scores; the first is the gill ChromBPNet model's; since 2026-12-07 the 14 ChromBPNet models as one
   layer of format variant_score_set, each model its own entry in `jobs.score_models()`, with its layer's flag column,
-  group and short name: the Table's Scores column names the strongest model with p < 0.01, `results.set_text`; the
+  group and short name: the Table's ChromBPNet column names the strongest model with p < 0.01, `results.set_text`,
+  shown by default, sorted by that change and filtered by model, change, p-value and direction, G 2026-12-08:
+  `results.effect_choice`, its TSV the strongest model, `export_select`; the
   card lists all 14, `locus.effect_rows`; the browser a combined row, the strongest model at each SNP, and opened a row
   each, G 2026-12-08: browser.combined_effects) are the Locus
   browser's 'Predicted allele effects' group (browser.scores_group: a tick per scored SNP, up and red where the alt allele is predicted more
-  accessible, down and blue where less, `palette.EFFECTS`; height = the size of the change, browser.EFFECT_FULL) and the Table's Scores column and the
+  accessible, down and blue where less, `palette.EFFECTS`; height = the size of the change, browser.EFFECT_FULL) and the Table's ChromBPNet column and the
   card's chip, with an arrow (results.score_text). The words come from the layer's `direction` and `reference` in
-  layers.yaml (jobs.score_words); nothing is counted until weights.yaml says so.
+  layers.yaml (jobs.score_words). A score layer counts only as weights.yaml says (`variant_scores`): since 2026-12-08
+  the ChromBPNet set, 1 point from |log2 FC| 0.5 in any model, once (G; ../AGENTS.md "ChromBPNet counted"); the
+  texts that say so come from the rules in use (`results.score_rule`: the card, the browser's (i), Help), and the
+  mixer has the set's fader ('ChromBPNet, any model', `jobs.score_sets`) before one per model. What Predict shows is
+  never counted.
 - Predictions on demand (G, 2026-11-25; one button for every model, effects first: G, 2026-11-26; gill and liver, then
   brain, ovary and testis: G, 2026-11-28; the mean of each model's five fold models, the folds as dots and the mean
   as a line: G, 2026-11-29, DECISIONS #82; those in the place of the bars, a row per model under one axis, the notes
@@ -98,7 +104,11 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   running portal). The tour retaken for 0.1.0 (G, 2026-12-01: "check the tour slides, that the information is up to
   date and clear and easy to follow the standard steps of analysis"): its slides in the order of an analysis (Score,
   overview, Table, card, locus browser, Design panel, GWAS, browse and help), each shot's `height` and `ratio` for
-  pages that fill the window.
+  pages that fill the window. A slide for the predicted allele effects (G, 2026-12-08: "Add something about it to the
+  tour as well so it's clear it's there to use"): 'effects', after the card, on the public SNPs example filtered to
+  the SNPs whose score counts ChromBPNet (`term=chrombpnet`), with the card's sections folded (the shot's `fold`);
+  the card and locus slides retaken with it. `tour_images --only <slug> ...` retakes some slides and keeps the
+  others' boxes in tour.css.
 - Your own tier rules (G, 2026-11-26; rules.py): the Tier rules mixer (`_mixer.html`, included by score.html and
   results.html; portal.js) keeps a user's rules in the browser (localStorage "snpportal.rules": the scoring blocks as
   JSON). Forms that start a job carry `data-sp-rules`, so they send them (`rules=`); `rules.for_job` checks them and

@@ -851,7 +851,7 @@ def scores_group(s, ax, data, open_=()):
         body, pale, hollow = combined_effects(ax, models, signed, mid, reach)
         rows.insert(0, row("Combined", trk(2 * mid, "".join(line(signed) + (body or [empty(4, mid - 4)]))), "the strongest model",
                            title=f"{family or 'The models'}: at each variant the largest predicted change among the {len(models)} "
-                                 "models, among those with p < 0.01 when any reach it (as the Table's Scores column); every "
+                                 "models, among those with p < 0.01 when any reach it (as the Table's ChromBPNet column); every "
                                  "model a row of its own when open"))
         more = separated(more, "kin")  # thin lines between the groups of models
     legend += ([("sp-effect-up sp-effect-pale", "pale: p ≥ 0.01")] if pales else []) + (
@@ -860,7 +860,8 @@ def scores_group(s, ax, data, open_=()):
                  "height = the size of the predicted change" if legend else "height = rank", rows, more=more,
                  more_label=f"{len(more)} models" if more else "", open_=open_, legend=legend,
                  about="Sequence-model predictions for the variants each model scored (the release's score layers); "
-                       "shown, never counted in a tier")
+                       + "; ".join(sorted({results.score_rule(jobs.weights(), m["layer"] if m["group"] else m["name"])
+                                           for m in jobs.score_models() if m["name"] in (data.get("scores") or {})})))
 
 
 # ---- the page ----

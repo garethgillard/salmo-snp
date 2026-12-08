@@ -11,7 +11,8 @@
     <th scope="col">{{ family }} <span class="sp-tip" tabindex="0" aria-label="About these predictions">{% icon 'info' %}<span class="sp-tip-box" role="tooltip">Each row is one model, run {% if local %}on this computer{% else %}on this server{% endif %} for this SNP alone. Its dots are its five fold
       models' log2 fold change of the predicted signal in the {{ rows.0.window|default:"1,000" }} bp around the SNP, alt vs ref allele; the
       line is their mean, as variant-scorer's summary across folds takes it, and the grey mark no change. All rows share
-      the axis above them. A model's prediction, not a measurement, and not counted in the tier.{% if p.other_strand %}
+      the axis above them. A model's prediction, not a measurement. Run on demand, it is not counted in the tier, which counts only the
+      precomputed effects of the public SNPs in the models' peaks.{% if p.other_strand %}
       Your alleles were read on the genome's strand, as {{ p.ref }}&gt;{{ p.alt }}.{% endif %} {{ methods|join:"; " }}. Licence: {{ licences|join:"; " }}.</span></span></th>
     <th scope="col" class="sp-predict-axis">{{ axis }}</th>
     <th scope="col">Change</th></tr></thead>

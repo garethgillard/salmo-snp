@@ -73,7 +73,7 @@
         {% elif col == 'cne' %}<td>{{ r.cne }}</td>
         {% elif col == 'summit' %}<td class="sp-nowrap"{% if r.summit %} title="{{ r.summit.1 }}"{% endif %}>{{ r.summit.0 }}</td>
         {% elif col == 'regbuild' %}<td>{{ r.regbuild }}</td>
-        {% elif col == 'scores' %}<td>{% for label, text, tip in r.scores %}<span class="sp-nowrap" title="{{ tip }}">{{ label }} {{ text }}</span>{% if not forloop.last %} &middot; {% endif %}{% endfor %}</td>
+        {% elif col == 'scores' %}<td class="sp-scores">{% for label, text, tip in r.scores %}<span class="sp-nowrap" title="{{ tip }}">{% if r.scores|length > 1 %}{{ label }} {% endif %}{{ text }}</span>{% if not forloop.last %} &middot; {% endif %}{% endfor %}</td>{# one layer: the header names it #}
         {% elif col == 'maf' %}<td class="sp-num">{{ r.maf }}</td>
         {% elif col == 'assay' %}<td>{% if r.assay %}<span class="sp-as sp-as-{{ r.assay.1 }}" title="{{ r.assay.3|default:r.assay.2 }}">{% if r.assay.1 == 'warn' %}{% icon 'warn' %} {% elif r.assay.1 == 'fail' %}{% icon 'fail' %} {% endif %}{{ r.assay.2 }}</span>{% endif %}</td>
         {% elif col == 'flags' %}<td class="sp-clip sp-flags" title="{% for icon, text, tip in r.flags %}{{ tip }}{% if not forloop.last %}; {% endif %}{% endfor %}">{% for icon, text, tip in r.flags %}<span class="sp-badge sp-badge-flag" title="{{ tip }}">{{ text }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</td>

@@ -315,10 +315,10 @@ Two more columns are read when the header names them:
   variants were scored. Without the column `build` computes it: the share of the scored set with a lower score.
 
 annotate gives `chrombpnet_gill` (true when the variant was scored), `chrombpnet_gill_score`, `_percentile` and
-`_effect`; the portal shows them in the Table's Scores column, on the card and in the Locus browser's 'Predicted
+`_effect`; the portal shows them in the Table's column named after the layer, on the card and in the Locus browser's 'Predicted
 allele effects' rows, and the benchmark compares the top 10% and 1% with matched controls. A layer counts in tiers
-only once G sets `variant_scores: {chrombpnet_gill: <percentile>}` and a `chrombpnet_gill` weight in snpscore's
-weights.yaml. A score file is another project's, published on its own schedule: where its address answers 404, `fetch`
+when snpscore's weights.yaml names it under `variant_scores` (from a least percentile, a least score or both) with a
+weight of the same name (../snpscore/README.md "Tiers"). A score file is another project's, published on its own schedule: where its address answers 404, `fetch`
 says so and goes on, and `build` leaves the layer out of that release. Two more columns are read since 2026-12-01:
 `pvalue` (the portal shows it beside the effect and marks p < 0.01, DECISIONS #81) and `jsd_pvalue`.
 
@@ -349,6 +349,15 @@ peaks: start < pos <= end), as decimals 216 MB for the 14 models' 1,581,477 SNPs
 and gives `chrombpnet` (true when the variant was scored) and `chrombpnet_<key>_score` and so on, the same names a
 layer of its own would give (so `variant_scores: {chrombpnet_gill: ...}` names the gill model either way), turning
 every model's effect to the input's alt allele. The test fixture's rows are cut from the published files by
-`prep/make_fixture_chrombpnet.py`.
+`prep/make_fixture_chrombpnet.py`. A SNP without alleles at a scored site takes that site's values, as with the other
+point layers; an SV never does (an effect needs alleles).
+
+The 14 models count in tiers since 2026-12-08 (G; DECISIONS #53): weights.yaml `variant_scores: {chrombpnet:
+{min_score: 0.5}}` with `chrombpnet: 1`, so a SNP gains 1 point when any model's score (the |log2 fold change| of
+predicted accessibility, the mean of the model's five fold models) is at least 0.5, once however many models reach it.
+The test behind it, among SNPs inside peaks, is docs/SCORING.md section 6. Which SNPs are scored is the layer's, not
+the rule's: the 1,581,477 public SNPs inside a training peak of any model in release 2026-12-07 (docs/CHROMBPNET.md);
+any other SNP has no score and cannot gain the point (the portal says 'not scored', and its Predict button runs the
+models on any SNP without counting what they predict).
 
 Progress and next steps: [docs/TRACKER.md](../docs/TRACKER.md).

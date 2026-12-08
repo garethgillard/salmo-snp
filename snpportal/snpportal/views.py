@@ -409,7 +409,7 @@ def download(request, key):
     columns = (f"{first + ', ' if first else ''}* EXCLUDE (file_row_number{', ' + first if first else ''})"
                if request.GET.get("columns") == "all" else  # every column, else the Table's (G, 2026-11-27, from users)
                result_views.export_select(types, result_views.table_columns(d, types, job.get("input_kind") == "gwas"),
-                                          [s for s, _ in jobs.score_layers(d)]))
+                                          result_views.effect_models(d, types)))
     try:
         con.execute(f"COPY (SELECT {columns} FROM v {where} ORDER BY file_row_number) TO '{tmp}' (HEADER, DELIMITER '\t')")
         f = open(tmp, "rb")

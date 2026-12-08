@@ -95,8 +95,8 @@ def check_weights(w):
             seen.setdefault(state, key)
     scores = w.get("variant_scores") or {}
     if not isinstance(scores, dict):
-        out.append("variant_scores: score layer names with the percentile from which each counts, e.g. {chrombpnet_gill: 0.99}, "
-                   "or with a least effect too, e.g. {chrombpnet_gill: {percentile: 0.9, min_score: 0.2}}")
+        out.append("variant_scores: score layer names with the percentile from which each counts, e.g. {chrombpnet: 0.99}, "
+                   "or with a least effect too, e.g. {chrombpnet: {percentile: 0.9, min_score: 0.5}}")
         scores = {}
     weights = w.get("weights")
     if "weights" in w and not isinstance(weights, dict):
@@ -278,11 +278,26 @@ def scored(table, weights, columns, trait, synthetic=()):
                       "'ATAC summit ' || summit_distance || ' bp: ' || summit_condition"))
     for name, cutoff in (weights.get("variant_scores") or {}).items():  # I15: a score layer counts from G's percentile,
         rule = cutoff if isinstance(cutoff, dict) else {"percentile": cutoff}  # and, if set, from a least score (an effect)
-        if f"{name}_percentile" in columns and name in w:
-            cond = ([f"{q(name + '_percentile')} >= {float(rule['percentile'])}"] if rule.get("percentile") is not None else []) + \
-                   ([f"{q(name + '_score')} >= {float(rule['min_score'])}"] if rule.get("min_score") is not None else [])
-            terms.append((name, name, f"coalesce({' AND '.join(cond) or 'false'}, false)",
-                          f"{lit(name + ' ')} || printf('%.2f', {q(name + '_score')})"))
+
+        def passes(p):  # the model whose columns start with p (<name>_, or a set's <name>_<model>_) meets the rule
+            cond = ([f"{q(p + 'percentile')} >= {float(rule['percentile'])}"] if rule.get("percentile") is not None else []) + \
+                   ([f"{q(p + 'score')} >= {float(rule['min_score'])}"] if rule.get("min_score") is not None else [])
+            return f"coalesce({' AND '.join(cond) or 'false'}, false)"
+        # A set's models side by side (format variant_score_set: the 14 ChromBPNet models, <name>_<model>_score; its flag
+        # column <name>) count once, when any of them meets the rule (G, 2026-12-08), naming the largest score that does.
+        models = [c[:-len("percentile")] for c in columns if name in columns and c.startswith(f"{name}_")
+                  and c.endswith("_percentile") and f"{c[:-len('percentile')]}score" in columns]
+        if name not in w:
+            continue
+        if f"{name}_percentile" in columns:
+            terms.append((name, name, passes(f"{name}_"), f"{lit(name + ' ')} || printf('%.2f', {q(name + '_score')})"))
+        elif models:
+            met = ("list_sort(list_filter([" + ", ".join(
+                f"CASE WHEN {passes(p)} THEN {{'s': {q(p + 'score')}::DOUBLE, 'm': {lit(p[len(name) + 1:-1])}}} END" for p in models)
+                + "], lambda x: x IS NOT NULL), 'DESC')")
+            terms.append((name, name, "(" + " OR ".join(passes(p) for p in models) + ")",
+                          f"{lit(name + ' ')} || {met}[1].m || ' ' || printf('%.2f', {met}[1].s) || "
+                          f"' (' || len({met}) || ' of {len(models)} models)'"))
     terms = [t for t in terms if t[0] not in synthetic]
 
     for _, term, _, _ in terms:

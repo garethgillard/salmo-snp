@@ -514,7 +514,7 @@ def evidence(snp, weights, trait, synthetic=False, snps=()):
     ev["duplicates"] = duplicates(snp)
     ev["marker"] = marker_chips(snp, ev)
     ev["facts"] = facts(snp, ev, states, chosen, set((weights or {}).get("active_states", [])))
-    ev["effects"] = effect_rows(snp)
+    ev["effects"] = effect_rows(snp, weights)
     ev["shown_only"] = any(f[3] in SHOWN_ONLY for f in ev["facts"])
     ev["caveats"] = caveats(snp, ev)
     ev["details"] = details(snp)
@@ -535,8 +535,9 @@ CHROMATIN_TERMS = ("active", "active_elsewhere", "weak")  # their blocks say wha
 def score_parts(snp, states=None, chosen=(), weights=None):
     """The evidence terms that count, largest first, for the score blocks: [(label, weight, colour, full text)] with
     labels as short as the key facts' chips: 'active in 5/27' (of the chosen conditions), 'weak in 3/27', 'missense',
-    'conserved', '5′ UTR', 'Ensembl enhancer'; the full text (conditions, protein change) on hover. A chromatin block
-    has the colour of its strongest state there, as in the tiles."""
+    'conserved', '5′ UTR', 'Ensembl enhancer', 'effect' (a predicted allele effect: short enough for a 1-point block);
+    the full text (conditions, protein change, the model) on hover. A chromatin block has the colour of its strongest
+    state there, as in the tiles; an effect's, the direction of its largest change."""
     g, fired, states = snp.get, snp.get("tier_terms") or [], states or {}
     raw = [x for x in (g("tier_evidence") or "").split("; ") if x]
     raw = raw if len(raw) == len(fired) else [""] * len(fired)
@@ -544,20 +545,33 @@ def score_parts(snp, states=None, chosen=(), weights=None):
     out = []
     for (t, r), (text, w) in zip([(t, r) for t, r in zip(fired, raw) if t["weight"]], results.tier_parts(g)):
         k = t["term"]
+        effect = effect_colour(snp, k)  # a score layer or set (the ChromBPNet models): None for the other terms
         n = sum(states[c] in (weights or {}).get(f"{k}_states", ()) for c in among)
         label = (f"{k} in {n}/{len(among)}" if k in ("active", "weak") and among else
                  results.CONSEQUENCES.get(g("coding_consequence") or "") or "CDS" if k == "coding" else
                  results.CLASS_LABELS.get(g("region_class")) or "UTR" if k == "utr" else
-                 f"Ensembl {(g('regbuild_type') or '').replace('_', ' ')}".strip() if k == "regbuild" else SCORE_LABELS.get(k, k))
+                 f"Ensembl {(g('regbuild_type') or '').replace('_', ' ')}".strip() if k == "regbuild" else
+                 "effect" if effect else SCORE_LABELS.get(k, k))
         kind = (weights or {}).get(f"{'active' if k == 'active_elsewhere' else k}_states", ())
         where = [c for c in states if c not in among] if k == "active_elsewhere" else among
         found = [states[c] for c in where if states[c] in kind] if k in CHROMATIN_TERMS else []
         state = locus_svg.strongest(found) if found else None  # its strongest state, coloured as in the tiles
         tip = (f"{k.replace('_', ' ')}" + (f" ({state.replace('_', ' ')})" if state else "") + f": {conditions_text(r.partition(': ')[2])}"
                if k in CHROMATIN_TERMS and r else text)
-        colour = palette.state(state)[0] if state else locus_svg._colour(locus_svg.TERMS.get(k, (palette.GREY[500], k))[0])
+        colour = palette.state(state)[0] if state else effect or locus_svg._colour(locus_svg.TERMS.get(k, (palette.GREY[500], k))[0])
         out.append((label, t["weight"], colour, f"{tip} +{w}"))
     return sorted(out, key=lambda p: -p[1])
+
+
+def effect_colour(snp, term):
+    """The colour of a score term's block (a score layer, or a set of models such as the 14 ChromBPNet models): the
+    direction of the largest predicted change among its models (palette.EFFECTS: up red, down blue); None for any other
+    term."""
+    labels = {m["name"]: m["label"] for m in jobs.score_models()}
+    scores = [s for s in results.row_scores(snp) if s.get("effect") and (s.get("layer") == term or s.get("label") == labels.get(term))]
+    if not scores:
+        return None
+    return palette.EFFECTS["up" if max(scores, key=lambda s: abs(s["effect"]))["effect"] > 0 else "down"]
 
 
 def conditions_text(items):
@@ -570,7 +584,9 @@ def conditions_text(items):
 
 
 FACT_ORDER = ("gene", "region", "gwas", "known", "chromatin", "summit", "pike", "molqtl", "scores")
-SHOWN_ONLY = ("summit", "pike", "molqtl", "scores")  # card.html lists these apart: shown, never counted in a tier
+SHOWN_ONLY = ("summit", "pike", "molqtl", "scores")  # card.html lists these apart, after the facts: what the rules in use
+# leave out (summit, pike where something is constrained, molQTL), and the predicted allele effects, whose block in the
+# score says when they count
 
 
 def chip(text, cls="", tip="", key="", url=None):
@@ -580,7 +596,7 @@ def chip(text, cls="", tip="", key="", url=None):
 
 def ordered(chips):
     """The key facts by group: the SNP (gene, region), then its evidence (GWAS, known locus, chromatin), then what is shown
-    and not counted (summit, pike, molQTL, variant scores).
+    apart (summit, pike, molQTL, variant scores).
     How it would work as a marker sits in the As a marker header (marker_chips)."""
     return sorted(chips, key=lambda c: FACT_ORDER.index(c[3]) if c[3] in FACT_ORDER else len(FACT_ORDER))
 
@@ -633,11 +649,12 @@ def facts(snp, ev, states, chosen, active_states):
     return ordered(out)
 
 
-def effect_rows(snp):
+def effect_rows(snp, weights=None):
     """The card's table of a set's models for this SNP (G, 2026-12-07: all 14 ChromBPNet models on the card, read from
     the release at once; the Predict button runs them for the fold models and the profiles): [{name, family, rows:
-    [{group, sep, short, arrow, size, dir, p, sig, rank, in_peak, tip}]}] for each set that scored the SNP, the rows in
-    the models' order, a thin line above the first of each group (tissues, head kidney, embryo stages)."""
+    [{group, sep, short, arrow, size, dir, p, sig, rank, in_peak, tip}], rule}] for each set that scored the SNP, the
+    rows in the models' order, a thin line above the first of each group (tissues, head kidney, embryo stages); rule: how
+    the job's tier rules (`weights`) count the set (results.score_rule)."""
     out = []
     for layer, group in results.score_groups(results.row_scores(snp)):
         if len(group) < 2 or all(x["score"] is None for x in group):
@@ -659,7 +676,7 @@ def effect_rows(snp):
                                 + ("; inside the model's own training peaks" if x.get("in_peak") else
                                    "; outside the model's own training peaks, where its predictions mean less" if x.get("in_peak") is False else "")})
             above = x.get("group")
-        out.append({"name": layer, "family": results.family(group), "rows": rows})
+        out.append({"name": layer, "family": results.family(group), "rows": rows, "rule": results.score_rule(weights, layer)})
     return out
 
 

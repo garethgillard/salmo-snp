@@ -48,7 +48,7 @@ TERMS = [  # (term, label, what counts, the release layer it needs, group): the 
     ("motif", "TF motif", "In a robust ATAC peak, one allele matches a JASPAR motif and the other doesn't", "motif", 3),
     ("molqtl", "molQTL lead", "A caQTL or eQTL lead SNP of the 12 AQUA-FAANG fish (nf-RASQUAL)", "molqtl", 3),
 ]
-LABELS = {t: label for t, label, _, _, _ in TERMS}
+LABELS = {t: label for t, label, _, _, _ in TERMS} | {"chrombpnet": "ChromBPNet, any model"}  # a set of score models
 
 
 def standard():
@@ -90,6 +90,10 @@ def compose(given):
     problems = [f"unknown block '{k}' (mistyped? the blocks your rules can set are {', '.join(SCORING)}, and the focus)"
                 for k in given if k not in snpscore.score.BLOCKS]
     rules = {**base, **{k: given[k] for k in SCORING if k in given}}
+    if isinstance(given.get("weights"), dict) and "variant_scores" not in given and isinstance(rules.get("variant_scores"), dict):
+        # weights without score rules (a file, or rules kept from before a score layer counted): the standard's rules
+        # only for the score layers they weigh
+        rules["variant_scores"] = {n: r for n, r in rules["variant_scores"].items() if n in given["weights"]}
     if focus is not None:
         if isinstance(focus, list) and all(isinstance(x, str) for x in focus):
             rules["presets"] = {**(base.get("presets") or {}), "all": list(focus)}
@@ -141,12 +145,29 @@ def changes(rules, base=None):
         out.append("chromatin states")
     if base.get("summit") != rules.get("summit"):
         out.append("summit rule")
-    if (base.get("variant_scores") or {}) != (rules.get("variant_scores") or {}):
-        out.append("score percentiles")
+    bs, rs = score_rules(base), score_rules(rules)  # a layer's weight going on or off is said above
+    out += [f"{LABELS.get(n, n.replace('_', ' '))} from {rule_text(bs[n])} → {rule_text(rs[n])}" for n in rs if n in bs and bs[n] != rs[n]]
     focus = ((rules.get("presets") or {}).get("all") or [])
     if focus != ((base.get("presets") or {}).get("all") or []):
         out.insert(0, "focus: " + (jobs.focus_text(focus) or "every condition"))
     return out
+
+
+def score_rules(rules):
+    """{score layer: (percentile, min_score)} of the score layers that count (a weight above 0), however each rule is
+    written (0.99, {percentile: 0.99}, {percentile: 0.99, min_score: null}), so that the same rules compare equal."""
+    w = rules.get("weights") if isinstance(rules.get("weights"), dict) else {}
+    given = rules.get("variant_scores") if isinstance(rules.get("variant_scores"), dict) else {}
+    return {n: (r.get("percentile"), r.get("min_score")) if isinstance(r, dict) else (r, None)
+            for n, r in given.items() if w.get(n)}
+
+
+def rule_text(rule):
+    """'a change of 0.5', 'a rank of 0.99', 'a change of 0.5 and a rank of 0.9': a score layer's rule, as the mixer
+    sets it."""
+    percentile, least = rule
+    said = ([f"a change of {least:g}"] if least is not None else []) + ([f"a rank of {percentile:g}"] if percentile is not None else [])
+    return " and ".join(said) or "any score"
 
 
 def text(rules):
@@ -225,8 +246,11 @@ def mixer(d=None, key=None):
     base = standard()
     groups = [(title, [(t, label, why, False) for t, label, why, layer, g in TERMS if g == i and layer in names])
               for i, title in enumerate(GROUPS)]
-    groups[-1][1].extend((n, label, f"{label}: counts for SNPs at or above the percentile set under its slider", True)
-                         for n, label in jobs.score_layers(d))
+    groups[-1][1].extend(  # a set of models first (counted once when any of them meets its rule), then each model alone
+        [(n, LABELS.get(n, f"{label}, any model"), f"{label}: counts once for a SNP when any of its {k} models predicts at "
+          "least the change set under the slider (and the rank, if one is set)", True) for n, label, k in jobs.score_sets(d)]
+        + [(n, label, f"{label} alone: counts for SNPs from the change and rank set under its slider", True)
+           for n, label in jobs.score_layers(d)])
     focus_on = ((current or {}).get("presets") or {}).get("all") or []
     return {"groups": [(title, sliders) for title, sliders in groups if sliders],
             "focus": jobs.focus_controls(release, focus_on),  # tissues, maturity and sex (G, 2026-11-28)

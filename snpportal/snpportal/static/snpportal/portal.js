@@ -895,6 +895,10 @@
     Object.keys(Object.assign({}, sw, rw)).forEach(function (t) {
       if ((sw[t] || 0) !== (rw[t] || 0)) out.push((label[t] || t.replace(/_/g, " ")) + " " + (sw[t] || 0) + " → " + (rw[t] || 0));
     });
+    var sv = standard.variant_scores || {}, rv = r.variant_scores || {};
+    Object.keys(rv).forEach(function (t) {  // a score layer counted by both, from another change or rank (rules.score_rules)
+      if ((sw[t] || 0) && (rw[t] || 0) && ruleOf(sv[t]) !== ruleOf(rv[t])) out.push((label[t] || t.replace(/_/g, " ")) + " from another change or rank");
+    });
     if (r.tiers && String(standard.tiers) !== String(r.tiers)) out.push("score bands from " + r.tiers.join("/"));
     ["active_states", "weak_states"].some(function (k) {
       var differ = String((standard[k] || []).slice().sort()) !== String((r[k] || []).slice().sort());
@@ -902,6 +906,10 @@
       return differ;
     });
     return out;
+  }
+  function ruleOf(x) {  // a score layer's rule, however written: 'percentile/min_score'
+    x = x == null ? {} : typeof x === "object" ? x : {percentile: x};
+    return (x.percentile == null ? "" : x.percentile) + "/" + (x.min_score == null ? "" : x.min_score);
   }
   function focusNames(prefixes) {  // the tissues a focus ticks, by their labels, with its maturity and sex
     if (!prefixes || !prefixes.length) return "every condition";
@@ -1037,8 +1045,9 @@
   function changed() {  // mark the channels off the standard, say how many, and ask what the faders would do
     var r = read(), sw = standard.weights || {};
     box.querySelectorAll("[data-term]").forEach(function (ch) {
-      var t = ch.getAttribute("data-term");
-      ch.classList.toggle("sp-ch-changed", (r.weights[t] || 0) !== (sw[t] || 0));
+      var t = ch.getAttribute("data-term"), sv = standard.variant_scores || {}, rv = r.variant_scores || {};
+      ch.classList.toggle("sp-ch-changed", (r.weights[t] || 0) !== (sw[t] || 0) ||
+        (!!ch.querySelector("[data-min-score]") && !!(sw[t] || 0) && !!(r.weights[t] || 0) && ruleOf(sv[t]) !== ruleOf(rv[t])));
     });
     var cuts = r.tiers || standard.tiers || [5, 3, 1], label = bands(cuts);
     box.querySelectorAll("[data-cut]").forEach(function (ch) {
