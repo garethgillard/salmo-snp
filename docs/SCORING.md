@@ -412,6 +412,68 @@ condition's peaks.
   or more) has weight 0. It needs evidence at the base to be judged: allelic imbalance in the 12 fish, and the
   ChromBPNet effects. DECISIONS #58.
 
+### ChromBPNet allele effects: the test (2026-12-08)
+
+G's rule (DECISIONS #53): ChromBPNet counts once it passes a test among SNPs inside peaks, then 1 point from a least
+change of |log2 FC| 0.2. Release 2026-12-07 has the 14 models' scores of the 1,581,477 public SNPs inside a training
+peak of any model. The test takes the 262,088 pool SNPs that are both inside a robust peak and scored, so leads and
+controls are alike in being in a peak. The strata also split by peak strength (the rank quarter of the nearest summit
+within 50 bp, else farther), because the models predict larger effects near strong summits (below), which is also
+where a caQTL is easiest to find in 12 fish. The effects are the held-out fold's (the fold model that never saw the
+SNP's chromosome; DECISIONS #82), from each model's scores on salmobase; a tier rule would read the release's mean of
+the five folds, shown in its own rows. Positives: leads with a feature of BF < 0.1, 152 eQTL and 288 caQTL leads
+inside peaks. Designs S and T as above; Mantel-Haenszel odds ratios with 95% intervals.
+
+| Evidence in any of the 14 models | eQTL leads, S | eQTL leads, T | caQTL leads, S | caQTL leads, T |
+|---|---|---|---|---|
+| \|log2 FC\| >= 0.2 (the least change G set) | 1.13 (0.72-1.77) | 1.05 (0.67-1.64) | 1.16 (0.84-1.60) | 1.04 (0.76-1.44) |
+| p < 0.01 | 1.23 (0.77-1.97) | 1.12 (0.70-1.80) | 1.35 (0.97-1.87) | 1.20 (0.86-1.66) |
+| \|log2 FC\| >= 0.2 and p < 0.01 in one model | 1.36 (0.84-2.22) | 1.25 (0.76-2.03) | 1.26 (0.88-1.80) | 1.13 (0.79-1.62) |
+| \|log2 FC\| >= 0.5 | 0.51 (0.07-3.69) | 0.47 (0.07-3.47) | 2.75 (1.49-5.08) | 2.53 (1.36-4.68) |
+| Mean of five: \|log2 FC\| >= 0.2 | 0.49 (0.22-1.12) | 0.45 (0.20-1.01) | 1.44 (0.99-2.09) | 1.30 (0.89-1.89) |
+| Mean of five: \|log2 FC\| >= 0.2 and p < 0.01 in one model | 0.28 (0.07-1.11) | 0.25 (0.06-1.00) | 1.65 (1.07-2.56) | 1.45 (0.93-2.25) |
+| Mean of five: \|log2 FC\| >= 0.5 | none of 152 (1 expected) | | 3.95 (2.01-7.80) | 3.37 (1.70-6.67) |
+| An active state, for comparison (no strength strata) | 1.43 (1.02-2.00) | 1.35 (0.96-1.89) | 1.69 (1.32-2.18) | 1.60 (1.24-2.05) |
+
+Leads with it, e.g.: |log2 FC| >= 0.2, 23 of 152 eQTL leads (15.1%; matched controls 13.6%); mean of five >= 0.5, 9
+of 288 caQTL leads (3.1%; controls 0.8%). Graded by the largest held-out change, against below 0.05 (no strength
+strata), caQTL leads: 0.05-0.1 1.19, 0.1-0.2 1.40, 0.2-0.5 1.26, from 0.5 3.70 (1.91-7.18); eQTL leads 0.95, 1.26,
+1.28, 0.56 (one lead), each interval spanning 1. The tissue's own model at eQTL leads of that tissue: 0 to 2 leads
+each, too few to read.
+
+Direction, at caQTL leads: does the sign of the predicted change agree with the lead's allelic ratio pi?
+
+| Held-out \|log2 FC\| | Its tissue's model | The strongest of the 14 |
+|---|---|---|
+| below 0.2 | 0.50 (145 of 292) | 0.50 (131 of 260) |
+| 0.2 or more | 0.76 (0.55-0.89; 16 of 21) | 0.68 (0.55-0.79; 36 of 53) |
+
+ATAC summits (DECISIONS #58): the share of in-peak SNPs with a held-out change of 0.2 or more falls with the distance
+to the summit (within 25 bp 20.8%, 25-50 bp 15.9%, 50-100 bp 11.8%, 100-200 bp 7.4%, 200-500 bp 7.8%) and rises
+with its rank (within 50 bp, by quarter: 13.2, 15.5, 18.9 and 25.7%); under the rule 25.7% against 13.6% of all
+in-peak SNPs.
+
+What the data support:
+- **At eQTL leads ChromBPNet adds nothing measurable inside peaks,** at any size or p-value, and with the mean of five
+  if anything less than controls (6 and 2 leads; within chance across the 40 or so ratios here). An active state,
+  for comparison, gives 1.35 to 1.43. On the test that set the other weights, the rule as set (0.2) is not passed.
+- **caQTL leads support large effects,** from 0.5 2.5 to 2.8 times on the held-out fold and 3.4 to 4.0 on the mean
+  of five, with the peak and its strength held fixed, and the direction of effects from 0.2 (68 to 76% agree,
+  against 50% below). caQTLs are what the models predict, and are not circular for them: the models see only the
+  reference sequence. At 0.2 the size alone is not clear (1.04 to 1.16
+  held-out, 1.30 to 1.44 on the mean).
+- **How many SNPs a rule reaches** (the release's means, any model): from 0.2, 42,102 pool SNPs (1.23%), 26,037 of
+  them up a tier; from 0.5, 3,769 (0.11%), 2,250 up a tier (524 to tier 1). 0.5 was 26 of 88,344 SNPs with the gill
+  model alone (#53), which is why G lowered it.
+- **The models and the summit rule agree on where effects are,** partly by construction: the models learned from the
+  same ATAC signal. At caQTL leads the rule's 1.6 holds with the ChromBPNet evidence fixed (1.57; 1.62 in T), at eQTL
+  leads the rule still shows nothing (0.80). Per-site allelic imbalance, the other half of #58's condition, is with
+  the ChromBPNet chat; its own benchmark gives direction agreement at significant sites of 0.62 (brain) and 0.70
+  (liver), 0.80 and 0.89 in the quarter of largest effects.
+- **pi is the share of the alt allele.** The models' directions agree with the caQTL leads only if it is (36 of 53 at
+  large effects; were it the reference allele's, 17 of 53), which answers DECISIONS #13's question for the caQTL
+  rows; the eQTL rows come from the same tool.
+
 ### What a user can customise today
 
 From an audit of the code and demonstrations on a copy of the release (2026-11-22):
@@ -449,7 +511,7 @@ adds given the layers already there.
 
 | Layer | What it adds | Effort | Status |
 |---|---|---|---|
-| ChromBPNet allele effects, per condition | Evidence at the base: the kind that orders SNPs inside a peak or locus | Running on Orion (docs/CHROMBPNET.md) | Good test results so far (G, 2026-11-24) |
+| ChromBPNet allele effects, per condition | Evidence at the base: the kind that orders SNPs inside a peak or locus | Built: 14 models, release 2026-12-07 (docs/CHROMBPNET.md) | Tested 2026-12-08 (section 6): nothing at eQTL leads; caQTL leads support effects from 0.5 and their direction; the weight G's (#53) |
 | Allelic imbalance in the 12 fish's ATAC and RNA reads | Measured, variant-level evidence, and a truth set for everything else | A by-product of the ChromBPNet evaluation on Orion | To ask of the Orion repository |
 | Conservation with pike (salmon-trout-pike alignment) | Broad conservation for 16% of SNPs; 1.6 to 1.9 at eQTL leads | Small: one 90 MB track on salmobase | Built 2026-11-24 (layer `pike`, salmon and trout; weight 0); in the data with the next release; DECISIONS #54 |
 | A missense effect score for coding SNPs | Separates damaging from harmless protein changes; coding is the one class both truth sets support, and all of it scores alike today | A protein language model on one GPU on Orion for a few hours, SIFT 4G as the cross-check | Planned: [MISSENSE.md](MISSENSE.md); DECISIONS #59 |

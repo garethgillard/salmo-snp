@@ -248,6 +248,10 @@ time, to stay inside the usage allowance). The research is done: [SCORING.md](SC
       (2026-11-26), and the uniform prior is shown beside it; the calibration per tier and the cap wait for S6.
 - [ ] S6 Evidence at the base: the ChromBPNet scores and allelic imbalance in the 12 fish (both from the Orion
       repository, docs/CHROMBPNET.md), tested for what they add among SNPs inside peaks; then a bonus G sets (#53)
+  - [x] The ChromBPNet test (2026-12-08, SCORING.md section 6): the 14 models' held-out effects at 152 eQTL and 288
+        caQTL leads inside peaks, peak strength held fixed. Nothing at eQTL leads; caQTL leads support changes
+        from 0.5 and the direction from 0.2. G to choose the bonus (#53: Claude recommends 1 point from 0.5);
+        the summit rule stays 0 until per-site allelic imbalance (#58)
   - [ ] The significance of a ChromBPNet effect (G, 2026-11-29, DECISIONS #80): empirical p-values against a
         dinucleotide-shuffled null, as Marderstein, Kundu et al. 2025 made them with variant-scorer. The request is
         docs/CHROMBPNET.md, "Significance". When the nulls are published, the card's predictions and the score

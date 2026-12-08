@@ -359,7 +359,8 @@ Decided:
   2026-11-20; development = the 5 DevMap stages; one per tissue and `all`); molQTL 0; summit 0 until allelic imbalance
   and the ChromBPNet effects have tested it, then 1 for the rule; ChromBPNet and allelic imbalance 0 until each passes
   a test among SNPs inside peaks, then 1 point from a least change of |log2 FC| 0.2 ("If there's so few snps, we can
-  lower to 0.2"). Distance to the gene start stays a matching variable. SNPs with one tier and score: known locus,
+  lower to 0.2"; tested 2026-12-08, SCORING.md section 6: not passed at 0.2, caQTL leads support 0.5; G to choose,
+  DECISIONS #53). Distance to the gene start stays a matching variable. SNPs with one tier and score: known locus,
   constrained, assay pass, MAF (results.tie_break). The eQTL benchmark is a check, not a calibration; v0.1 needs the
   lower 95% bound of tiers 1-2 at eQTL leads above 1 (`snpscore benchmark` prints the line; the release build stops on
   a fail); a one-tissue molQTL set is scored with that tissue's preset. The GWAS prior's slope is 0.3, the uniform
@@ -532,7 +533,8 @@ Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm
 Open (ask G; all collected with options and recommendations in docs/DECISIONS.md):
 - Everything under Provisional.
 - nf-rasqual tables: found public at github.com/datngu/nf-RASQUAL_paper (lead SNP per feature only; no licence on the repo;
-  redistribution agreed, G 2026-11-10): which significance rule (paper: eigenMT BF < 0.1), which allele does pi refer to?
+  redistribution agreed, G 2026-11-10): which significance rule (paper: eigenMT BF < 0.1), which allele does pi refer to? (The alt allele's
+  share, by the ChromBPNet direction test at caQTL leads, 2026-12-08.)
 - Public AF: the 504-fish panel is mostly Bertolotti 2020 (PRJEB38061) wild/farmed fish plus the 12 AQUA-FAANG fish (hosting
   derived AF agreed, G 2026-11-10): how should the population be described? (docs/RESEARCH.md section 4)
 - Enhancer-CNE source; vetting of the 40-row known-loci catalogue (docs/RESEARCH.md section 2).
