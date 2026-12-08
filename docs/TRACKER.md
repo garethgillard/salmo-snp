@@ -5,7 +5,11 @@ sections after it record what was built (ticked when built and tested), and thei
 Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DECISIONS.md) (ask, don't decide).
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
-## Where things stand (2026-12-07)
+## Where things stand (2026-12-08)
+- **2026-12-08: release atlantic_salmon-Ssal_v3.1-2026-12-07** (built and published on Orion on 2026-12-07; checked
+  here: since 2026-11-26 only `chrombpnet` added, 1,581,477 rows, and `chrombpnet_gill` removed, every other layer
+  and table the same bytes; the pool's tiers as before) is named in serve.py, so the 14 models' precomputed effects
+  show in the Table, on the card and in the Locus browser. Trout stays at rainbow_trout-USDA_OmykA_1.1-2026-11-26.
 - **2026-12-07: the 14 ChromBPNet models' scores** (the salmo-chrombpnet chat's hand-back: every model's scores of
   the 1,581,477 public SNPs in a peak of any model, the mean of five with p-values, on salmobase; checked here: every
   file's sha256, the same SNPs in the same order in all 14, all of them in the release, the READMEs' counts). G: "Proceed
@@ -49,7 +53,7 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
   plot and credible set, and the old regional-plot address redirected to the Locus tab; it was then deleted.
 - **Releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26 are named in
   serve.py** (G, 2026-11-28: "Now we need to add in the latest data that is on salmobase"; built on Orion and
-  published on 2026-11-26: [ORION.md](ORION.md) "The latest build"): G's scoring rules with the `cne` layer, pools with coding consequences, the benchmark's v0.1 check passing (eQTL leads in tiers 1-2:
+  published on 2026-11-26: [ORION.md](ORION.md) "The build of 2026-11-26"): G's scoring rules with the `cne` layer, pools with coding consequences, the benchmark's v0.1 check passing (eQTL leads in tiers 1-2:
   enrichment 1.50, 95% 1.27-1.77) and the release test passing. The card's Predict button runs five ChromBPNet models
   (gill, liver, brain, ovary, testis); only gill has a score layer. `salmo-snp download` takes the pool published
   with a release instead of building one without the genome. **On the NREC demo since 2026-11-28** (G: "OK to merge

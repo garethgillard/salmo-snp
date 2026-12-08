@@ -2,8 +2,9 @@
 
 This brief is for the chat that builds the releases on Orion, NMBU's HPC cluster, over SSH. It starts with the plan
 of the next build and the steps of every build, which is all a build needs. The rest is the record: what G decided,
-what the latest build contains (releases atlantic_salmon-Ssal_v3.1-2026-11-26 and
-rainbow_trout-USDA_OmykA_1.1-2026-11-26, the first with G's scoring rules), how a build runs, what the first builds
+what the latest build contains (release atlantic_salmon-Ssal_v3.1-2026-12-07, the 14 ChromBPNet models) and the one
+before (releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26, the first with G's
+scoring rules), how a build runs, what the first builds
 there found and made (releases 2026-11-24 and trout-2026-11-24), how a release reaches salmobase and the live app,
 and what would make all of it faster. Keep it up to date as the work goes on.
 Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
@@ -13,28 +14,8 @@ Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
 G, 2026-11-25: "From now, the builds will run on orion in a separate orion ssh chat, using a build plan it pulls
 from the repo and serve the data by syncing it to salmobase."
 
-**The plan (G, 2026-12-07: "Proceed as you recommend on all points. Aim to have a deployment on nrec complete. Build
-either in the cloud or on Orion for this").** One release, salmon only: `atlantic_salmon-Ssal_v3.1-<date>` with the
-14 ChromBPNet models as one layer, `chrombpnet`, in the place of `chrombpnet_gill` (layers.yaml; snpdata README "A
-per-variant score"). It cannot be built in a cloud session: the Synchrosmolt parents' file is only here, and salmobase
-has no raw mirror. Rainbow trout has no ChromBPNet scores, so `rainbow_trout-USDA_OmykA_1.1-2026-11-26` stays as it is:
-do not rebuild it.
-- **New inputs:** each model's `scores/chrombpnet_<key>.tsv.gz` (37 MB) and `training_peaks.narrowPeak.gz`, 28 files,
-  from `datafiles/datasets/chrombpnet/AtlanticSalmon/v1/<Model>/` (published 2026-12-03 to 07); fetch reads them from
-  the share (SNPDATA_SALMOBASE) into `data/raw/chrombpnet/`.
-- **Every layer is computed again:** build.py changed (the new reader), so `--reuse` copies nothing (it compares the
-  code); the whole build ran 18 minutes here last time. Each layer but the new one should come out byte for byte as in
-  `atlantic_salmon-Ssal_v3.1-2026-11-26` (a full row order since 2026-11-25), so its `changes since` must name only
-  `chrombpnet` (new) and `chrombpnet_gill` (gone). Anything else: stop and tell G.
-- **Expect:** `chrombpnet: 1581477 rows`, 72 columns, about 216 MB (measured in a cloud session from the same files:
-  46 s on 4 cores). The build stops if the 14 files do not score the same SNPs.
-- **The pool** is built in the job as always: it is new, as the release is (snpscore stays 0.1.0, so the trout pool
-  still fits).
-- **Test** with `prep/orion_test.sbatch atlantic_salmon-Ssal_v3.1-<date> rainbow_trout-USDA_OmykA_1.1-2026-11-26`;
-  **publish** the salmon release only, `MODE=dry` then, with G's go-ahead, `MODE=run bash prep/orion_publish.sh
-  atlantic_salmon-Ssal_v3.1-<date>`.
-- **Hand back** to the cloud chat the version, the `changes since` and summary lines and the test's last line: it names
-  the release in serve.py and runs the NREC deploy (G's go-ahead of 2026-12-07).
+**The plan:** none yet. The last one planned, the 14 ChromBPNet models (G, 2026-12-07), is built and published:
+"The latest build" below.
 
 What else waits for a build, each when G says: the ChromBPNet scores of the other 7.7 million public SNPs (G decides
 whether), the missense run ([MISSENSE.md](MISSENSE.md)), and allelic imbalance in the 12 fish (the tests that decide
@@ -101,7 +82,27 @@ snpportal/deploy/publish_image.sh 0.1.0`; SALMOBASE.md "Working from Orion") and
   version), so Orion fetches everything fresh, which takes minutes there, and takes from the Mac only what is not
   online: the Synchrosmolt VCF. One command builds a release: `bash prep/build_release.sh <species> <version>`.
 
-## The latest build: releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26
+## The latest build: release atlantic_salmon-Ssal_v3.1-2026-12-07
+
+The plan of 2026-12-07 (G: "Proceed as you recommend on all points. Aim to have a deployment on nrec complete. Build
+either in the cloud or on Orion for this"): one release, salmon only, with the 14 ChromBPNet models as one layer,
+`chrombpnet` (layers.yaml; snpdata README "Several models' scores of the same variants"), in the place of
+`chrombpnet_gill`. It could not be built in a cloud session (the Synchrosmolt parents' file is only on Orion, and
+salmobase has no raw mirror). Rainbow trout has no ChromBPNet scores, so `rainbow_trout-USDA_OmykA_1.1-2026-11-26`
+stays. Built on Orion from main 8b8f9ff and published on 2026-12-07; serve.py names it since 2026-12-08.
+
+**The result**, checked from a cloud session on the published files (2026-12-08):
+- `snpscore diff` against `atlantic_salmon-Ssal_v3.1-2026-11-26`: `layer added: chrombpnet (1,581,477 rows)` and `layer
+  removed: chrombpnet_gill`, nothing else. Every other layer and table has the same sha256: the same code for them,
+  the same inputs and DuckDB 2.0.1.
+- `chrombpnet`: 1,581,477 rows, 72 columns, 216 MB, byte for byte the layer built in a cloud session from the same 28
+  files (with which a 5M-SNP list scored in 795 s and 2.16 GB at the portal's 2 GB).
+- The pool: 3,436,671 sites in tiers 1-4 of 0.98 / 5.03 / 19.25 / 74.74%, as in 2026-11-26 (the rules did not
+  change), now written with zstd; it fits snpscore 0.1.0.
+- `salmo-snp download` took `chrombpnet.parquet`, the manifest and the pool, and copied the 36 unchanged files from
+  2026-11-26, every file matching SHA256SUMS. A portal on it passed `tools/smoke.sh`, every salmon example scored.
+
+## The build of 2026-11-26: releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26
 
 The plan of 2026-11-26 (G's scoring decisions), built on Orion and published on salmobase that evening
 (`releases/latest.json` names the salmon release; the pools were written at 22:11 and 22:16 GMT). The code names both
