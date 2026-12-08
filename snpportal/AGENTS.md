@@ -12,8 +12,10 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   results stay until deleted and the Score, Help, Design panel and Run locally pages say they are on this computer.
 - The public demo (no password) on an NREC VM, https://158.39.75.9/snp/ (G, 2026-10-12): gunicorn behind Caddy, results
   kept 30 days (G, 2026-11-26). Code goes there only when G says so (G, 2026-11-06; ../AGENTS.md "Deploying the NREC demo"): the
-  manual `deploy` workflow runs the tests, then `deploy/update.sh` on the VM, and sends a public pool built on GitHub's
-  runner when the VM's is stale (README "Deploying the demo"); merging to main deploys nothing. A new data release goes up with `bash deploy/nrec.sh nrec
+  manual `deploy` workflow runs the tests, then `deploy/update.sh` on the VM; a stale public pool is replaced by the
+  one published beside its release on salmobase when that fits (`deploy/species.sh`; G, 2026-12-08: the Orion chat
+  publishes them), else the workflow sends one built on GitHub's runner, about 40 minutes a species (README
+  "Deploying the demo"); merging to main deploys nothing. A new data release goes up with `bash deploy/nrec.sh nrec
   158.39.75.9 158-39-75-9.sslip.io`, which needs G's Mac (the VM's SSH key and the release folder); always pass the IP
   address, as the script rewrites the Caddy sites and allowed hosts from the names it is given.
 - salmobase, being prepared (G, 2026-11-25; ../docs/SALMOBASE.md is the brief for the chat on Orion, which installs

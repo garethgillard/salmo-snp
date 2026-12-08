@@ -12,8 +12,11 @@
 #                                which builds the release from the public sources on GitHub's runner. Replaces the
 #                                release if the VM has it.
 #   species.sh cleanup          only the cleanup below.
-# The pool comes with the release, as the VM's 2 GB RAM can't build it. Nothing here stops a deploy: a release that
-# can't be fetched is reported and the portal keeps the species it has.
+# The pool comes with the release, as the VM's 2 GB RAM can't build it. After a change to weights.yaml or snpscore a
+# named release's pool is stale: it is replaced by the one published beside the release when that fits the code
+# installed here and has all its sites (the Orion chat publishes them; G, 2026-12-08), else the deploy workflow
+# builds one (update.sh names each still stale). Nothing here stops a deploy: a release that can't be fetched is
+# reported and the portal keeps the species it has.
 # Only what changed is fetched: a file that a release here already holds with the same sha256 (most layers, from one
 # release to the next) is copied from it, and a genome file here with the manifest's sha256 is kept.
 # Cleanup (G, 2026-11-25), before and after fetching: a release in /srv/snpportal/releases/ that this code no longer
@@ -77,6 +80,45 @@ PY
 }
 
 sha() { sha256sum < "$1" | cut -d' ' -f1; }
+
+fits() {  # <folder> <version>: the pool there (background.json, and pool.parquet once fetched) was made for release
+  # <version> with the rules and snpscore installed here, and has every one of its sites
+  "$ROOT/venv/bin/python" - "$1" "$2" <<'PY'
+import json, sys
+from pathlib import Path
+from snpscore.pool import fits
+folder = Path(sys.argv[1])
+made = json.loads((folder / "background.json").read_text())
+ok = fits(made, sys.argv[2])
+if ok and (folder / "pool.parquet").exists():
+    import duckdb
+    from snpscore.formats import lit
+    rows = duckdb.connect().execute(f"SELECT count(*) FROM read_parquet({lit(folder / 'pool.parquet')})").fetchall()
+    ok = rows[0][0] == made.get("n_sites")
+sys.exit(not ok)
+PY
+}
+
+take_pool() {  # <release folder> <version>: its stale pool replaced by the one published beside the release, if it fits
+  local r=$1 v=$2 new base=$DATA_URL/releases/$2/pool
+  [ "$(df -Pk "$r" | awk 'NR == 2 { print $4 }')" -gt 1000000 ] ||
+    { echo "the public pool of $v was not fetched: under 1 GB free on the VM" >&2; return; }
+  new=$(mktemp -d "$r/.pool-XXXXXX")
+  if curl -fsSL --retry 3 -o "$new/background.json" "$base/background.json" 2>/dev/null && fits "$new" "$v" 2>/dev/null &&
+     curl -fsSL --retry 3 -o "$new/pool.parquet" "$base/pool.parquet" && fits "$new" "$v"; then
+    chmod 755 "$new" && chmod 644 "$new"/*
+    rm -rf "$r/pool.previous"
+    [ ! -d "$r/pool" ] || mv "$r/pool" "$r/pool.previous"
+    if mv "$new" "$r/pool"; then
+      rm -rf "$r/pool.previous"
+      echo "public pool of $v taken from $base"
+      return
+    fi
+    [ ! -d "$r/pool.previous" ] || mv "$r/pool.previous" "$r/pool"
+  fi
+  rm -rf "$new"
+  echo "the public pool of $v is stale, and none published fits this code: the deploy workflow builds one" >&2
+}
 
 held() {  # the file with sha256 $1 in a release that is here (by its SHA256SUMS, then checked), or nothing
   local sums f
@@ -174,6 +216,13 @@ for ext in ("", ".fai", ".gzi"):
     install_site "$T" "$v"
   ) && echo "release $v fetched" || echo "release $v could not be fetched from $DATA_URL (is it published?)" >&2
   rm -rf "$T"
+done
+for v in $(named); do  # a stale pool (new rules or snpscore): the one published beside the release, when it fits
+  r=$ROOT/releases/$v
+  [ "$(version_of "$ROOT/release")" = "$v" ] && r=$ROOT/release
+  [ -f "$r/manifest.json" ] || continue
+  "$ROOT/venv/bin/python" -c 'import sys; from snpscore.pool import stale; sys.exit(not stale(sys.argv[1]))' "$r" &&
+    take_pool "$r" "$v"
 done
 cleanup  # and the release just replaced, when nothing was made with it
 exit 0
