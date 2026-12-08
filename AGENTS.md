@@ -373,9 +373,10 @@ Decided:
   (DECISIONS #76). The checkout's deploy stays the default and the fallback until the first image deploy passes its
   smoke test; it needs Docker on the VM (`DOCKER=1 bash deploy/nrec.sh`, once, from G's Mac) and a published image.
 - The latest data on salmobase (G, 2026-11-28: "Now we need to add in the latest data that is on salmobase"): serve.py
-  names releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26 (built on Orion
-  on 2026-11-26 with G's scoring rules: the `cne` layer, pools with coding consequences; docs/ORION.md "The latest
-  build"), and lib/models.yaml the ChromBPNet brain, ovary and testis models (salmobase, 2026-11-27 and 28), so the
+  names releases atlantic_salmon-Ssal_v3.1-2026-11-26 (until 2026-12-08: the 14 ChromBPNet models, below) and
+  rainbow_trout-USDA_OmykA_1.1-2026-11-26 (built on Orion
+  on 2026-11-26 with G's scoring rules: the `cne` layer, pools with coding consequences; docs/ORION.md "The build
+  of 2026-11-26"), and lib/models.yaml the ChromBPNet brain, ovary and testis models (salmobase, 2026-11-27 and 28), so the
   card's Predict button runs five. None of the new models has a score file yet, so none is a release layer.
   `salmo-snp download` takes the pool published with a release when it fits the rules in use, and builds one with
   the genome only otherwise.
@@ -424,7 +425,9 @@ Decided:
   stages one click away), its ticks pale where p >= 0.01 and hollow outside the model's own training peaks (the
   layer's `<key>_in_peak`). A combined layer is computed by the portal, not stored; the models' training peaks are
   not tracks (AQUA-FAANG's ATAC peaks are). The other 7.7 million SNPs show 'not scored' (Predict runs any SNP).
-  The release is built on Orion (its Synchrosmolt input is only there; docs/ORION.md "The next build"). DECISIONS #83-#86.
+  The release is built on Orion (its Synchrosmolt input is only there): atlantic_salmon-Ssal_v3.1-2026-12-07,
+  published on 2026-12-07 and named in serve.py since 2026-12-08 (since 2026-11-26 only `chrombpnet` added and
+  `chrombpnet_gill` removed; docs/ORION.md "The latest build"). DECISIONS #83-#86.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.

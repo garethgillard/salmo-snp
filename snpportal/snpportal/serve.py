@@ -25,7 +25,7 @@ from pathlib import Path
 
 # The data releases this version of the code expects: RELEASE, the default species' (Atlantic salmon), and one per
 # species, the species bar's. One line each: deploy/nrec.sh, deploy/species.sh and the deploy workflow read them with sed.
-RELEASE = "atlantic_salmon-Ssal_v3.1-2026-11-26"
+RELEASE = "atlantic_salmon-Ssal_v3.1-2026-12-07"
 RELEASES = {"atlantic_salmon": RELEASE, "rainbow_trout": "rainbow_trout-USDA_OmykA_1.1-2026-11-26"}
 # where the data is published (salmobase, G 2026-11-24: releases/<version>/ and releases/latest.json); a copy elsewhere
 # (a mirror, a share) with SALMO_SNP_DATA_URL or `salmo-snp download --from`
