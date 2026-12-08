@@ -359,7 +359,7 @@ Decided:
   2026-11-20; development = the 5 DevMap stages; one per tissue and `all`); molQTL 0; summit 0 until allelic imbalance
   and the ChromBPNet effects have tested it, then 1 for the rule; ChromBPNet and allelic imbalance 0 until each passes
   a test among SNPs inside peaks, then 1 point from a least change of |log2 FC| 0.2 ("If there's so few snps, we can
-  lower to 0.2"). Distance to the gene start stays a matching variable. SNPs with one tier and score: known locus,
+  lower to 0.2"; ChromBPNet and summit changed after their test: "ChromBPNet counted", 2026-12-08, below). Distance to the gene start stays a matching variable. SNPs with one tier and score: known locus,
   constrained, assay pass, MAF (results.tie_break). The eQTL benchmark is a check, not a calibration; v0.1 needs the
   lower 95% bound of tiers 1-2 at eQTL leads above 1 (`snpscore benchmark` prints the line; the release build stops on
   a fail); a one-tissue molQTL set is scored with that tissue's preset. The GWAS prior's slope is 0.3, the uniform
@@ -418,16 +418,36 @@ Decided:
   Build either in the cloud or on Orion for this"): every model's scores of the 1,581,477 public SNPs inside a
   training peak of any model (the mean of five, with its p-value; docs/CHROMBPNET.md) are one release layer,
   `chrombpnet` (format variant_score_set, the models side by side: as 14 layers a job took 10 s and 2.1 GB a million
-  SNPs, as one 1.5 s and 1 GB; 216 MB in the release as decimals), shown and never counted (#33). The Table's Scores
+  SNPs, as one 1.5 s and 1 GB; 216 MB in the release as decimals), shown, and counted since 2026-12-08 (below). The Table's Scores
   column names the strongest model among those with p < 0.01 and how many reach it ('↓ 40% Late somitogenesis · p
   0.00031 · 13 models p < 0.01'); the card lists all 14, p < 0.01 marked and the rest pale, ahead of the Predict
-  button; the Locus browser has a row per model in three groups (the six tissues shown, the head kidney and embryo
-  stages one click away), its ticks pale where p >= 0.01 and hollow outside the model's own training peaks (the
+  button; the Locus browser has a combined row, the strongest model at each SNP by the Table's rule, and opened, a row
+  per model in three groups (G, 2026-12-08: "Make a combined track, like with the other combined tracks ... then have
+  the dropdown show all the model effects"), its ticks pale where p >= 0.01 and hollow outside the model's own training peaks (the
   layer's `<key>_in_peak`). A combined layer is computed by the portal, not stored; the models' training peaks are
   not tracks (AQUA-FAANG's ATAC peaks are). The other 7.7 million SNPs show 'not scored' (Predict runs any SNP).
   The release is built on Orion (its Synchrosmolt input is only there): atlantic_salmon-Ssal_v3.1-2026-12-07,
   published on 2026-12-07 and named in serve.py since 2026-12-08 (since 2026-11-26 only `chrombpnet` added and
   `chrombpnet_gill` removed; docs/ORION.md "The latest build"). DECISIONS #83-#86.
+- ChromBPNet counted (G, 2026-12-08, on the test among SNPs inside peaks, docs/SCORING.md section 6: "Don't worry
+  about the previous rules, Go with 0.5 or whatever you recommend makes the most sense given our results now from
+  testing, merge it and deploy to NREC"): Claude's recommendation, 1 point when any of the 14 models predicts a change
+  of |log2 FC| 0.5 or more (the release's mean of five), once however many models do, whatever the rank or p-value
+  (weights.yaml `chrombpnet: 1`, `variant_scores: {chrombpnet: {min_score: 0.5}}`; the rule for a set of models is
+  snpscore's, `score.scored`: `tier_evidence` 'chrombpnet late_somitogenesis 0.74 (3 of 14 models)'). The test: no
+  support at eQTL leads; caQTL leads 3.4 to 3.9 times their controls from 0.5 and the direction agreeing from 0.2; not
+  passed at 0.2. The pool: 3,769 SNPs (0.11%), 2,250 up a tier. Only SNPs the layer scored can have it (a SNP without
+  alleles at a scored site takes the site's values; an SV never has it, so a 1-bp SV now differs from a SNP there by
+  this term); what Predict shows for any SNP is never counted. summit stays 0 until allelic imbalance tests it (#58).
+  The mixer has a fader for the set ('ChromBPNet, any model') and one per model (each 0 in the standard rules), with
+  the least change and rank of each. DECISIONS #53, #58. The same day G asked for the documentation "to be complete
+  with the chrombpnet data and scoring. Add something about it to the tour as well so it's clear it's there to use":
+  an exception to "Usage documents wait for 1.0" for ChromBPNet (README files, Help's Data and How scores are made
+  and Why these weights, and a tour slide, 'Predicted allele effects'). Then "Can we make sure there is a column for
+  this in the table that we can filter on": the Table's ChromBPNet column (the Scores column, until then off by
+  default) shows by default after Chromatin, sorts by the change it shows, and filters by model, a least change
+  (|log2 FC| 0.2, 0.5 or 1, or scored at all), p < 0.01 and direction, all met by one model; a filter only, like the
+  Chromatin filter: the tiers keep the rule above.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
@@ -531,7 +551,8 @@ Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm
 Open (ask G; all collected with options and recommendations in docs/DECISIONS.md):
 - Everything under Provisional.
 - nf-rasqual tables: found public at github.com/datngu/nf-RASQUAL_paper (lead SNP per feature only; no licence on the repo;
-  redistribution agreed, G 2026-11-10): which significance rule (paper: eigenMT BF < 0.1), which allele does pi refer to?
+  redistribution agreed, G 2026-11-10): which significance rule (paper: eigenMT BF < 0.1), which allele does pi refer to? (The alt allele's
+  share, by the ChromBPNet direction test at caQTL leads, 2026-12-08.)
 - Public AF: the 504-fish panel is mostly Bertolotti 2020 (PRJEB38061) wild/farmed fish plus the 12 AQUA-FAANG fish (hosting
   derived AF agreed, G 2026-11-10): how should the population be described? (docs/RESEARCH.md section 4)
 - Enhancer-CNE source; vetting of the 40-row known-loci catalogue (docs/RESEARCH.md section 2).

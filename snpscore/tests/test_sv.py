@@ -107,7 +107,9 @@ def test_overlap_evidence(release, tmp_path):
 
 def test_one_base_svs_score_as_snps(release, tmp_path):
     # The rule that ties SVs to SNPs: an SV of one base overlaps exactly what a SNP at that base is inside, so the same
-    # positions as SNPs (without alleles) and as 1-bp SVs get the same layers and the same tiers.
+    # positions as SNPs (without alleles) and as 1-bp SVs get the same layers and the same tiers, except a predicted
+    # allele effect (the ChromBPNet term, G 2026-12-08): it is the public variant's at the SNP's position, and an SV has
+    # no alleles (G, 2026-11-24: an SV ignores what needs a base and its alleles).
     sites = [line.split("\t")[:2] for line in (FIXTURE / "snps.vcf").read_text().splitlines() if not line.startswith("#")][::7]
     (tmp_path / "pos.tsv").write_text("chrom\tpos\n" + "".join(f"{c}\t{p}\n" for c, p in sites))
     (tmp_path / "one.tsv").write_text("chrom\tstart\tend\n" + "".join(f"{c}\t{p}\t{p}\n" for c, p in sites))
@@ -117,5 +119,13 @@ def test_one_base_svs_score_as_snps(release, tmp_path):
     same = [c for c in svs[0] if c in snps[0] and not c.startswith("known_") and c not in ("tier_evidence",)]
     assert {"tier", "tier_score", "region_class", "gene_id", "gene_distance", "gerp", "regbuild", "chromatin_Brain_Mature_Male",
             "molqtl", "pike", "summit_distance", "summit_rank"} <= set(same)
+    effects = 0
     for a, b in zip(snps, svs):
-        assert {c: a[c] for c in same} == {c: b[c] for c in same}
+        allele = [t for t in a["tier_terms"] if t["term"] == "chrombpnet"]
+        keep = [c for c in same if not (allele and c in ("tier", "tier_score", "tier_terms"))]
+        assert {c: a[c] for c in keep} == {c: b[c] for c in keep}
+        if allele:
+            effects += 1
+            assert [t for t in a["tier_terms"] if t["term"] != "chrombpnet"] == b["tier_terms"]
+            assert a["tier_score"] - allele[0]["weight"] == b["tier_score"]
+    assert effects >= 1

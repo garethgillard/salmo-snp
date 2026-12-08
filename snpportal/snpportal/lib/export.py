@@ -158,6 +158,23 @@ def _citation_parts(citation):
     return out + [citation[start:]]
 
 
+def series(items):
+    """'a, b and c'."""
+    return ", ".join(items[:-1]) + (" and " if len(items) > 1 else "") + (items[-1] if items else "")
+
+
+def score_rule_text(manifest, name, rule):
+    """'a predicted change of at least 0.5 (|log2 fold change|) in any of the 14 ChromBPNet models, counted once' for a
+    score layer or set that the tier rules count (variant_scores), for the methods paragraph."""
+    layer = next((l for l in manifest.get("layers", []) if l.get("name") == name), {})
+    k = len(layer.get("models") or [])
+    least = (f"a predicted change of at least {rule['min_score']:g} (|log2 fold change|)" if "log2" in (layer.get("description") or "")
+             else f"a score of at least {rule['min_score']:g}") if rule.get("min_score") is not None else "a score"
+    rank = f" ranked at or above the {rule['percentile']:g} quantile" if rule.get("percentile") is not None else ""
+    return (f"{least}{rank} in any of the {k} {layer.get('label') or name} models, counted once" if k
+            else f"{least}{rank} in {layer.get('label') or name}")
+
+
 def methods_text(manifest, weights, preset="all", release_dir=None, finemap=None, sv=False):
     """Paste-ready methods paragraphs (annotation layers, tiers, assay QC; with `finemap`, the GWAS settings used as
     gwas.settings() returns them and gwas.json 'finemap' records them, a loci and fine-mapping paragraph) and the
@@ -179,6 +196,7 @@ def methods_text(manifest, weights, preset="all", release_dir=None, finemap=None
         scores = [l["name"] + (f" ({len(l['models'])} models)" if l.get("models") else "")
                   for l in manifest.get("layers", []) if l.get("format") in ("variant_scores", "variant_score_set")]
         conds = ", ".join(presets.get(preset) or [])
+        counted = [(n, r if isinstance(r, dict) else {"percentile": r}) for n, r in (weights.get("variant_scores") or {}).items() if w.get(n)]
         some = bool(conds) and preset != "all"  # a subset of the conditions; else all of them, so nothing is active elsewhere
         text.append(
             "Each SNP was given a functional tier (1 best to 4) "
@@ -186,16 +204,19 @@ def methods_text(manifest, weights, preset="all", release_dir=None, finemap=None
             f"the weights of the evidence it has: an active chromatin state ({', '.join(weights.get('active_states', []))}) "
             + (f"in a preset condition ({w.get('active')}), active only in other conditions ({w.get('active_elsewhere')}), "
                if some else f"in any condition ({w.get('active')}), ")
-            + f"a weak state ({w.get('weak')}), a CDS change to the protein or of unknown effect ({w.get('coding')}), a "
-            f"synonymous CDS change ({w.get('synonymous', w.get('coding'))}), splice region ({w.get('splice')}), UTR "
-            f"({w.get('utr')}), a GERP constrained element ({w.get('constrained')}) and an Ensembl regulatory feature "
-            f"outside AQUA-FAANG peaks ({w.get('regbuild')})"
-            + (f", and a transcription factor motif changed inside a robust ATAC peak ({w['motif']}: one allele matches a "
-               "JASPAR 2024 vertebrate motif at p < 1e-5 and the other does not, at least 4 bits apart)" if w.get("motif") else "")
+            + series([f"a weak state ({w.get('weak')})", f"a CDS change to the protein or of unknown effect ({w.get('coding')})",
+                      f"a synonymous CDS change ({w.get('synonymous', w.get('coding'))})", f"splice region ({w.get('splice')})",
+                      f"UTR ({w.get('utr')})", "a GERP constrained element" + (" or a conserved non-coding element of pike, once if "
+                      "both" if any(l.get("name") == "cne" for l in manifest.get("layers", [])) else "") + f" ({w.get('constrained')})",
+                      f"an Ensembl regulatory feature outside AQUA-FAANG peaks ({w.get('regbuild')})"]
+                     + ([f"sequence aligned to northern pike where nothing is constrained ({w['pike']})"] if w.get("pike") else [])
+                     + ([f"a transcription factor motif changed inside a robust ATAC peak ({w['motif']}: one allele matches a "
+                         "JASPAR 2024 vertebrate motif at p < 1e-5 and the other does not, at least 4 bits apart)"] if w.get("motif") else [])
+                     + [f"{score_rule_text(manifest, name, rule)} ({w[name]})" for name, rule in counted])
             + "; tiers 1-3 need a score of at least "
             f"{', '.join(str(t) for t in weights.get('tiers', []))}. These rules are PROVISIONAL."
-            + (f" The model predictions ({', '.join(scores)}) are reported beside the tiers and did not count towards "
-               "them." if scores and not weights.get("variant_scores") else ""))
+            + (f" The model predictions ({', '.join(scores)}) are reported beside the tiers"
+               + (", counted as above." if counted else " and did not count towards them.") if scores else ""))
     models = next((l for l in manifest.get("layers", []) if l.get("format") == "gff3_transcripts"), None)
     if models and manifest.get("genome"):
         text.append(

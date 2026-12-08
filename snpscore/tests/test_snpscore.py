@@ -485,7 +485,9 @@ def test_read_snps_keeps_input_order(tmp_path):
 #   by prep/make_fixture_chrombpnet.py) replace `chrombpnet_gill`: chrombpnet and chrombpnet_alleles for the two old
 #   flag columns, 70 columns of the models' values, the gill model's now the mean of five over more SNPs; the other
 #   128 columns, tiers and evidence included, unchanged for every fixture SNP (compared with main's output).
-GOLDEN = "07a33e13696e3d0cc6c48ba7fad98a746a311899090421c084ec6783867a9725"
+#   ChromBPNet counted (G, 2026-12-08): 1 point, once, where any of the 14 models has |log2 FC| >= 0.5: 5 of the 2,519
+#   fixture SNPs gain the term (3 change tier); only tier, tier_score, tier_evidence and tier_terms change.
+GOLDEN = "b8e3c775d0339a67b35c3870af6f063bc60fb57f4cd9ad83a3d30ee119f3bc4f"
 
 
 def test_long_lists_are_written_in_sorted_parts(release, tmp_path, monkeypatch):
@@ -568,7 +570,8 @@ def test_variant_score_layer(tmp_path, monkeypatch):  # I15: a SYNTHETIC per-var
     assert other["synscore"] is False and other["synscore_score"] is None  # outside the scored set: not scored, not 0
     weights = load_weights()  # weight 0 / no percentile: shown, never counted; with G's numbers it counts
     assert "synscore" not in str(last["tier_terms"])
-    weights = {**weights, "variant_scores": {"synscore": 0.9}, "weights": {**weights["weights"], "synscore": 2}}
+    shipped = weights["variant_scores"]  # the ChromBPNet rule (G, 2026-12-08) stays beside the synthetic layer's
+    weights = {**weights, "variant_scores": {**shipped, "synscore": 0.9}, "weights": {**weights["weights"], "synscore": 2}}
     con = duckdb.connect()
     con.execute(f"CREATE TABLE a AS SELECT * FROM read_parquet('{tmp_path / 'out.parquet'}')")
     columns = [c for c, in con.execute("SELECT column_name FROM (DESCRIBE a)").fetchall()]
@@ -576,12 +579,14 @@ def test_variant_score_layer(tmp_path, monkeypatch):  # I15: a SYNTHETIC per-var
         f"SELECT chrom, pos, tier_terms FROM ({scored('a', weights, columns, 'all')})").fetchall()}
     assert "synscore" in terms[sites[2][0], int(sites[2][1])] and "synscore" not in terms[sites[0][0], int(sites[0][1])]
     for rule, counted in (({"percentile": None, "min_score": 0.4}, {1, 2}), ({"percentile": 0.9, "min_score": 0.95}, set())):
-        w = {**weights, "variant_scores": {"synscore": rule}}  # an effect size too (G, 2026-11-26: "focus on effect too")
+        w = {**weights, "variant_scores": {**shipped, "synscore": rule}}  # an effect size too (G, 2026-11-26: "focus on effect too")
         assert check_weights(w) == []
         got = {(c, p) for c, p, tt in con.execute(f"SELECT chrom, pos, tier_terms FROM ({scored('a', w, columns, 'all')})").fetchall()
                if "synscore" in [t["term"] for t in tt]}
         assert got == {(sites[i][0], int(sites[i][1])) for i in counted}
-    assert check_weights({**weights, "variant_scores": {"synscore": {"min_score": -1}}})
+    assert check_weights({**weights, "variant_scores": {**shipped, "synscore": {"min_score": -1}}}) == [
+        "variant_scores: 'synscore' min_score is -1; the least score that counts, 0 or more"]
+    assert check_weights({**weights, "variant_scores": {"synscore": 0.9}})[0].startswith("weights: unknown term 'chrombpnet'")
 
 
 def test_the_weak_states():
@@ -601,7 +606,8 @@ def test_the_weak_states():
 def test_chrombpnet_layer(release, tmp_path):
     """The release's ChromBPNet layer (G, 2026-12-07): the 14 models' predictions side by side (real ones in the
     fixture), each with its effect's sign, the scorer's percentile among its 100,000 random public SNPs, its p-value and
-    whether the SNP lies in the model's own peaks; shown, never counted."""
+    whether the SNP lies in the model's own peaks; counted once, 1 point, where any model's |log2 FC| is 0.5 or more
+    (G, 2026-12-08), the evidence naming the largest."""
     rows = {(r["chrom"], r["pos"]): r for r in read(annotate(FIXTURE / "snps.vcf", release, tmp_path / "out.parquet"))}
     top = rows["25", 28608041]  # T>C: the alt allele is predicted less accessible in gill, brain, liver ...
     assert top["chrombpnet"] is True and isinstance(top["chrombpnet_gill_in_peak"], bool)
@@ -610,7 +616,13 @@ def test_chrombpnet_layer(release, tmp_path):
     fixture = {tuple(line.split("\t")[:4]) for line in gzip.open(FIXTURE / "chrombpnet" / "chrombpnet_gill.tsv.gz", "rt").read().splitlines()[1:]}
     expected = sum((c, p, r, a) in fixture or (c, p, a, r) in fixture for c, p, _, r, a in fixture_sites())
     scored = [r for r in rows.values() if r["chrombpnet"]]
-    assert len(scored) == expected > 100 and not any("chrombpnet" in str(r["tier_terms"]) for r in scored)  # weight 0
+    assert len(scored) == expected > 100
+    models = [c[len("chrombpnet_"):-len("_score")] for c in top if c.startswith("chrombpnet_") and c.endswith("_score")]
+    counted = {k for k, r in rows.items() if any(t["term"] == "chrombpnet" for t in r["tier_terms"])}
+    assert len(models) == 14 and len(counted) >= 3
+    assert counted == {k for k, r in rows.items() if r["chrombpnet"] and any(r[f"chrombpnet_{m}_score"] >= 0.5 for m in models)}
+    assert [t["weight"] for t in top["tier_terms"] if t["term"] == "chrombpnet"] == [1]  # once, though three models pass
+    assert "chrombpnet late_somitogenesis 0.74 (3 of 14 models)" in top["tier_evidence"]
     (tmp_path / "swapped.tsv").write_text("chrom\tpos\tref\talt\n25\t28608041\tC\tT\n")  # the other way round:
     swapped, = read(annotate(tmp_path / "swapped.tsv", release, tmp_path / "swapped.parquet"))  # every model's effect turns
     assert (swapped["chrombpnet_alleles"], swapped["chrombpnet_gill_effect"], swapped["chrombpnet_brain_effect"]) == ("swapped", 0.2289, 0.3097)

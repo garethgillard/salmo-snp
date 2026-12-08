@@ -64,8 +64,8 @@ def test_manifest(release):
     assert list(m["chrom_sizes"]) == ["1", "9", "21", "25", "26"]
     assert all(len(l["sha256"]) == 64 and l["synthetic"] is False for l in m["layers"])
     assert {"catalog.window", "molqtl.max_bf"} <= set(m["provisional"])
-    # the rules live in snpscore; G settled the scoring blocks on 2026-11-26
-    assert set(load_weights()["provisional"]) == {"summit", "variant_scores", "assay", "design", "finemap", "priors"}
+    # the rules live in snpscore; G settled the scoring blocks on 2026-11-26, the variant scores on 2026-12-08
+    assert set(load_weights()["provisional"]) == {"summit", "assay", "design", "finemap", "priors"}
     layers = {l["name"]: l for l in m["layers"]}
     assert "Bertolotti" in layers["public_af"]["population"] and "European farmed" not in json.dumps(m)
     assert layers["molqtl"]["licence"].startswith("redistribution agreed") and len(layers["molqtl"]["urls"]) == 9

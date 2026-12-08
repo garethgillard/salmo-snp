@@ -110,20 +110,31 @@
 </section>
 
 <section class="sp-section" id="predicted-effects" aria-labelledby="predicted-effects-h"><h2 id="predicted-effects-h">Predicted allele effects</h2>
-  <p>A ChromBPNet model learns from one tissue's ATAC-seq reads how DNA sequence shapes open chromatin, then predicts the
-    accessibility around a SNP once with each allele. These are a model's predictions, not measurements, and they do not
-    count in the scores.</p>
+  <p>A ChromBPNet model learns from one condition's ATAC-seq reads how DNA sequence shapes open chromatin, then predicts
+    the accessibility around a SNP once with each allele. Atlantic salmon has 14 models, trained by NMBU
+    (salmo-chrombpnet) on the AQUA-FAANG ATAC-seq: brain, ovary, testis, liver, muscle and gill (BodyMap), head kidney
+    after PBS, poly I:C or Vibrio (ImmunoMap) and five embryo stages (DevMap). These are a model's predictions, not
+    measurements.</p>
   <ul>
-    <li><strong>The score</strong>: the size of the predicted change (the absolute log2 fold change, alt over ref);
-      'top 1%' ranks it among 100,000 random public SNPs, and p, where given, is its p-value against the model's
-      shuffled null.</li>
+    <li><strong>Which SNPs</strong>: from release 2026-12-07, every model's effect is precomputed for the 1,581,477
+      public and Synchrosmolt SNPs and known loci inside a training peak of any model. Another SNP shows 'not scored',
+      which is not a low score: its card's Predict button runs the models for it alone, in some seconds (not counted
+      in the score).</li>
+    <li><strong>The size</strong>: the predicted change of the signal with the alt allele, in percent and as a log2
+      fold change, the mean of each model's five fold models; 'top 1%' ranks it among 100,000 random public SNPs.</li>
+    <li><strong>The p-value</strong>: against each model's null of 1,000,000 dinucleotide-shuffled variants (the
+      geometric mean of its five folds'). p &lt; 0.01, the cut-off of ChromBPNet's variant study, is marked; rows and
+      ticks above it are pale.</li>
     <li><strong>The direction</strong>: an arrow in the Table and on the card, a tick up in red or down in blue in the
-      Locus browser: the alt allele predicted more or less accessible.</li>
-    <li><strong>The model</strong>: gill's, for Atlantic salmon, scored since release 2026-11-25 for the public SNPs
-      inside its own peaks. A SNP outside that set shows 'not scored', which is not a low score; its card can run the
-      model for that SNP alone, with the brain, gonads', liver and muscle models beside it, and the head kidney's after
-      PBS, poly I:C or Vibrio and the five embryo stages' once published (Predict with ChromBPNet: the
-      mean of each model's five fold models, in some seconds).</li>
+      Locus browser: the alt allele predicted more or less accessible. A tick is hollow where the SNP lies outside that
+      model's own training peaks, where its predictions mean less.</li>
+    <li><strong>Where to see them</strong>: the Table's ChromBPNet column names the largest change among the models
+      with p &lt; 0.01 and how many reach it, sorts by that change and filters by model, change, p-value and direction;
+      the SNP card lists all 14; the Locus browser has a combined row, the strongest model at each SNP, and opened, a
+      row per model.</li>
+    {% for label, k, rule in effects %}<li><strong>In the score</strong> ({{ label }}): {{ rule }}. The test behind it
+      is on <a href="{% url 'snpportal:scoring' %}#ev-chrombpnet">Why these weights</a>; Weights (the tier rules
+      mixer) changes the size, adds a rank, or counts one model alone.</li>{% endfor %}
   </ul>
 </section>
 

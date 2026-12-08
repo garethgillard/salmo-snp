@@ -156,6 +156,7 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp .sp-table th a { color: var(--sp-ink-2); text-decoration: none; }
 .sp .sp-table th a:hover { color: var(--sp-ink); text-decoration: underline; }
 .sp-table td { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-table td.sp-scores { max-width: 27rem; }  /* '↓ 37% Head kidney poly I:C · p 0.00035 · 14 models p < 0.01' */
 .sp-scroll { max-height: 70vh; overflow: auto; border: 1px solid var(--sp-line); border-radius: var(--sp-radius); }
 .sp-card .sp-scroll { border-width: 1px 0 0; border-radius: 0; }  /* never a frame inside a frame */
 .sp dl.sp-dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1.25rem; margin: 0; }
@@ -448,6 +449,11 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-dd-list > label { display: flex; align-items: center; gap: .45rem; }
 .sp-dd-list .form-check-input { flex: none; margin: 0; }
 .sp-dd-list .sp-any { margin-bottom: .1rem; padding-bottom: .3rem; border-bottom: 1px solid var(--sp-line); }
+.sp-dd-cols { display: grid; grid-template-columns: repeat(3, auto); gap: .2rem 1.25rem; }  /* the ChromBPNet models' groups */
+.sp-dd-cols > div { display: grid; gap: .2rem; align-content: start; }
+.sp-dd-cols label { display: flex; align-items: center; gap: .45rem; white-space: nowrap; }
+.sp-dd-sub { color: var(--sp-ink-2); font-size: var(--sp-fs-xs); }
+@media (max-width: 575.98px) { .sp-dd-cols { grid-template-columns: auto; } }
 .sp-slider { display: grid; grid-template-columns: 1fr auto; gap: .2rem .5rem; }
 .sp-slider output { font-weight: 600; }
 .sp-slider input { grid-column: 1 / -1; }

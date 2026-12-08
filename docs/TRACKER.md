@@ -6,6 +6,15 @@ Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DEC
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
 ## Where things stand (2026-12-08)
+- **2026-12-08: ChromBPNet counts in the tiers** (G: "Go with 0.5 or whatever you recommend makes the most sense given
+  our results now from testing, merge it and deploy to NREC"): 1 point when any of the 14 models predicts |log2 FC|
+  0.5 or more, once (weights.yaml; snpscore's rule for a set of models; DECISIONS #53); summit stays 0 (#58). The
+  pool: 3,769 SNPs (0.11%), 2,250 up a tier. The pages say the rule where an effect shows (the card, the browser's
+  (i), Help's three scoring pages, the methods text); the mixer has a fader for the set. G also asked for the
+  documentation to be complete on the ChromBPNet data and scoring, with a tour slide ('Predicted allele effects').
+  Then "a column for this in the table that we can filter on": the Table's ChromBPNet column (until then 'Scores',
+  off by default) shows by default after Chromatin, sorts by the change it shows, and filters by model, least change,
+  p < 0.01 and direction, all in one model (a filter only); its TSV holds the strongest model.
 - **2026-12-08: release atlantic_salmon-Ssal_v3.1-2026-12-07** (built and published on Orion on 2026-12-07; checked
   here: since 2026-11-26 only `chrombpnet` added, 1,581,477 rows, and `chrombpnet_gill` removed, every other layer
   and table the same bytes; the pool's tiers as before) is named in serve.py, so the 14 models' precomputed effects
@@ -246,8 +255,14 @@ time, to stay inside the usage allowance). The research is done: [SCORING.md](SC
       2026-11-28: salmon's pool, with coding consequences, has tiers 1-4 of 0.98 / 5.03 / 19.25 / 74.74%.
 - [ ] S5 The GWAS prior calibrated per tier, its range shown, with a flat prior and a cap (#51). The slope is G's 0.3
       (2026-11-26), and the uniform prior is shown beside it; the calibration per tier and the cap wait for S6.
-- [ ] S6 Evidence at the base: the ChromBPNet scores and allelic imbalance in the 12 fish (both from the Orion
+- [ ] S6 Evidence at the base (ChromBPNet done 2026-12-08; allelic imbalance to come): the ChromBPNet scores and allelic imbalance in the 12 fish (both from the Orion
       repository, docs/CHROMBPNET.md), tested for what they add among SNPs inside peaks; then a bonus G sets (#53)
+  - [x] The ChromBPNet test (2026-12-08, SCORING.md section 6): the 14 models' held-out effects at 152 eQTL and 288
+        caQTL leads inside peaks, peak strength held fixed. Nothing at eQTL leads; caQTL leads support changes
+        from 0.5 and the direction from 0.2. G chose the bonus the same day (#53): 1 point from 0.5 in any model,
+        once, as Claude recommended; the summit rule stays 0 until per-site allelic imbalance (#58)
+  - [x] The bonus built (2026-12-08): weights.yaml `chrombpnet: 1`, `variant_scores: {chrombpnet: {min_score: 0.5}}`;
+        `score.scored` counts a set once when any model meets its rule; the mixer's set fader; the texts
   - [ ] The significance of a ChromBPNet effect (G, 2026-11-29, DECISIONS #80): empirical p-values against a
         dinucleotide-shuffled null, as Marderstein, Kundu et al. 2025 made them with variant-scorer. The request is
         docs/CHROMBPNET.md, "Significance". When the nulls are published, the card's predictions and the score

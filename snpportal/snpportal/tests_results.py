@@ -298,8 +298,8 @@ class ResultsTest(SimpleTestCase):
         self.assertEqual(barcode.count("<i "), 27)
         self.assertNotIn(' in"', barcode)  # tiers count all conditions: none is underlined
         headers = re.findall(r'<th scope="col"[^>]*><span class="sp-th">(?:<a [^>]*>|<span [^>]*>)([^<&]+)', page)
-        self.assertEqual([h.strip() for h in headers], ["Keep"] + [results.COLUMNS[k][0] for k in results.DEFAULT_COLUMNS
-                                                                if k != "size"])  # the selector, then 9 (Size: SV jobs only)
+        self.assertEqual([h.strip() for h in headers], ["Keep"] + [  # the selector, then 10 (Size: SV jobs only)
+            "ChromBPNet" if k == "scores" else results.COLUMNS[k][0] for k in results.DEFAULT_COLUMNS if k != "size"])
         self.assertIn('aria-sort="descending"', page)  # the score, the default: highest first
         head = page[page.index("<thead"):page.index("</thead>")]  # each filter on its column; the others above the table
         self.assertTrue(all(f'id="dd-{d}"' in head for d in ("tier", "region", "gene", "active", "assay")))  # active: Chromatin
@@ -595,7 +595,8 @@ class VariantScoreTest(SimpleTestCase):  # I15: a SYNTHETIC per-variant score la
     def test_the_chrombpnet_models(self):
         """The 14 ChromBPNet models as one layer (G, 2026-12-07): the Table's Scores column names the strongest model
         among those with p < 0.01 and how many reach it; the card lists every model in its groups, p < 0.01 marked and
-        the rest pale; the Locus browser has a row per model, the tissues shown and the others one click away."""
+        the rest pale; the Locus browser has a combined row, the strongest model at each SNP, and a row per model when
+        opened (G, 2026-12-08); a change of 0.5 in any model counts 1 point, once (G, 2026-12-08)."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             snpdata.build(DATA / "layers.yaml", FIXTURE, tmp / "release")
@@ -605,9 +606,36 @@ class VariantScoreTest(SimpleTestCase):  # I15: a SYNTHETIC per-variant score la
                 try:  # 25:28608041 T>C: p < 0.01 in 13 models (not brain's, 0.014), the largest change late somitogenesis's
                     url = self.client.post(reverse("snpportal:upload"), {"paste": "25 28608041 T C\n25 28996360 C T"}).url.split("?")[0]
                     table = self.client.get(url, {"tab": "table", "cols": "1", "col": ["tier", "scores"]}).content.decode()
-                    self.assertIn("ChromBPNet ↓ 40% Late somitogenesis · p 0.00031 · 13 models p &lt; 0.01", table)
+                    self.assertIn(">↓ 40% Late somitogenesis · p 0.00031 · 13 models p &lt; 0.01</span>", table)  # the header names them
                     self.assertIn("p &lt; 0.01 in: Ovary ↓ 33% (p 0.00019)", table)  # the tooltip lists them
-                    self.assertIn("ChromBPNet not scored", table)  # vgll3 Met54Thr: in no model's peak
+                    self.assertIn(">not scored</span>", table)  # vgll3 Met54Thr: in no model's peak
+                    # the column by default, sorted by the change it shows, and its filter (G, 2026-12-08: "a column for
+                    # this in the table that we can filter on")
+                    shown = self.client.get(url, {"tab": "table"}).content.decode()
+                    self.assertIn('<th scope="col" class="sp-col-scores"', shown)
+                    self.assertIn(">ChromBPNet</a>", shown)
+                    self.assertIn('id="dd-effect"', shown)
+                    self.assertIn('<span class="sp-dd-sub">Head kidney</span>', shown)
+                    self.assertIn('value="chrombpnet_head_kidney_polyic"> poly I:C</label>', shown)
+                    rows = self.client.get(url, {"tab": "table", "sort": "scores"}).content.decode().split("<tbody>")[1]
+                    self.assertLess(rows.index("28608041"), rows.index("28996360"))  # not scored: last
+                    for params, chip, n in (({"min_change": "0.5"}, "ChromBPNet: change ≥ 0.5", 1),
+                                            ({"model": "chrombpnet_brain", "sig": "1"}, "ChromBPNet: p &lt; 0.01 · in Brain", 0),
+                                            ({"model": "chrombpnet_ovary,chrombpnet_brain", "sig": "1", "way": "down"},
+                                             "ChromBPNet: p &lt; 0.01 · less accessible · in Brain, Ovary", 1),
+                                            ({"way": "up", "min_change": "0.2"}, "ChromBPNet: change ≥ 0.2 · more accessible", 0),
+                                            ({"min_change": "0"}, "ChromBPNet: scored", 1)):
+                        page = self.client.get(url, {"tab": "table", **params}).content.decode()
+                        self.assertIn(chip, page)
+                        self.assertIn("1&ndash;1 of 1 shown" if n else "No SNPs match these filters", page)
+                    tsv = b"".join(self.client.get(reverse("snpportal:download", args=[url.rstrip("/").split("/")[-1]]),
+                                                   {"plain": "1"}).streaming_content).decode().splitlines()
+                    head = tsv[0].split("\t")
+                    self.assertEqual([x for x in head if x.startswith("chrombpnet")],
+                                     ["chrombpnet_model", "chrombpnet_effect", "chrombpnet_pvalue", "chrombpnet_models_p01"])
+                    best = next(dict(zip(head, x.split("\t"))) for x in tsv[1:] if "\t28608041\t" in x)
+                    self.assertEqual((best["chrombpnet_model"], best["chrombpnet_models_p01"]), ("Late somitogenesis", "13"))
+                    self.assertAlmostEqual(float(best["chrombpnet_effect"]), -0.74, places=2)
                     key = url.rstrip("/").split("/")[-1]
                     card = self.client.get(reverse("snpportal:card", args=[key, 0]), follow=True).content.decode()
                     self.assertIn("ChromBPNet ↓ 40% Late somitogenesis, p 0.00031, 13 models p &lt; 0.01", card)  # one key fact
@@ -616,9 +644,19 @@ class VariantScoreTest(SimpleTestCase):  # I15: a SYNTHETIC per-variant score la
                                      (1, 13, 2))  # brain pale; lines above head kidney and the embryo stages
                     self.assertIn('<th scope="row">Late somitogenesis</th><td class="sp-effect-down-text">↓ 40%</td>', card)
                     self.assertIn(">14 models</span>", card)
+                    # counted (G, 2026-12-08): 0.74 in late somitogenesis reaches 0.5, as do two more models: one block
+                    self.assertIn("<title>ChromBPNet Late somitogenesis |log2 FC| 0.74, 3 of 14 models +1</title>", card)
+                    self.assertIn(">effect</text>", card)  # its label, short enough for a 1-point block
+                    self.assertIn("1 point in the tier when any of the models predicts a change of at least 0.5 (log2), "
+                                  "once however many do", card)  # the list's (i), from the rules in use
+                    self.assertIn("ChromBPNet, any model", table)  # the mixer's fader for the set
                     browser = self.client.get(reverse("snpportal:locus"), {"r": "25:28603041-28613041"}).content.decode()
                     self.assertIn("Predicted allele effects: ChromBPNet", browser)
-                    self.assertIn("+8 models", browser)  # head kidney and the embryo stages, one click away
+                    self.assertIn(">14 models</span>", browser)  # every model one click away
+                    self.assertIn('<span class="sp-trk-name">Combined</span>', browser.split('id="g-scores"')[1])
+                    self.assertIn("The strongest of 14 models with p &lt; 0.01: ChromBPNet Late somitogenesis 0.74 (T&gt;C)", browser)
+                    self.assertIn("; p &lt; 0.01 in 13 models: Ovary ↓ 33%", browser)
+                    self.assertNotIn("scored variant", browser)  # G: no count under the rows
                     self.assertIn("pale: p ≥ 0.01", browser)  # brain's tick at the SNP
                     self.assertIn("ChromBPNet Late somitogenesis 0.74 (T&gt;C): the alt allele is predicted less accessible, 40% less", browser)
                     self.assertIn('<section class="sp-grp" id="g-scores"', browser)

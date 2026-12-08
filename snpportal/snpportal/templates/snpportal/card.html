@@ -46,8 +46,8 @@
   </details>{% endif %}
 
   {% if predict or ev.effects %}<details class="sp-cs" id="cs-predict" open><summary><h3 class="sp-cs-h">Predicted allele effect</h3>
-      {% if ev.effects %}<span class="sp-as sp-as-plain" title="Each model's prediction for this SNP, precomputed for the public SNPs in the models' peaks: the mean of its five fold models. Not counted in the tier">{{ ev.effects.0.rows|length }} models</span>
-      {% else %}<span class="sp-as sp-as-plain" title="A sequence model, run for this SNP when you ask: what it predicts with each allele. Not counted in the tier">on demand</span>{% endif %}</summary>
+      {% if ev.effects %}<span class="sp-as sp-as-plain" title="Each model's prediction for this SNP, precomputed for the public SNPs in the models' peaks: the mean of its five fold models. {{ ev.effects.0.rule|capfirst }}">{{ ev.effects.0.rows|length }} models</span>
+      {% else %}<span class="sp-as sp-as-plain" title="A sequence model, run for this SNP when you ask: what it predicts with each allele. Not counted in the tier: the tier counts the precomputed effects of the public SNPs in the models' peaks">on demand</span>{% endif %}</summary>
     {% for e in ev.effects %}<table class="sp-effects mb-2" aria-label="{{ e.family }}: each model's predicted effect of the alt allele">
       <tbody>{% for r in e.rows %}<tr class="{% if r.sep %}sp-effects-sep {% endif %}{% if not r.sig %}sp-effects-pale{% endif %}" title="{{ r.tip }}">
         <th scope="row">{{ r.short }}</th><td class="sp-effect-{{ r.dir }}-text">{{ r.arrow }} {{ r.size }}</td>

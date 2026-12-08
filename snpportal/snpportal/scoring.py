@@ -49,6 +49,7 @@ GLANCE = {  # term -> (eQTL leads: design S, design T, leads with it; GWAS leads
     "motif": ("0.87 (0.49–1.45)", "0.86 (0.50–1.38)", "15", ""),
     "summit": ("1.07 (0.62–1.71)", "1.07 (0.64–1.67)", "", ""),
     "pike": ("1.92 (1.72–2.14)", "1.61 (1.45–1.79)", "", "0.98 (0.67–1.46)"),
+    "chrombpnet": ("none of 152 (1 expected)", "", "0", ""),  # inside peaks; caQTL leads 3.95 (2.01–7.80): its fold says so
 }
 GLANCE_ROWS = [  # rows beside the terms: (label, eQTL S, eQTL T, leads with it, GWAS)
     ("In a robust ATAC peak (for comparison)", "1.31 (1.11–1.55)", "1.24 (1.05–1.45)", "", "0.92 (0.53–1.50)"),
@@ -109,11 +110,30 @@ EVIDENCE = [  # (term, its name, what the literature says, what our tests say); 
      "salmon caQTL leads the excess was slight†. A missing motif must never count against a SNP.",
      "No signal at eQTL leads: 0.87 (0.49–1.45), 15 leads. The rule (+1) is the maintainer's (2026-10-19); about 15% of "
      "public SNPs in peaks have it."),
+    ("chrombpnet", "ChromBPNet allele effect",
+     "Predicted allele effects are the best predictors of which variant in a molecular-QTL signal is causal†, but as "
+     "annotations they added almost nothing once coding, conserved and regulatory annotations were accounted for (Dey "
+     "2020). ChromBPNet's own variant study calls an effect significant at p < 0.01 against dinucleotide-shuffled "
+     "sequence (Marderstein, Kundu 2025). A salmon sequence-model score chose 9,073 SNPs that predicted late maturation "
+     "about as well as the 70K array (Nguyen 2025).",
+     "Tested on 2026-12-08 among the 262,088 public SNPs inside robust ATAC peaks that the 14 models scored, leads and "
+     "controls alike in being in a peak, and matched on the strength of its nearest summit too. caQTL leads have a "
+     "change of at least 0.5 (log2) in any model 3.95 (2.01–7.80) times as often as matched SNPs, 3.37 (1.70–6.67) in "
+     "design T: 9 of 288 leads, against 0.8% of the controls; with each model's held-out fold, which never saw the "
+     "SNP's chromosome, 2.75 and 2.53. Where the change is 0.2 or more its direction agrees with the caQTL's in 68 to "
+     "76% (50% below 0.2). From 0.2 alone, the cut-off set before the test, there is no clear signal (1.44, "
+     "0.99–2.09), and eQTL leads show nothing at any size (none of 152 leads in peaks reaches 0.5, one expected). "
+     "caQTL leads are what the models predict, from the reference sequence alone. So it counts 1 from 0.5 in any of "
+     "the 14 models, once however many reach it (the maintainer, 2026-12-08): 0.11% of public SNPs (3,769), 2,250 of "
+     "them up a band. Each model's effects, with their p-values, are in the Table, on the SNP card and in the Locus "
+     "browser, and the card's Predict button runs the models for any SNP; those on-demand runs are not counted."),
     ("summit", "Near a strong ATAC summit", "Not reviewed separately: graded accessibility in place of a yes-or-no state.",
      "Being within 50 bp of a summit says about what being in the peak says (1.39 against 1.31 at eQTL leads), and the "
      "rule, a summit in the strongest quarter of its condition, adds nothing: 1.07 (0.62–1.71). caQTL leads favour "
-     "strong summits 1.7-fold, but a strong peak is also where a caQTL is easiest to detect. Shown, not counted, until "
-     "allelic imbalance or the ChromBPNet effects can test it (DECISIONS #58)."),
+     "strong summits 1.7-fold, but a strong peak is also where a caQTL is easiest to detect. The ChromBPNet test "
+     "(2026-12-08) found the models' effects largest near strong summits, partly by construction, as both come from the "
+     "ATAC signal; at eQTL leads the rule still shows nothing (0.80). Shown, not counted, until per-site allelic "
+     "imbalance in the 12 fish can test it (DECISIONS #58)."),
     ("pike", "Aligns to pike",
      "Conservation, as above. Pike split from the salmonids before their genome duplication, so this is sequence kept "
      "for over 100 million years.",
@@ -121,7 +141,7 @@ EVIDENCE = [  # (term, its name, what the literature says, what our tests say); 
      "1.61), as much per SNP as an active state, for 16% of public SNPs: 2.4 times as many leads as score 3 or more. It "
      "holds outside coding sequence and UTRs (1.83) and among SNPs with no other evidence (1.84). The GWAS neither "
      "confirms nor refutes it (0.98, 0.67–1.46). Closing alignment gaps of up to 50 bp was the one change that "
-     "improved it. Shown, not counted, until the maintainer decides; recommended: 1 (DECISIONS #54)."),
+     "improved it. Counted 1 where nothing is constrained (the maintainer, 2026-11-26; DECISIONS #54)."),
     ("molqtl", "molQTL lead",
      "Weak per variant: fine-mapped eQTL variants were enriched 5.8-fold for trait heritability, all significant eQTL "
      "variants 1.8-fold (Hormozdiari 2018); GTEx resolved about one eQTL in eleven to a single variant†. 12 fish is below "
@@ -129,15 +149,6 @@ EVIDENCE = [  # (term, its name, what the literature says, what our tests say); 
      "Shown, not counted. These leads are the truth set of the tests on this page, so they cannot be tested against "
      "themselves."),
 ]
-CHROMBPNET = ("ChromBPNet allele effects (gill)",
-              "Predicted allele effects are the best predictors of which variant in a molecular-QTL signal is causal†, "
-              "but as annotations they added almost nothing once coding, conserved and regulatory annotations were "
-              "accounted for (Dey 2020). A salmon sequence-model score chose 9,073 SNPs that predicted late maturation "
-              "about as well as the 70K array (Nguyen 2025).",
-              "Not tested yet. Shown, never counted: in the Table, on the card and with the card's Predict button, for "
-              "the 216,586 public and Synchrosmolt SNPs in the gill model's training peaks (release 2026-11-25). It "
-              "counts only after a test of what it adds inside peaks (DECISIONS #53).")
-
 OTHERS = [  # (scheme, how it scores, what was shown): docs/SCORING.md section 2, shortened
     ("RegulomeDB (human, 2012)", "Nested classes: eQTL evidence first, then how specifically the data show a factor "
      "bound at the base", "Enrichment only; its authors later added a trained probability (TURF), as the top class "
@@ -164,30 +175,32 @@ OTHERS = [  # (scheme, how it scores, what was shown): docs/SCORING.md section 2
      "9,073 SNPs predicted late maturation about as well as the 70K array"),
 ]
 
-OPEN = [  # (decision, today, what the evidence says, the recommendation): docs/DECISIONS.md, the maintainer's to decide
-    ("Which states count as active (#1)", "Active TSS and Active enhancer", "Adding primed enhancers would move 49,417 "
-     "public SNPs up a band and change no test measurably", "Keep; revisit with a better truth set"),
-    ("How weak states count (#2)", "Weight 1, only where no condition is active", "No signal at eQTL leads; 100,933 "
-     "public SNPs fall a band at weight 0", "Split: primed and flanking 1, poised, bivalent and accessible 0"),
-    ("Synonymous changes (#5)", "Weight 3, as a protein change", "The literature's enrichment is for protein changes; "
-     "our eQTL leads cannot decide it", "1, as a UTR"),
-    ("Active promoter against active enhancer (#49)", "Both 'active', weight 3", "Literature: promoter higher. Our eQTL "
-     "leads: enhancer higher once gene distance is matched", "Keep them equal until a GWAS-based test says otherwise"),
-    ("Constraint against an active state (#50)", "2 against 3", "Literature: constraint at or above; ours: the highest "
-     "odds, from 11 leads", "Keep 2; conservation counts through pike instead (#54)"),
-    ("The GWAS prior's slope (#51)", "exp(0.5 × score): 4.5-fold prior odds at score 3, 12-fold at 5", "The maturity GWAS "
-     "supports 0.05 to 0.15 per point; 0.5 fits worse than a flat prior", "Lower it (0 to about 0.3) and show a flat "
-     "prior beside it"),
+DECIDED = [  # (question, the rule now, what the evidence said, decided): docs/DECISIONS.md, the maintainer's
+    ("Which states count as active (#1)", "Active TSS and Active enhancer, 3", "Adding primed enhancers would move 49,417 "
+     "public SNPs up a band and change no test measurably", "2026-11-26"),
+    ("How weak states count (#2)", "Primed enhancer and the flanking states 1, where no condition is active; poised, "
+     "bivalent and accessible chromatin 0", "No signal at eQTL leads for the weak states as they were (1.07)", "2026-11-26"),
+    ("Synonymous changes (#5)", "1, as a UTR", "The literature's enrichment is for protein changes; our eQTL leads cannot "
+     "decide it", "2026-11-26"),
+    ("Active promoter against active enhancer (#49)", "Equal, both active", "Literature: promoter higher. Our eQTL leads: "
+     "enhancer higher once gene distance is matched", "2026-11-26"),
+    ("Constraint against an active state (#50)", "2 against 3; conservation counts its highest evidence", "Literature: "
+     "constraint at or above; ours: the highest odds, from 11 leads", "2026-11-26"),
+    ("The GWAS prior's slope (#51)", "exp(0.3 × score), a flat prior beside it", "The maturity GWAS supports 0.05 to 0.15 "
+     "per point; 0.5 fitted worse than a flat prior", "2026-11-26"),
     ("Distance to the gene start (#52)", "Not a term; the tests match on it", "The strongest single predictor of eQTL "
-     "leads, but GWAS hits do not cluster at gene starts", "No: a matching variable, and the baseline to beat"),
-    ("ChromBPNet effects and allelic imbalance (#53)", "Shown, weight 0", "Evidence at the base orders SNPs inside a "
-     "locus; as annotations such scores added little in human studies", "0 until each passes a test inside peaks"),
-    ("Sequence that aligns to pike (#54)", "Shown, weight 0", "1.6 to 1.9 at eQTL leads, 16% of public SNPs",
-     "1, as a weak chromatin state"),
-    ("ATAC summits (#58)", "Shown, weight 0", "No gain over the peak at eQTL leads", "0 until tested on evidence at the base"),
+     "leads, but GWAS hits do not cluster at gene starts", "2026-11-26"),
+    ("ChromBPNet effects (#53)", "1 from a change of 0.5 (log2) in any of the 14 models, once", "From 0.5, 2.5 to 4 at "
+     "caQTL leads inside peaks; from 0.2 no clear signal; nothing at eQTL leads", "2026-12-08"),
+    ("Sequence that aligns to pike (#54)", "1, where nothing is constrained", "1.6 to 1.9 at eQTL leads, 16% of public "
+     "SNPs", "2026-11-26"),
+    ("ATAC summits (#58)", "0: shown, not counted", "No gain over the peak at eQTL leads; where the models' effects are, "
+     "partly by construction", "2026-12-08, until allelic imbalance tests it"),
 ]
 
 REFERENCES = [  # (citation, DOI): the papers this page names, as docs/SCORING.md lists them
+    ("Marderstein AR, Kundu S et al. 2025. Mapping the regulatory effects of common and rare non-coding variants across "
+     "cellular and developmental contexts in the brain and heart. bioRxiv.", "10.1101/2025.02.18.638922"),
     ("Alasoo K et al. 2018. Shared genetic effects on chromatin and gene expression indicate a role for enhancer priming "
      "in immune response. Nat Genet.", "10.1038/s41588-018-0046-7"),
     ("Boyle AP et al. 2012. Annotation of functional variation in personal genomes using RegulomeDB. Genome Res.",
@@ -232,7 +245,7 @@ REFERENCES = [  # (citation, DOI): the papers this page names, as docs/SCORING.m
 
 def scoring(request):
     """/snp/help/weights/: the test data first, then the evidence one by one (its weight now, what fires it, the
-    literature, our tests), whether the score works, what other projects do, what is still open and the references.
+    literature, our tests), whether the score works, what other projects do, the decisions and the references.
     The rules themselves (the score, the bands, reading a score) are How scores are made's. Written for salmon: the
     species bar's wording is not applied (jobs.middleware)."""
     w = jobs.weights() or {}
@@ -240,10 +253,10 @@ def scoring(request):
     terms = [{"term": t, "name": name, "weight": weights.get(t), "counts": about.TERM_TEXT.get(t, ""), "literature": lit,
               "ours": ours, "glance": GLANCE.get(t)} for t, name, lit, ours in EVIDENCE if t in weights]
     sections = [("test-data", "The test data"), ("evidence", "The evidence, one by one"), ("works", "Does the score work?"),
-                ("others", "What other projects do"), ("open", "Still open"), ("references", "References")]
+                ("others", "What other projects do"), ("decisions", "Decisions"), ("references", "References")]
     return render(request, "snpportal/scoring.html", {
         "nav": "help", "title": about.help_title("scoring"), "contents": about.contents("scoring", sections),
         "tests": TESTS, "tested": RELEASE_TESTED, "terms": terms,
-        "glance_rows": GLANCE_ROWS, "chrombpnet": CHROMBPNET, "others": OTHERS, "open": OPEN,
+        "glance_rows": GLANCE_ROWS, "others": OTHERS, "decided": DECIDED,
         "references": sorted(REFERENCES), "lambda": (w.get("finemap") or {}).get("functional_lambda"),
         "note_url": DOCS + "SCORING.md", "decisions_url": DOCS + "DECISIONS.md"})

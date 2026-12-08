@@ -88,7 +88,8 @@ Each has a recommendation. Ask G before acting on any of them, and record the an
 
    G decides which layers go into a release.
 6. **Weights.** The scores are shown but don't count towards tiers until G sets a weight from the benchmark
-   (salmo-snp DECISIONS #33).
+   (salmo-snp DECISIONS #33). Since 2026-12-08 they count: 1 point when any of the 14 models' mean of five reaches
+   |log2 FC| 0.5, once (G, after the test among SNPs inside peaks, salmo-snp SCORING.md section 6; DECISIONS #53).
 
 ## Biology decisions belong to G
 
@@ -549,7 +550,7 @@ same order in all 14 files; checked by the cloud chat (sha256, order, every SNP 
 one layer, `chrombpnet` (G, 2026-12-07; DECISIONS #83-#86), not 14.
 
 **What salmo-snp then does** (the cloud chat, by pull request): each file becomes a score layer of the next data
-release (built on Orion; G adds the layers). The Table's Scores column, the SNP card and the Locus browser's
+release (built on Orion; G adds the layers). The Table's ChromBPNet column, the SNP card and the Locus browser's
 'Predicted allele effects' rows (a track per model) then show the precomputed effects at once; the card's Predict
 button runs the models only for a SNP outside the precomputed set, and for the profiles. A layer of the 1.58M SNPs is
 about 57 MB in a release (the gill layer is 4.7 MB for 216,586 SNPs, plus the p-values), 0.8 GB for the 14 models;
@@ -633,8 +634,10 @@ every model, so that the portal's card can run all 14 and rank the mean of five.
      published by now), variant-scorer (github.com/kundajelab/variant-scorer), AQUA-FAANG (above) and nf-RASQUAL
      (above).
 5. **Where the files go:** G puts them where salmo-snp's `snpdata build` reads raw data, and they go into the next
-   salmo-snp release. In salmo-snp, scores are shown and never counted until G sets a weight (`weights.yaml`
-   `variant_scores: {}`, DECISIONS #33).
+   salmo-snp release. In salmo-snp, scores are shown and counted only as G sets in `weights.yaml` (DECISIONS #33):
+   since 2026-12-08 the 14 models count 1 point when any model's mean of five reaches |log2 FC| 0.5, once
+   (`variant_scores: {chrombpnet: {min_score: 0.5}}`, #53). So a change to the scores (a new scoring of the same
+   SNPs, more SNPs scored) changes tiers: say so in the hand-back, and salmo-snp rebuilds its pools.
 
 ## Rules for this repository
 

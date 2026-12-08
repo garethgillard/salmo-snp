@@ -12,7 +12,8 @@ the annotate output, tiers, the pool, GWAS fine-mapping and the benchmark.
 - Output columns: `<layer>` (bool hit, or a number for count layers) and `<layer>_<column>`; then `strand_ambiguous`,
   `tier`, `tier_score`, `tier_evidence`.
 - Structural variants (`sv.py`, `snpscore sv`): the same columns, computed by overlap, so `score.scored` tiers them
-  unchanged; a 1-bp SV must keep scoring as a SNP at that base (tests/test_sv.py). Extra columns: `end`, `length`,
+  unchanged; a 1-bp SV must keep scoring as a SNP at that base (tests/test_sv.py), except for predicted allele
+  effects (`chrombpnet`), which need alleles: a SNP without alleles takes the scored site's values, an SV never. Extra columns: `end`, `length`,
   `svtype`, `svlen`, `peaks`, `genes`, `n_genes`, `region_classes`.
 - Interval layers must not overlap (annotate uses an ASOF join).
 - Prefer one DuckDB SQL query over Python loops.

@@ -13,7 +13,9 @@
   <p>Each kind of evidence counts once, with its weight below; chromatin counts the best state a SNP has over the
     conditions counted, active or else weak. The weights add up to the score, and 0 means no evidence was found, not
     evidence of no effect.</p>
-  <p>Evidence with weight 0 is shown and not counted, and so are the predicted allele effects (ChromBPNet).</p>
+  <p>Evidence with weight 0 is shown and not counted.{% for label, k, rule in effects %} The predicted allele effects
+    ({{ label }}, {{ k }} models, on ATAC-seq accessibility): {{ rule }}. Each model's effect and p-value are shown in the
+    Table, on the SNP card and in the Locus browser.{% endfor %}</p>
   <p>You can set your own weights, band cut-offs and conditions, on the <a href="{% url 'snpportal:upload' %}">Score
     page</a> or with Weights in a result's Table. The whole result is scored again, and every page, report and download
     names the rules that made it.</p>

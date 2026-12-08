@@ -5,7 +5,7 @@
 
 # The blocks below that G still has to confirm; build lists them in the release manifest. In finemap only
 # functional_lambda is G's (0.3, 2026-11-26); the rest of that block is still provisional.
-provisional: [summit, variant_scores, assay, design, finemap, priors]
+provisional: [summit, assay, design, finemap, priors]
 
 active_states: [Active_TSS, Active_enhancer]  # G, 2026-11-26 (DECISIONS #1), at equal weight (#49)
 # Counted as weak evidence: primed enhancers and the flanking states (G, 2026-11-26, DECISIONS #2: eQTL leads show no
@@ -31,8 +31,12 @@ weights:  # G, 2026-11-26. Whole numbers here; a user's own rules may use one de
   pike: 1              # sequence that aligns to northern pike (layers.yaml `pike`), counted only where `constrained`
                        # is not: conservation is the highest of its evidence, not a sum (G, 2026-11-26: "pike aligned
                        # only is 1, but a CNE or a GERP alignment is 2"; DECISIONS #54)
-  summit: 0            # near a strong ATAC summit (the `summit` rule below): shown in tier_terms, not counted until
-                       # allelic imbalance and the ChromBPNet effects have tested it; then 1 (G, 2026-11-26, DECISIONS #58)
+  summit: 0            # near a strong ATAC summit (the `summit` rule below): shown in tier_terms, not counted. Not
+                       # supported by the test of 2026-12-08 (no enrichment at eQTL leads; docs/SCORING.md section 6),
+                       # so 0 until the 12 fish's allelic imbalance tests it (G, 2026-12-08, DECISIONS #58)
+  chrombpnet: 1        # a predicted change in ATAC-seq accessibility of at least 0.5 (|log2 fold change|) in any of the
+                       # 14 ChromBPNet models (layers.yaml `chrombpnet`; the `variant_scores` rule below), counted once
+                       # (G, 2026-12-08: the test supports it at caQTL leads from 0.5, not from 0.2; DECISIONS #53)
 
 # The ATAC summit rule (weights.summit; layers.yaml `summit`): a SNP has it when the nearest summit inside a robust peak
 # is at most max_distance bp away and that summit's rank (the share of its condition's peaks with a lower signal) is at
@@ -41,12 +45,17 @@ summit:
   max_distance: 50     # bp from the summit
   min_rank: 0.75       # the strongest quarter of a condition's peaks
 
-# Per-variant score layers (layers.yaml format variant_scores: the gill ChromBPNet scores, later a CADD-like score): a
-# SNP counts when its percentile (in the layer's reference set, else among the scored variants) is at least
-# `percentile` and its score at least `min_score`, with the weight of the same name under `weights:`. None counts yet:
-# G (2026-11-26, DECISIONS #53) set the rule for when a model has passed a test of what it adds among SNPs inside
-# peaks: 1 point from a least change, `chrombpnet_gill: {min_score: 0.2}` (|log2 fold change| 0.2, about 15%).
-variant_scores: {}
+# Per-variant score layers (layers.yaml formats variant_scores and variant_score_set: the ChromBPNet models, later a
+# CADD-like score): a SNP counts when its percentile (in the layer's reference set, else among the scored variants) is
+# at least `percentile` and its score at least `min_score`, with the weight of the same name under `weights:`. A set of
+# models (variant_score_set) counts once when any of its models does; a model of a set alone is <set>_<model>
+# (chrombpnet_gill). ChromBPNet (G, 2026-12-08, DECISIONS #53): 1 point from |log2 fold change| 0.5 in any of the 14
+# models (the mean of each model's five fold models), whatever its percentile. In the test among SNPs inside peaks
+# (docs/SCORING.md section 6) caQTL leads have such a change at 2.5 to 4 times the odds of their controls; from 0.2
+# (G's rule of 2026-11-26, about 15% of SNPs) they do not; eQTL leads show nothing at any cut-off. 0.11% of the public
+# pool has it.
+variant_scores:
+  chrombpnet: {min_score: 0.5}
 
 # Minimum tier_score for tiers 1, 2 and 3; anything lower is tier 4.
 # e.g. tier 1 = active + constrained, or CDS + constrained; tier 2 = active, or CDS; tier 3 = any weaker evidence.
