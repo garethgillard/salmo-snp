@@ -23,6 +23,14 @@ What else waits for a build, each when G says: the ChromBPNet scores of the othe
 whether), the missense run ([MISSENSE.md](MISSENSE.md)), and allelic imbalance in the 12 fish (the test that decides
 DECISIONS #58; #53 was decided on 2026-12-08 from the ChromBPNet test).
 
+**The update to fSalSal1** is planned and not yet asked (G, 2026-12-10). It is one salmo-snp version whose salmon
+release is built on fSalSal1, every layer made there ([FSALSAL1.md](FSALSAL1.md); G's questions DECISIONS #87-#93).
+This chat's part is in that file:
+- the genome: renamed 1-29, masked and published;
+- the alignment of Ssal_v3.1 to fSalSal1;
+- the SNP panels and nf-RASQUAL, if they are made again;
+- test builds, then the release.
+
 **The tier rules changed on 2026-12-08** (weights.yaml: ChromBPNet counts 1 point from |log2 FC| 0.5 in any model,
 DECISIONS #53). The pools published with atlantic_salmon-Ssal_v3.1-2026-12-07 and rainbow_trout-USDA_OmykA_1.1-
 2026-11-26 were scored with the earlier rules, so code from then on does not use them: the NREC deploy

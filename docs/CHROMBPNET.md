@@ -595,6 +595,35 @@ Alongside, when convenient: scorer/ for the eight models without one (as step 7)
 every model, so that the portal's card can run all 14 and rank the mean of five.
 ```
 
+## The models on fSalSal1 (planned, G 2026-12-10)
+
+This is not asked yet. G sends it when the plan is agreed (salmo-snp's docs/FSALSAL1.md, DECISIONS #87-#93).
+
+salmo-snp's next big update moves Atlantic salmon to the fSalSal1 assembly (NCBI GCF_965601325.2), with every layer
+made there (G: "a version with all data realigned and analysis to fSalSal1 ... So we just need the other layers,
+like chrombpnet"). AQUA-FAANG re-analysed its data on fSalSal1 in November 2026: salmobase
+`datasets/Aqua-Faang/alt_genomes/fSalSal1/`, whose README says how. For this repository, that means the 14 models
+again, as v2:
+
+1. **The inputs on fSalSal1.**
+   - The ATAC read alignments. The re-analysis published no BAMs, so use the ones it made on Orion if they are kept,
+     or run nf-core atacseq 2.1.2 again from its samplesheets (`nfcore/AtlanticSalmon/<map>/ATAC/.../samplesheet.csv`).
+   - The merged-replicate MACS2 peaks: `results/bwa/merged_replicate/macs2/narrow_peak/`.
+   - The blacklist: `blacklist/AtlanticSalmon_blacklist.bed`, 5,237 regions and 520 Mb, more than on Ssal_v3.1.
+   - The genome with chromosomes 1-29 that salmo-snp's release uses. The chat on Orion publishes it under salmobase
+     `genomes/AtlanticSalmon/fSalSal1/`.
+2. **The 14 models x 5 folds.** Use the same chromosome folds as v1 (the chromosome numbers are the same), the same
+   settings, and v1's checks. Report the training time per model early: the update waits on this more than on
+   anything else.
+3. **The nulls, then the scores.** Make the nulls as in "Significance" above. Then score the public SNPs inside a
+   training peak of any model, as in Part 2 of "Every model in the portal". The scoring waits for salmo-snp's public
+   sites on fSalSal1 (DECISIONS #87: called again or converted), so train and make the nulls first.
+4. **Publishing.** Put the models in `chrombpnet/AtlanticSalmon/v2/<Model>/`, laid out as v1, with the scorer files
+   for the card's Predict button. v1 stays for the Ssal_v3.1 releases.
+5. **A check to report.** Compare the effects of the same SNPs, model by model: v1 on Ssal_v3.1 against v2 on
+   fSalSal1, for the SNPs that convert between the two. They should agree closely where the sequence around the SNP
+   is the same.
+
 ## What to hand back to salmo-snp
 
 1. **Score files** in salmo-snp's format (its `snpdata/README.md`, "A per-variant score"):
