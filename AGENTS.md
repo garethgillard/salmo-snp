@@ -110,7 +110,10 @@ Decided:
   `startup_failure`, with no job, from 2026-12-07), so a repository policy (Settings > Actions > Policies, Active)
   allows `pull_request_target` and `issue_comment` for `.github/workflows/cla.yml` alone. Both are needed: an event
   rule is an allowlist, and a contributor's signing comment runs on `issue_comment`. The workflow stays on
-  `pull_request_target`, as a fork's pull request gets a read-only token on `pull_request`.
+  `pull_request_target`, as a fork's pull request gets a read-only token on `pull_request`. A blocked run's
+  annotation (on its run page) says what stopped it: "GitHub restricts `pull_request_target` on public repositories by
+  default" means no policy applies to the file (check that it is Active and targets `.github/workflows/cla.yml`); a
+  policy's own block names the event and the workflow file.
 - Primary element set: AQUA-FAANG per-condition ChromHMM states (Ensembl regulatory build may be added as a second layer).
 - RNA-seq strands (2026-10-08): the trackhub's '.forward' files are the + strand (checked at vgll3: 16x the reverse
   files' reads over the gene).
