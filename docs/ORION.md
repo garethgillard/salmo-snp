@@ -19,7 +19,9 @@ from the repo and serve the data by syncing it to salmobase."
 `assay_checked` true. Salmon's tiers are 34,373 / 172,721 / 662,222 / 2,567,355, as expected below. Trout's are
 18,693 / 132,973 / 761,426 / 2,459,089, unchanged. Step 4 is salmobase's developer's (G, 2026-12-11: "Only thing
 left would be for salmobase dev to pull the new docker image"). The test server runs 0.1.0, so it is SALMOBASE.md
-"Update to a new version", with its note for the update from 0.1.0.
+"Update to a new version", with its note for the update from 0.1.0. That note starts with the data: the test
+server's datafiles folder is a copy of its own, not the one `orion_publish.sh` fills, and it lacks release
+2026-12-07 and both pools.
 
 **The plan (G, 2026-12-11): salmo-snp 0.2.0 on salmobase, with no new data release.** The version serves
 `atlantic_salmon-Ssal_v3.1-2026-12-07` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26` as published (serve.py

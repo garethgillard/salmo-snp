@@ -496,8 +496,10 @@ Decided:
     both pools with 0.2.0 and published them (docs/ORION.md "The next build"). They fit 0.2.0. Salmon's tiers are
     34,373 / 172,721 / 662,222 / 2,567,355 sites, as a cloud session's build gave; trout's are unchanged.
   - Left (G, 2026-12-11: "Only thing left would be for salmobase dev to pull the new docker image"): salmobase's
-    developer updates the test server from 0.1.0 (docs/SALMOBASE.md "Update to a new version"); then, when G says,
-    salmobase.org gets the portal and the Apache block.
+    developer updates the test server from 0.1.0 (docs/SALMOBASE.md "Update to a new version"). Its datafiles
+    folder is a copy of its own, with the releases of 2026-11-26 and no pools, so release 2026-12-07 and both pools
+    go there first: 0.2.0 does not start without its release. Then, when G says, salmobase.org gets the portal and
+    the Apache block.
   - Its documents (G: "The documentation, in the repo and in the help, should be up to date on everything for
     version 0.2.0, including a simple way to install and run locally either through python or through the docker
     image (docker or singularity, whichever is most common to describe)"). The README and Help's Run it locally say

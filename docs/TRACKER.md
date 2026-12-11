@@ -13,7 +13,9 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
     34,373 / 172,721 / 662,222 / 2,567,355 sites, and trout's are unchanged.
   - https://test.salmobase.org/snp/ runs 0.1.0; https://salmobase.org/snp/ is not served yet.
   - Left (G: "Only thing left would be for salmobase dev to pull the new docker image"): salmobase's developer
-    updates the test server to 0.2.0 (docs/SALMOBASE.md "Update to a new version"). Then salmobase.org, when G says.
+    updates the test server to 0.2.0 (docs/SALMOBASE.md "Update to a new version"). The test server's datafiles
+    folder is its own copy: it holds the releases of 2026-11-26 without pools. Release 2026-12-07 and both pools
+    go there first, as 0.2.0 does not start without its release. Then salmobase.org, when G says.
 - **2026-12-11: the CLA check, blocked by GitHub's new default** (every `cla` run since 2026-12-07 ended in
   `startup_failure`, with no job; 24 runs, all on pull requests #53-#62 from this repository's own branch, so no
   outside contribution went unchecked): since 2026-12-02 GitHub blocks `pull_request_target` in public repositories
