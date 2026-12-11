@@ -21,7 +21,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
 
-from snpscore import formats
+from snpscore import formats, package_version
 
 from . import explore, figures, jobs, palette, search, serve
 
@@ -608,16 +608,19 @@ def chrom_aliases(chrom):
 
 
 def run_locally(request):
-    """/snp/help/run-locally/: how to score a confidential list on your own computer with the same release and settings
-    (tiers for all conditions, as the portal; snpscore's single-tissue presets named as an aside), and on a local
-    install, its data releases."""
+    """/snp/help/run-locally/: how to score a confidential list on your own computer with the same release and settings:
+    the portal with Python or with Docker (G, 2026-12-11: either, for 0.2.0; the commands name this version), snpscore
+    on the command line (tiers for all conditions, as the portal; its single-tissue presets named as an aside), and on
+    a local install, its data releases."""
     info, presets = jobs.release_info(), jobs.presets()
     folder = f"release/{info['version']}"
     # A release built locally has its own manifest.json (build date, local genome path), so it is checked by its layers:
     # one sha256 over the sorted 'name sha256' lines of the manifest's layers (each a parquet that builds byte-identically)
     lines = sorted(f"{x['name']} {x.get('sha256')}\n" for x in info["layers"])
     local = jobs.local()
-    sections = [("install", "On your computer"), ("command-line", "From the command line")] + ([("releases", "Data releases")] if local else [])
+    sections = [("install", "With Python"), ("docker", "With Docker"), ("command-line", "From the command line")] + (
+        [("releases", "Data releases")] if local else [])
+    version = package_version()  # the install commands name this version's tag and image (none in a source tree)
     return render(request, "snpportal/run_locally.html", {
         "nav": "help", "title": help_title("run_locally"), "contents": contents("run_locally", sections), "release": info, "folder": folder,
         "cli": [(jobs.stored_preset(v, jobs.weights()["presets"]), label) for v, label in presets
@@ -627,7 +630,7 @@ def run_locally(request):
         "layers_check": (f"python3 -c \"import hashlib, json; m = json.load(open('{folder}/manifest.json')); print(hashlib.sha256(''.join("
                          "sorted(x['name'] + ' ' + str(x.get('sha256')) + chr(10) for x in m['layers'])).encode()).hexdigest())\""),
         "command": f"snpscore annotate my_snps.vcf.gz --release {folder} --trait all -o my_snps.tsv",
-        "keep_hours": jobs.keep_text(), "local": local,
+        "keep_hours": jobs.keep_text(), "local": local, "version": None if version == "unknown" else version,
         "data_url": serve.DATA_URL})
 
 

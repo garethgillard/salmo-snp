@@ -83,7 +83,7 @@ first and the last; the table at the end collects all of it.
     of 4M SNPs ran out of that memory; from the version after it a long list is scored in parts sized to that memory
     (1M SNPs at 2 GB), so the 5M SNPs a list may have take the same memory: 5M in 11 minutes and 2.1 GB at the most;
   - the Linux file cache adds up to 1.5 GB during the largest jobs, which the kernel takes back when needed;
-  - it answers five seconds after it starts. The image is 829 MB (133 MB as the published `.docker.tar.gz`).
+  - it answers five seconds after it starts. The image is 829 MB (133 MB as 0.1.0's `.docker.tar.gz`).
 
 ## Beside salmobase's own site
 
@@ -130,29 +130,28 @@ What to take from it, into the table at the end of this file:
 | Whether this user may use Docker (the docker group) | Everything below; if not, stop and tell G |
 | The name of salmobase's `app` container, and its Apache's proxy lines as they are now | Where the block goes |
 | Memory and cores | Whether the 4 GB ceiling suits the server |
-| Whether the server reaches GitHub, PyPI and Docker Hub | Building there, or sending the image from elsewhere |
+| Whether the server reaches github.com and ghcr.io | Pulling the image, or sending it from Orion |
 | What listens on 443 | What ends https, and may limit an upload's size |
 
 Start on the test server (`test.salmobase`); repeat on the live one when G says.
 
 ## Install, once
 
-The portal is deployed as a Docker image (G, 2026-11-26: "we'll only be deploying as a docker image. We should have
-the docker uploaded into the same salmobase datafiles, then salmobase can use this docker to set it up on it's
-server"). Each version's image is one file in the datafiles folder, `datasets/salmo-snp/docker/`, beside
-`compose.yml` (the repository's `snpportal/deploy/compose.salmobase.yml`), `smoke.sh` (`tools/smoke.sh`),
-`SHA256SUMS` and `latest.json`, which names the newest version. The release workflow builds the image for each
-vX.Y.Z tag, and `snpportal/deploy/publish_image.sh` puts it there from Orion ("Working from Orion"). The server needs
-no clone of the repository.
+The portal is deployed as a Docker image (G, 2026-11-26: "we'll only be deploying as a docker image"; G, 2026-12-11:
+published on GitHub, with no copy on salmobase). The release workflow builds each vX.Y.Z tag's image and pushes it to
+GitHub's container registry as `ghcr.io/garethgillard/salmo-snp:<version>`, which the server pulls; the tag's GitHub
+Release also holds it as one file (`salmo-snp-<version>.docker.tar.gz` with its `.sha256`), beside
+`compose.salmobase.yml` (the repository's `snpportal/deploy/compose.salmobase.yml`) and `smoke.sh`
+(`tools/smoke.sh`). The server needs no clone of the repository.
 
 **1. The portal's own folder and container** (any folder this user owns; beside salmobase's is tidy). `D` is the
 datafiles folder on the server (the survey says which):
 
 ```bash
 mkdir -p ~/snp/data && cd ~/snp
-D=<the datafiles folder>; V=<the version latest.json names, e.g. 0.2.0>
-(cd "$D/datasets/salmo-snp/docker" && sha256sum -c --quiet SHA256SUMS && gunzip -c "salmo-snp-$V.docker.tar.gz" | docker load)
-cp "$D/datasets/salmo-snp/docker/compose.yml" docker-compose.yml && cp "$D/datasets/salmo-snp/docker/smoke.sh" .
+D=<the datafiles folder>; V=<the version G names, e.g. 0.2.0>
+R=https://github.com/garethgillard/salmo-snp/releases/download/v$V
+curl -fsSL -o docker-compose.yml "$R/compose.salmobase.yml" && curl -fsSLO "$R/smoke.sh"
 cat > .env <<EOF
 SALMO_SNP_VERSION=$V
 SALMOBASE_NETWORK=<salmobase's network, from the survey>
@@ -163,12 +162,15 @@ EOF
 docker compose up -d && docker compose logs --tail 20 snp
 ```
 
-`SITE` is the name the site answers to: `salmobase.org` on the live server. The container runs as this user, so
-`data/` needs no other owner. Its first lines:
+`docker compose up` pulls the image the first time (under 200 MB to download). A server that reaches neither github.com nor ghcr.io
+(the survey says) gets the same three files from Orion instead ("Working from Orion") and loads the image before `up`:
+`sha256sum -c salmo-snp-$V.docker.tar.gz.sha256 && gunzip -c salmo-snp-$V.docker.tar.gz | docker load` (it then has
+the registry's name, so compose uses it without a pull). `SITE` is the name the site answers to: `salmobase.org` on the
+live server. The container runs as this user, so `data/` needs no other owner. Its first lines:
 
 ```
-release 2026-11-25 (Atlantic salmon): genome on the disk; 842 of 842 track files on the disk; public pool fits
-release trout-2026-11-25 (Rainbow trout): genome on the disk; 771 of 771 track files on the disk; public pool fits
+release atlantic_salmon-Ssal_v3.1-<date> (Atlantic salmon): genome on the disk; <n> of <n> track files on the disk; public pool fits
+release rainbow_trout-USDA_OmykA_1.1-<date> (Rainbow trout): genome on the disk; <n> of <n> track files on the disk; public pool fits
 System check identified no issues (0 silenced).
 ```
 
@@ -275,19 +277,21 @@ that one. The second argument is the name the site answers to. The health page a
 
 ## Update to a new version
 
-Only when G says. Pull main on Orion first and read what changed in this file. Publish the new version's image
-(`publish_image.sh`, "Working from Orion"), then in the portal's folder on the server:
+Only when G says, once the release workflow of its tag has finished. Read this file as that version has it first (on
+Orion: `git fetch --tags && git show v<version>:docs/SALMOBASE.md`). A new version records a new snpscore version, so
+the pools published with its releases must have been rebuilt with it ("A new data release, or new tier rules"): the
+server builds none. Then in the portal's folder on the server:
 
 ```bash
-cd ~/snp && D=<the datafiles folder>; V=<the new version>
-(cd "$D/datasets/salmo-snp/docker" && sha256sum -c --quiet SHA256SUMS && gunzip -c "salmo-snp-$V.docker.tar.gz" | docker load)
-cp "$D/datasets/salmo-snp/docker/compose.yml" docker-compose.yml && cp "$D/datasets/salmo-snp/docker/smoke.sh" .
+cd ~/snp && V=<the new version>
+R=https://github.com/garethgillard/salmo-snp/releases/download/v$V
+curl -fsSL -o docker-compose.yml "$R/compose.salmobase.yml" && curl -fsSLO "$R/smoke.sh"
 sed -i "s/^SALMO_SNP_VERSION=.*/SALMO_SNP_VERSION=$V/" .env
 docker compose up -d && docker compose logs --tail 20 snp
 ```
 
 Then the smoke test. salmobase's own containers are not touched. To go back: `SALMO_SNP_VERSION` in `.env` to the
-version before (its image is still loaded, and its file is still in the docker folder), then `docker compose up -d`.
+version before (its image is still on the server), then `docker compose up -d`.
 Results and the secret key are in `data/` and survive both. `docker image prune` removes images no container uses.
 
 To take the portal away: `docker compose down` in its folder, the block out of salmobase's Apache file, and the
@@ -297,10 +301,11 @@ folder removed. Nothing else on the server was changed by it.
 
 1. Build and publish the release from Orion (ORION.md, steps 1 to 5). The live portal does not change.
 2. The chat on the code names the release in `serve.py` (a pull request, which G merges).
-3. Update the portal to that commit (above). Its first lines name the new releases.
+3. Update the portal to the version that names it (above). Its first lines name the new releases.
 
-After a change to weights.yaml the pools published with the releases no longer fit. On Orion, with the clone at the
-commit that is going to be deployed (a job, not a login node; half a minute a release):
+After a change to weights.yaml or snpscore, and with every new version (a pool records the snpscore version it was
+made with), the pools published with the releases no longer fit. On Orion, with the clone at the tag that is going
+to be installed (a job, not a login node; half a minute a release):
 
 ```bash
 snpscore pool --release release/<version> --if-stale --memory 16GB --threads 8
@@ -315,14 +320,14 @@ Then `docker compose restart snp` on the server: a running portal may keep the o
 - Every command on the server is `ssh salmobase '<command>'` (or `ssh test.salmobase`) from a login node. A login
   node cuts a long connection (an rsync after about ten minutes), so start anything long detached and read its log:
   `ssh salmobase 'cd ~/snp && nohup docker compose up -d > up.log 2>&1 &'`, then `ssh salmobase 'tail -3 ~/snp/up.log'`.
-- **Publishing a version's image** (before installing or updating it; only when G says): in a checkout of that
-  version on Orion, on a login node, `MODE=dry bash snpportal/deploy/publish_image.sh <version>`, then `MODE=run`.
-  It takes `salmo-snp-<version>.docker.tar.gz` from the GitHub Release of the tag `v<version>` (the release workflow
-  builds it, about 300 MB), checks it, stages it in the share's `datasets/salmo-snp/docker/` with `compose.yml`,
-  `smoke.sh`, `SHA256SUMS` and `latest.json`, and sends that folder to the server, checked there. Earlier versions
-  stay, so a server can go back. Without a tag (to try a commit): `sh snpportal/deploy/image.sh build <version> <folder>`
-  where Docker is, then `FILE=<folder>/salmo-snp-<version>.docker.tar.gz MODE=run bash snpportal/deploy/publish_image.sh
-  <version>`. The server needs neither GitHub nor PyPI nor Docker Hub: everything comes from its datafiles folder.
+- **A version's image** is GitHub's: the server pulls `ghcr.io/garethgillard/salmo-snp:<version>` and fetches
+  `compose.salmobase.yml` and `smoke.sh` from the tag's GitHub Release (above). Nothing is published on salmobase for
+  it. A server that reaches neither github.com nor ghcr.io gets the three files from Orion: on a login node,
+  `V=<version>; R=https://github.com/garethgillard/salmo-snp/releases/download/v$V; for f in compose.salmobase.yml
+  smoke.sh salmo-snp-$V.docker.tar.gz salmo-snp-$V.docker.tar.gz.sha256; do curl -fsSLO "$R/$f"; done`, then
+  `scp` them to the portal's folder on the server (`compose.salmobase.yml` as `docker-compose.yml`), where the image
+  file is checked and loaded ("Install, once"). To try a commit without a tag: `sh snpportal/deploy/image.sh build
+  <version> <folder>` where Docker is, and the file it makes goes the same way.
 - **Logs**: `docker compose logs snp`. They hold event names, a job's reference, counts and timings, never a SNP or
   a file name. Nothing else needs looking after: results delete themselves, and `free_gb` on the health page is the
   room left in the data folder.
@@ -379,7 +384,7 @@ Fill this in from the survey, and tell G what it means.
 | How salmobase's own containers are rebuilt, and by whom | | |
 | What ends https in front of port 80, and the largest request it lets through | | |
 | The port on 127.0.0.1 for the checks (8090 unless taken) | | |
-| Reaches GitHub, PyPI, Docker Hub | | |
+| Reaches github.com and ghcr.io (the image and its compose file) | | |
 
 For G: the merge request with the block is G's to accept (above); who then replaces salmobase's `app` container on
 the two servers, and which of salmobase's branches each server runs (`master` or `dev`: the merge request goes to

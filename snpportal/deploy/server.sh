@@ -1,6 +1,6 @@
 #!/bin/sh
-# Two uses of the Docker image (G, 2026-11-26: deployed as a Docker image published in salmobase's datafiles, which
-# users can also run instead of the Python package):
+# Two uses of the Docker image (G, 2026-11-26: deployed as a Docker image, which users can also run instead of the
+# Python package; on ghcr.io and the GitHub Release since 0.2.0, G 2026-12-11):
 #   salmo-snp-server         the portal as a service on a server (below)
 #   salmo-snp-server local   on a user's own computer: the data in /data (downloaded and checked at the first start,
 #                            and when a new image names a new release; SALMO_SNP_SPECIES=all for every species,

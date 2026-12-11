@@ -367,23 +367,23 @@ Vendor files say 'layout to confirm against the vendor's current template'.
 
 ## A Docker install (instead of the Python package)
 
-The portal is also one Docker image per version (G, 2026-11-26), published beside the data releases:
-`https://salmobase.org/datafiles/datasets/salmo-snp/docker/` holds `salmo-snp-<version>.docker.tar.gz`, its
-`.sha256` and `latest.json`. salmobase's server runs it from there (../docs/SALMOBASE.md); on your own computer:
+The portal is also one Docker image per version (G, 2026-11-26), built by the release workflow from the tag vX.Y.Z
+and published on GitHub (G, 2026-12-11): pushed to GitHub's container registry as
+`ghcr.io/garethgillard/salmo-snp:<version>` (and `:latest`), and attached to the GitHub Release as one file,
+`salmo-snp-<version>.docker.tar.gz` with its `.sha256` (`deploy/image.sh load` checks and loads it, for a computer
+that can't reach the registry). salmobase's server runs it (../docs/SALMOBASE.md); on your own computer:
 
 ```bash
-sh image.sh load https://salmobase.org/datafiles/datasets/salmo-snp/docker/salmo-snp-<version>.docker.tar.gz
-docker run -d --name salmo-snp -p 127.0.0.1:8000:8000 -v salmo-snp:/data salmo-snp:<version> salmo-snp-server local
+docker run -d --name salmo-snp -p 127.0.0.1:8000:8000 -v salmo-snp:/data ghcr.io/garethgillard/salmo-snp:<version> salmo-snp-server local
 ```
 
-(`image.sh` is `deploy/image.sh`: it checks the file against its sha256, then `docker load`.) The first start
-downloads the data release and the genome into the volume, every file checked, and scores the public sites for
-comparison (`docker logs -f salmo-snp` shows it; a few minutes); later starts need no network until a new image names
-a new release. Then open http://127.0.0.1:8000/snp/. As with `salmo-snp serve`, only this computer can reach it, your
-lists never leave it, and results stay in the volume until you delete them. `-e SALMO_SNP_SPECIES=all` also gets
-rainbow trout; `-e SALMO_SNP_DATA_URL=/copy -v <a copy of the published folder>:/copy:ro` works without internet. A
-newer version: load its image, then `docker rm -f salmo-snp` and the same `docker run` with the new version (the
-volume keeps the data and your results).
+The first start downloads the data release and the genome into the volume, every file checked, and scores the public
+sites for comparison when the published pool does not fit (`docker logs -f salmo-snp` shows it; a few minutes);
+later starts need no network until a new image names a new release. Then open http://127.0.0.1:8000/snp/. As with
+`salmo-snp serve`, only this computer can reach it, your lists never leave it, and results stay in the volume until
+you delete them. `-e SALMO_SNP_SPECIES=all` also gets rainbow trout; `-e SALMO_SNP_DATA_URL=/copy -v <a copy of the
+published folder>:/copy:ro` works without internet. A newer version: `docker rm -f salmo-snp` and the same `docker
+run` with the new version (the volume keeps the data and your results).
 
 ## Predictions on demand
 
@@ -391,8 +391,8 @@ G, 2026-11-25: "see the effect with a button in the snp card ... on demand from 
 drawer and the variant page) has a section 'Predicted allele effect' with one button for the sequence models of the
 release's assembly (`lib/models.yaml`: the ChromBPNet models of brain, ovary, testis, liver, muscle and gill for
 Ssal_v3.1, G 2026-11-25 to 2026-11-30, then the ImmunoMap's head kidney after PBS, poly I:C and Vibrio and the
-DevMap's five embryo stages (G, 2026-12-01), listed before their `scorer/` files are published: their rows say 'not
-published yet' until the files are on salmobase, then they run with no new version; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
+DevMap's five embryo stages (G, 2026-12-01), all 14 published on salmobase since 2026-12-07; a model listed before
+its `scorer/` files are published says 'not published yet' until they are, then runs with no new version; none for rainbow trout yet). The button runs them for that one SNP where the portal runs, and
 the result replaces it, a row per model (G, 2026-11-30: one row each, so that it holds every model once all are
 trained): each of the model's five fold models' log2 fold change as a dot and their mean as a line, every row under one
 axis (the dots and lines in the place of the earlier bars of each allele's signal); whether the alt allele is predicted

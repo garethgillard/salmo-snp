@@ -3,21 +3,21 @@
 # its own, whose one container joins salmobase's network under the name `snp`. Apache, which runs inside salmobase's
 # app container, then reaches it as http://snp:8000 (the block for salmobase's Apache file is in docs/SALMOBASE.md),
 # and the portal is started, updated and stopped without touching salmobase's own containers.
-# It runs the published image (G, 2026-11-26: deployed as a Docker image from salmobase's datafiles): this file is
-# datasets/salmo-snp/docker/compose.yml there, beside salmo-snp-<version>.docker.tar.gz (deploy/publish_image.sh).
-# In a folder that holds this file as docker-compose.yml and a .env with:
-#   SALMO_SNP_VERSION=<the version of the image, as latest.json in that folder names it>
+# It runs a tagged version's image (G, 2026-11-26: deployed as a Docker image; G, 2026-12-11: from GitHub's container
+# registry, ghcr.io/garethgillard/salmo-snp): this file is attached to that version's GitHub Release as
+# compose.salmobase.yml, with smoke.sh. In a folder that holds this file as docker-compose.yml and a .env with:
+#   SALMO_SNP_VERSION=<the version, e.g. 0.2.0>
 #   SALMOBASE_NETWORK=<salmobase's compose network: `docker network ls`, usually <its folder's name>_default>
 #   DATAFILES=<the datafiles folder that salmobase's app container mounts at /datafiles>
 #   SITE=salmobase.org                    (or test.salmobase.org: the name the site answers to)
 #   PORTAL_USER=<`id -u`:`id -g` of the user who owns ./data>   (default 1000:1000)
 #   PORTAL_PORT=8090                      (optional: the port on the server's own 127.0.0.1, for the checks)
-# Then load the image (checked: in the docker folder, `sha256sum -c salmo-snp-<version>.docker.tar.gz.sha256 &&
-# gunzip -c salmo-snp-<version>.docker.tar.gz | docker load`), and: docker compose up -d && docker compose logs --tail 20 snp
+# then: docker compose up -d && docker compose logs --tail 20 snp (the image is pulled the first time; a server that
+# can't reach ghcr.io loads the Release's salmo-snp-<version>.docker.tar.gz with deploy/image.sh load first).
 services:
   snp:
-    image: salmo-snp:${SALMO_SNP_VERSION:?the version of the published image}
-    pull_policy: never  # the image is loaded from salmobase's datafiles, never pulled from a registry
+    image: ghcr.io/garethgillard/salmo-snp:${SALMO_SNP_VERSION:?the version of the image, e.g. 0.2.0}
+    pull_policy: missing  # pulled once per version; an image loaded from the Release's file under this name is used as is
     user: ${PORTAL_USER:-1000:1000}
     volumes:
       - ${DATAFILES:?the datafiles folder that salmobase serves}:/datafiles:ro   # read where it is published; never written

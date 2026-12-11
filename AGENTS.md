@@ -60,7 +60,8 @@ Each folder has its own AGENTS.md (CLAUDE.md imports it). docs/TRACKER.md says w
    (snpscore.release.check refuses damaged ones).
 6. GitHub: branches and pull requests; tests on every pull request and push to main; G reviews biology files
    (CODEOWNERS); a merge to main deploys nothing: a vX.Y.Z tag, which G pushes, builds the wheels and the Docker
-   image as a GitHub Release, and the chat on Orion installs that image on salmobase when G says so.
+   image as a GitHub Release (the image also on ghcr.io), and the chat on Orion installs that image on salmobase
+   when G says so.
 
 7. Species (G, 2026-11-12): a release is for one species and assembly. From the builds of 2026-11-26 every release
    is named <species>-<assembly>-<date> (G, 2026-11-26: "add salmon genome name to the salmon one ... the genome
@@ -328,13 +329,15 @@ Decided:
 - Deployed as a Docker image (G, 2026-11-26: "soon, we'll only be deploying as a docker image. We should have the
   docker uploaded into the same salmobase datafiles, then salmobase can use this docker to set it up on it's server.
   That'll let users also be able to choose between a local docker installation, or the python package"): one image
-  per version (snpportal/deploy/Dockerfile), saved as one file, salmo-snp-<version>.docker.tar.gz with its sha256
-  (deploy/image.sh build; the release workflow attaches it to each vX.Y.Z GitHub Release), published by the Orion
-  chat in datafiles/datasets/salmo-snp/docker/ with compose.yml, smoke.sh, SHA256SUMS and latest.json
-  (deploy/publish_image.sh). salmobase's server loads it from there and runs it with that compose.yml: no clone, no
-  build, no registry (docs/SALMOBASE.md). The same image runs on a user's own computer: `salmo-snp-server local`
-  downloads and checks the data into its volume at the first start and serves on the host's 127.0.0.1 only, keeping
-  results until deleted, as the Python package does (snpportal/README.md "A Docker install").
+  per version (snpportal/deploy/Dockerfile; deploy/image.sh build). Where it is published (G, 2026-12-11, below:
+  GitHub, not salmobase's datafiles): the release workflow of each vX.Y.Z tag pushes it to GitHub's container
+  registry as ghcr.io/garethgillard/salmo-snp:<version> and :latest. It also attaches it to the GitHub Release as one
+  file, salmo-snp-<version>.docker.tar.gz with its sha256, beside compose.salmobase.yml and smoke.sh. salmobase's
+  server pulls it, or loads the file when it cannot reach GitHub, and runs it with that compose file: no clone, no
+  build (docs/SALMOBASE.md). The same image runs on a user's own computer: `salmo-snp-server local` downloads and
+  checks the data into its volume at the first start and serves on the host's 127.0.0.1 only, keeping results until
+  deleted, as the Python package does (README "Run it on your own computer"; snpportal/README.md "A Docker
+  install").
 - Usage documents wait for 1.0 (G, 2026-11-26: "don't update usage document yet, like the tour. Let's wait till a
   first official release to make the tour and help docs final for version 1.0"): no new tour screenshots or Help and
   README user-guide rewrites for each change until the first official release; a statement a change makes false
@@ -383,8 +386,9 @@ Decided:
 - The first release, 0.1.0 (G, 2026-11-30: "set up for a first release version that has the chrombpnet predictions,
   but just for the tissues and immunomap, not the dev stages that we are waiting on. It'll also not have the p-values
   yet ... get a build at this stage ready to push to salmobase"): main of 2026-11-30 with the data releases of
-  2026-11-26 as published (nothing to rebuild: their pools fit snpscore 0.1.0 and the rules), deployed on salmobase
-  as the Docker image of the tag v0.1.0 (docs/ORION.md "The first salmobase release"). The card's Predict button runs
+  2026-11-26 as published (nothing to rebuild: their pools fit snpscore 0.1.0 and the rules), to be deployed on
+  salmobase as the Docker image of the tag v0.1.0 (tagged 2026-11-30; never installed there: 0.2.0 goes instead, G
+  2026-12-11, below; docs/ORION.md "The next build"). The card's Predict button runs
   the models of brain, ovary, testis, liver, muscle and gill, and the ImmunoMap's head kidney after PBS, poly I:C and
   Vibrio once the ChromBPNet chat publishes their scorer files (listed now, 'not published yet' until then; no new
   version needed); not the DevMap stages; no p-values. The version stays 0.1.0 while the published pools are used: a
@@ -471,6 +475,24 @@ Decided:
   the Docker image of its vX.Y.Z tag, which the chat on Orion installs on salmobase (docs/SALMOBASE.md); data
   releases and their pools are built and published on Orion (docs/ORION.md). Left for G: the VM itself, the
   repository's NREC_DEPLOY_KEY secret, NREC_HOST variable and the VM's read-only deploy key.
+- salmo-snp 0.2.0 (G, 2026-12-11: "Yes make it version 0.2.0", after the contribution tracks and the NREC removal).
+  It is the code of main with the data releases serve.py has named since 2026-12-08 (no new data release): the
+  ChromBPNet base contributions, the counted ChromBPNet effects, and no NREC demo.
+  - Its image is GitHub's (G chose "GitHub + ghcr.io" over a copy in salmobase's datafiles: DECISIONS #94). The
+    release workflow pushes ghcr.io/garethgillard/salmo-snp:<version> and :latest, and attaches the image file,
+    compose.salmobase.yml and smoke.sh to the GitHub Release; deploy/publish_image.sh is gone. A new package on
+    ghcr.io is private: if it is after the first push, G makes it public once (the package's settings on GitHub).
+  - Its pools: the chat on Orion rebuilds both with 0.2.0 and publishes them, then installs the image on salmobase
+    (docs/ORION.md "The next build").
+  - Its documents (G: "The documentation, in the repo and in the help, should be up to date on everything for
+    version 0.2.0, including a simple way to install and run locally either through python or through the docker
+    image (docker or singularity, whichever is most common to describe)"). The README and Help's Run it locally say
+    how to install the version with Python or with Docker. Claude chose Docker: it is the more common of the two on
+    the computers the portal is for. Also, the image's local mode stays on 127.0.0.1 through Docker's port mapping,
+    which Singularity (Apptainer) does not give, as its containers share the host's network. On a cluster without
+    Docker, the documents point to the Python install. This is an exception to "Usage documents wait for 1.0" for
+    the install pages and for statements that 0.2.0 makes false. The tour stays as it was retaken for 0.1.0 and
+    for ChromBPNet.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
@@ -672,8 +694,9 @@ info` says where); then `salmo-snp serve`. A new release is built and published 
 - Going live (G, 2026-12-11; the NREC demo retired): a salmo-snp version goes live as its Docker image. When G
   asks for a version, a pull request sets it in the four pyproject.toml files (with serve.py naming the data
   releases it expects); once it is merged, G pushes the tag vX.Y.Z (a cloud session cannot push tags), and the
-  release workflow builds the wheels and the image as a GitHub Release; the chat on Orion then installs it on
-  salmobase (docs/SALMOBASE.md), and `tools/smoke.sh` tests it there. A new data release: built and published on
+  release workflow builds the wheels and the image as a GitHub Release and pushes the image to
+  ghcr.io/garethgillard/salmo-snp; the chat on Orion then installs it on salmobase (docs/SALMOBASE.md), and
+  `tools/smoke.sh` tests it there. A new data release: built and published on
   Orion (docs/ORION.md), named in serve.py RELEASE or RELEASES, merged, then in the next version. A stale public
   pool (after a change to weights.yaml or snpscore) is rebuilt and published beside its release by the chat on
   Orion (docs/ORION.md "A pool after a change to the rules"); until then installs build their own.

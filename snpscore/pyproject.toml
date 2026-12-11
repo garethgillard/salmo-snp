@@ -1,6 +1,6 @@
 [project]
 name = "snpscore"
-version = "0.1.0"
+version = "0.2.0"
 description = "Annotate and score Atlantic salmon SNPs with AQUA-FAANG functional maps"
 requires-python = ">=3.11"
 license = "PolyForm-Noncommercial-1.0.0"  # LICENSE in the salmo-snp repository
