@@ -12,9 +12,9 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
   unless an Actions policy allows it (GitHub changelog, 2026-11-02 and 2026-12-02). The file, the action and its tag
   v2.6.1 are unchanged. The workflow stays on `pull_request_target`: with `pull_request`, a fork's pull request gets
   a read-only token, so the check could neither comment nor record a signature. cla.yml's header says what it needs.
-  Next, for G: Settings > Actions > Policies, a new policy, Active, targeting only the workflow
-  `.github/workflows/cla.yml`, with Restrict events allowing `pull_request_target` and `issue_comment`; then the next
-  push to a pull request runs the check.
+  G created the policy the same day (Settings > Actions > Policies: Active, targeting only the workflow
+  `.github/workflows/cla.yml`, with Restrict events allowing `pull_request_target` and `issue_comment`; AGENTS.md
+  "Decided").
 - **2026-12-11: version 0.2.0 set** (G: "Yes make it version 0.2.0"; the image "GitHub + ghcr.io", DECISIONS #94):
   - the four pyproject.toml files say 0.2.0;
   - the release workflow pushes the image to `ghcr.io/garethgillard/salmo-snp:<version>` and `:latest`, and attaches

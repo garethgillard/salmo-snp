@@ -105,7 +105,12 @@ Decided:
   with permission). Ownership and contributions (G, 2026-11-09): copyright NMBU (LICENSE); invited collaborators
   contribute by pull request and accept CLA.md once (a licence grant: they keep their copyright, NMBU may license the
   project with their work on any terms), checked by the `cla` workflow; CONTRIBUTING.md says how. CLA.md in force
-  (G, 2026-11-10).
+  (G, 2026-11-10). The `cla` workflow's Actions policy (G, 2026-12-11): since 2026-12-02 GitHub blocks
+  `pull_request_target` in public repositories unless an Actions policy allows it (the workflow's runs ended in
+  `startup_failure`, with no job, from 2026-12-07), so a repository policy (Settings > Actions > Policies, Active)
+  allows `pull_request_target` and `issue_comment` for `.github/workflows/cla.yml` alone. Both are needed: an event
+  rule is an allowlist, and a contributor's signing comment runs on `issue_comment`. The workflow stays on
+  `pull_request_target`, as a fork's pull request gets a read-only token on `pull_request`.
 - Primary element set: AQUA-FAANG per-condition ChromHMM states (Ensembl regulatory build may be added as a second layer).
 - RNA-seq strands (2026-10-08): the trackhub's '.forward' files are the + strand (checked at vgll3: 16x the reverse
   files' reads over the gene).
