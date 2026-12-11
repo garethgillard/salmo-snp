@@ -456,7 +456,7 @@ result faster when looking up snp effects, and have these as viewable tracks alr
 salmo-snp lists all 14 models (`snpportal/snpportal/lib/models.yaml`): a model without `scorer/` shows 'not published
 yet' on the card and runs as soon as its files are published, with no new salmo-snp version. An install that fetched a
 model's files before checks the model's `SHA256SUMS` once a day and fetches again what changed, so a new
-`scorer/manifest.json` with its `null` block brings the p-values to the NREC demo and to local installs within a day;
+`scorer/manifest.json` with its `null` block brings the p-values to local installs within a day;
 salmobase's own portal reads the published files in place.
 
 ### Part 1: every model on the card, with p-values (for the next deploy)

@@ -4,7 +4,8 @@
 # datasets/salmo-snp/releases/<version>; releases/latest.json names the Atlantic salmon release given (the default species';
 # left as it is when only another species' release is published); and the share's folder goes to the server with
 # rsync, the links sent as the files they point to, then checked there against SHA256SUMS. A release goes up with its
-# pool/, which SHA256SUMS leaves out: the NREC demo takes it (its VM can't build one); installs build their own.
+# pool/, which SHA256SUMS leaves out: `salmo-snp download` takes it when it fits the rules in use (else an install
+# builds its own), and the salmobase server reads it where it is (it builds none).
 # Never --delete: the server has files the share lacks.
 # Run in snpdata/ on a LOGIN node (compute nodes can't reach the server), as a background task: the login node cuts a
 # long rsync after about 10 minutes, and a second run goes on from where it stopped.

@@ -9,7 +9,8 @@ Rainbow trout (USDA_OmykA_1.1, the assembly of the AQUA-FAANG trout data) is a s
 release and 19 AQUA-FAANG conditions (17 up to trout-2026-11-24, before head kidney after PBS and Vibrio); a
 species bar at the top right of the portal switches between the two.
 
-Public demo: https://158.39.75.9/snp/ (public data only: don't upload confidential lists there).
+The public site is being set up on salmobase (https://salmobase.org/snp/); for your own lists, run it on your own
+computer (below).
 
 ## Run it on your own computer
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # One test of a running portal through its pages alone: the health page, then, for each species the portal offers,
-# every example of the Score page scored through the job queue and its result opened. For a deploy (the NREC demo, the
-# salmobase server: docs/SALMOBASE.md) and for a release before it is published (a portal started on it). It makes
-# results as a visitor does and deletes them; it sends no SNPs of its own. Needs curl and python3.
-#   bash tools/smoke.sh https://158-39-75-9.sslip.io
+# every example of the Score page scored through the job queue and its result opened. For a deploy (the salmobase
+# server: docs/SALMOBASE.md; the Docker image on any computer) and for a release before it is published (a portal
+# started on it). It makes results as a visitor does and deletes them; it sends no SNPs of its own. Needs curl and
+# python3.
+#   bash tools/smoke.sh https://salmobase.org
 #   bash tools/smoke.sh http://127.0.0.1:8090 salmobase.org    # behind a proxy: the name the site answers to
 #   EXAMPLES=known_loci bash tools/smoke.sh <address>          # only these examples (default: all the page offers)
 set -euo pipefail

@@ -17,8 +17,9 @@ this chat, and then hand off building and deploying releases to salmobase in the
 | The chat on Orion | Builds the data releases, publishes them on salmobase, and installs and updates the portal on the salmobase server | ORION.md, this file |
 | G | Says what a release contains, and when anything is published or deployed | |
 
-Until the portal is live on salmobase the public demo stays on NREC, deployed by GitHub's `deploy` workflow when G
-says (AGENTS.md "Deploying the NREC demo").
+The public demo on NREC was retired on 2026-12-11 (G: "don't need the nrec server anymore, as we'll be deploying the
+docker image to salmobase"): the portal goes live here, as the Docker image of a tagged version (AGENTS.md "Going
+live").
 
 ## How salmobase itself runs
 
@@ -384,5 +385,5 @@ For G: the merge request with the block is G's to accept (above); who then repla
 the two servers, and which of salmobase's branches each server runs (`master` or `dev`: the merge request goes to
 that one); whether the portal should carry salmobase's cookie-consent and tag-manager scripts (it
 carries none); the menu entry on salmobase and the way back, later; and DECISIONS #67 and #68 (whether the portal
-should take the newest published release by itself, and how the build chat hands back). Also open: a tagged version
-for each deploy instead of a commit of main, and when the NREC demo is switched off.
+should take the newest published release by itself, and how the build chat hands back). Settled since (G, 2026-12-11):
+a tagged version for each deploy (its Docker image), and the NREC demo is switched off.

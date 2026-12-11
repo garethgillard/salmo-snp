@@ -33,8 +33,8 @@ This chat's part is in that file:
 
 **The tier rules changed on 2026-12-08** (weights.yaml: ChromBPNet counts 1 point from |log2 FC| 0.5 in any model,
 DECISIONS #53). The pools published with atlantic_salmon-Ssal_v3.1-2026-12-07 and rainbow_trout-USDA_OmykA_1.1-
-2026-11-26 were scored with the earlier rules, so code from then on does not use them: the NREC deploy
-builds the demo's on GitHub's runner, and `salmo-snp download` builds one with the genome (a few minutes).
+2026-11-26 were scored with the earlier rules, so code from then on does not use them: `salmo-snp download`
+builds one with the genome (a few minutes).
 Salmon's can be published again now (no salmo-snp version names that release); trout's with the next salmo-snp
 version for salmobase, as 0.1.0 still takes the one published (Claude's recommendation, 2026-12-08; G decides).
 Trout's tiers do not change (it has no ChromBPNet layer); only the rules' stamp does.
@@ -72,14 +72,14 @@ snpportal/deploy/publish_image.sh 0.1.0`; SALMOBASE.md "Working from Orion") and
 5. Hand back to the chat that works on the code: the two versions, the `changes since` and summary lines of both
    logs, and anything that was not as planned. That chat names the releases in serve.py (a pull request, which G
    merges).
-6. When G says, the portal is updated to the version that names them: on the salmobase server by this chat
-   ([SALMOBASE.md](SALMOBASE.md), which is the brief for installing and updating the portal there), and on the NREC
-   demo, while it lasts, by GitHub's `deploy` workflow.
+6. When G says, the portal is updated to the version that names them, on the salmobase server by this chat
+   ([SALMOBASE.md](SALMOBASE.md), which is the brief for installing and updating the portal there). (The NREC demo
+   was retired on 2026-12-11.)
 
 ## Decided (G, 2026-11-24)
 
 - Releases are built on Orion from now on: SLURM jobs, with salmobase's data on the same file system. Not on G's Mac
-  and not on GitHub's runners (the `species-data` workflow), which the handover in TRACKER step 9 still describes.
+  and not on GitHub's runners (the `species-data` workflow, removed on 2026-12-11).
 - The built release snapshots are uploaded to salmobase's data files, and the live app and every install fetch them
   from there. This is plan 5 of AGENTS.md: the publishing code exists (`snpdata publish`, `salmo-snp download`,
   `serve.py DATA_URL`); it has only ever pointed at GitHub Releases.
@@ -147,7 +147,7 @@ since 2026-11-28 (serve.py; G: "Now we need to add in the latest data that is on
   built each pool itself, without the genome it had just downloaded, so with no coding consequences
   (`assay_checked` false). Fixed on 2026-11-28: it takes the pool published beside the release
   (`releases/<version>/pool/`, 239 and 269 MB) when that was made with the rules and the snpscore in use and arrives
-  whole, as the NREC demo's species.sh does, and builds one only otherwise (own rules, another snpscore), with the
+  whole, and builds one only otherwise (own rules, another snpscore), with the
   genome. Built that way in the cloud session, the salmon pool's summary equals the published one's in every field
   (240 s on 4 cores, at most about 4 GB of memory).
 - **Predictions on demand**: lib/models.yaml names the brain, ovary and testis models as well (G, 2026-11-28), so
@@ -350,14 +350,14 @@ minute): the next log's seconds will say how long.
 A release's public pool (`releases/<version>/pool/`, beside the snapshot and not in its SHA256SUMS) is a cache
 scored with the tier rules: code takes it only when it was made for that release with its own weights.yaml,
 snpscore version and site rule (`snpscore.pool.fits`), so a merge that changes weights.yaml or snpscore makes every
-published pool stale for main. Since 2026-12-08 (G: "make the deploy take the published pool") the NREC deploy takes
-the pool published beside each release the demo serves when it fits, a minute or two (`deploy/species.sh`); else the
-deploy workflow builds one on GitHub's runner, about 40 minutes a species. `salmo-snp download` takes a published
-pool the same way. To rebuild one here, in the clone (`~/git/salmo-snp`, whose environment has the folders installed
+published pool stale for main. `salmo-snp download` takes the pool
+published beside a release when it fits (else it builds one with the genome, a few minutes), and the salmobase server
+reads it where it is and builds none: without a pool that fits its version, its Overview leaves out the public
+comparison. To rebuild one here, in the clone (`~/git/salmo-snp`, whose environment has the folders installed
 editable, so a pull is enough):
 
 ```bash
-git pull                                       # main: the rules and snpscore the demo runs
+git pull                                       # main: the rules and snpscore of the version to be served
 cd snpdata
 srun --partition=orion --account=biovit_elixir --cpus-per-task=16 --mem=64G \
   snpscore pool --release release/<version> --memory 48GB --threads 16    # no time limit (G's rule); half a minute
@@ -366,8 +366,8 @@ python -c 'import json, sys; b = json.load(open(sys.argv[1])); print(b["n_sites"
 MODE=dry bash prep/orion_publish.sh <version>  # on a login node; then MODE=run, with G's go-ahead
 ```
 
-`orion_publish.sh` sends the new pool with the release's other files (rsync sends only what changed). The demo takes
-it at its next deploy, and installs from main when they next download. A published pool is one per release: a
+`orion_publish.sh` sends the new pool with the release's other files (rsync sends only what changed). The salmobase
+server reads it in place, and installs take it when they next download. A published pool is one per release: a
 version whose rules differ (an install of 0.1.0, or the salmobase server of a released version, which builds none)
 then no longer takes it, so publish for main only a release that no released version names, or with the version
 going to salmobase.
@@ -499,7 +499,7 @@ on the server `salmobase`), the default of serve.py `DATA_URL`:
 
 ```
 releases/<version>/        the snapshot: every file of the release and SHA256SUMS; salmon and trout side by side
-releases/<version>/pool/   the public pool built with the release (not in SHA256SUMS): the NREC demo takes it
+releases/<version>/pool/   the public pool built with the release (not in SHA256SUMS), taken when it fits
 releases/latest.json       the default species' newest release
 ```
 
@@ -542,10 +542,6 @@ Three faults in the publishing code that the two-species layout will meet:
   keeps salmon's file under that name, and `fetch --mirror` would then build trout with it. Give each species its
   own `raw/` before using `--raw` for both.
 - A published version never changes. A second build on the same day needs another name.
-
-The demo VM: 4.9 GB were free on 2026-11-25, a salmon release is about 0.5 GB with its pool and a trout one about
-1 GB, and species.sh refuses to fetch under 5 GB free. Since 2026-11-25 species.sh itself removes the releases the
-code no longer names, once nothing kept on the server was made with them ("Next", 1), before it fetches.
 
 ## Faster and simpler builds, tests and deploys (2026-11-25)
 

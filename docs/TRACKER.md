@@ -13,6 +13,11 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
   contributions in the Locus browser, (2) the NREC demo removed, (3) version 0.2.0 with the documentation up to date
   (installing with Python or Docker). Then G tags v0.2.0 (wheels and the image), and the Orion chat rebuilds both
   pools with 0.2.0 and installs the image on salmobase.
+- **2026-12-11: the NREC demo removed** (G: "don't need the nrec server anymore, as we'll be deploying the docker
+  image to salmobase (handled elsewhere)"): the `deploy` and `species-data` workflows, the VM's scripts (nrec.sh,
+  update.sh, species.sh, github_deploy.sh), prep/github_release.sh, release_from_demo.sh and remote_sites.py, and
+  tests/test_deploy.py; the docs say how a version goes live instead (AGENTS.md "Going live"). Left for G: the VM,
+  the repository's NREC_DEPLOY_KEY secret and NREC_HOST variable, and the VM's read-only deploy key.
 - **2026-12-11: ChromBPNet base contributions** (G, on the prototypes: "go with two tracks, but keep the lolipop
   points over the barplot like plotting for the predicted allele effects"): a 'Base contributions: ChromBPNet' group
   under the effects, read live from each model's tracks/ on salmobase after the page has loaded: a combined row

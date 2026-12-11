@@ -10,14 +10,9 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
 ## Where it runs
 - On users' own computers, the main product (G, 2026-11-03): `salmo-snp serve` (serve.py) sets `SNPPORTAL_LOCAL`, so
   results stay until deleted and the Score, Help, Design panel and Run locally pages say they are on this computer.
-- The public demo (no password) on an NREC VM, https://158.39.75.9/snp/ (G, 2026-10-12): gunicorn behind Caddy, results
-  kept 30 days (G, 2026-11-26). Code goes there only when G says so (G, 2026-11-06; ../AGENTS.md "Deploying the NREC demo"): the
-  manual `deploy` workflow runs the tests, then `deploy/update.sh` on the VM; a stale public pool is replaced by the
-  one published beside its release on salmobase when that fits (`deploy/species.sh`; G, 2026-12-08: the Orion chat
-  publishes them), else the workflow sends one built on GitHub's runner, about 40 minutes a species (README
-  "Deploying the demo"); merging to main deploys nothing. A new data release goes up with `bash deploy/nrec.sh nrec
-  158.39.75.9 158-39-75-9.sslip.io`, which needs G's Mac (the VM's SSH key and the release folder); always pass the IP
-  address, as the script rewrites the Caddy sites and allowed hosts from the names it is given.
+- The public demo on an NREC VM (2026-10-12 to 2026-12-11) is retired (G, 2026-12-11: "don't need the nrec server
+  anymore, as we'll be deploying the docker image to salmobase (handled elsewhere)"): its deploy workflow, scripts
+  and tests are gone. The live site is salmobase's (below), from the Docker image.
 - salmobase, being prepared (G, 2026-11-25; ../docs/SALMOBASE.md is the brief for the chat on Orion, which installs
   and updates it). salmobase runs under Docker Compose with Apache inside its `app` container (its repository:
   gitlab.com/elixir-nmbu/salmobase), so the portal is a container of its own on salmobase's network
@@ -34,17 +29,6 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
 - Run `python -m django ...` from snpportal/ or from outside the repository, never from its root: there the
   `snpportal/` folder hides the installed package, and Django finds no management command (server.sh changes to its
   data folder for this).
-- The demo from its Docker image (G, 2026-11-26): `deploy/update.sh image [version]` (the deploy workflow's `image`
-  input) runs the image published on salmobase in the place of the checkout's gunicorn, with the VM's folders and
-  settings, and never builds a pool there (`SNPPORTAL_POOL_BUILD=0`, read by snpportal_prepare); the checkout's deploy
-  is the default and the fallback (README "Deploying the demo"; tests/test_deploy.py).
-- The demo's deploy scripts (2026-11-25): `deploy/update.sh` checks the commit out and then runs that commit's own
-  steps (so a change to them needs one deploy, not two), and `deploy/species.sh` fetches only the files of a new
-  release that no release on the VM holds with the same sha256, and no genome it has. Both are tried on a mock of
-  the VM's folders (tests/test_deploy.py; `SNPPORTAL_ROOT`).
-- Old releases on the demo (G, 2026-11-25): at each deploy `deploy/species.sh` removes from /srv/snpportal/releases/
-  a release the code no longer names, once no job, Design panel or saved project kept there was made with it; it
-  never touches the default release or the genomes, and removes nothing when it could not look (tests/test_deploy.py).
 - Health: `/snp/health/` (JSON, no content) and a Django system check (`manage.py check`: the release re-hashed).
 - Model predictions (G, 2026-11-25: "that useful track from chrombpnet to show effects"): a release's score layers
   (format variant_scores; the first is the gill ChromBPNet model's; since 2026-12-07 the 14 ChromBPNet models as one

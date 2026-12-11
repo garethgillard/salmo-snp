@@ -1,4 +1,4 @@
-"""WSGI entry point of the snpsite project (gunicorn on the NREC demo: deploy/nrec.sh)."""
+"""WSGI entry point of the snpsite project (gunicorn in the Docker image: deploy/server.sh)."""
 import os
 
 from django.core.wsgi import get_wsgi_application
