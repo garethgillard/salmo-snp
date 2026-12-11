@@ -1,5 +1,8 @@
 # Atlantic salmon on fSalSal1: plan of the update (2026-12-10)
 
+Held for the next big release (G, 2026-12-11: "We'll hold on the new genome version for the next big release"):
+0.2.0 stays on Ssal_v3.1, and nothing here starts before G says so.
+
 G asked how far salmo-snp is from offering fSalSal1 as an assembly to score SNPs against. Two answers were possible:
 converting fSalSal1 positions to a Ssal_v3.1 release (the code is merged; only the alignment is missing), or a release
 built on fSalSal1. G (2026-12-10): "The only update worth doing would be to have a version with all data realigned

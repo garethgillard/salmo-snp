@@ -415,6 +415,7 @@ conversion code (I19, PR #7, 2026-11-06; its data is postponed, G 2026-11-06: se
    whose salmon release is built on fSalSal1, every layer made there (I20). AQUA-FAANG's re-analysis is on salmobase;
    the other layers, ChromBPNet first, are to be made again. The plan is docs/FSALSAL1.md, and G's questions are
    DECISIONS #87-#93. The conversion code (I19, merged and tested) then converts Ssal_v3.1 and ICSASG_v2 lists to it.
+   Held for the next big release (G, 2026-12-11).
 6. **On hold** (G, 2026-11-04): genome comparison (G is asking the users what they need; DECISIONS #28) and a shared
    company server with accounts (one user per install, who shares results as files).
 7. **Backlog**: the other open boxes below, and the questions in DECISIONS.md.
@@ -587,7 +588,8 @@ Phase 4, genomes (later):
       accepted (the code; the alignment and its tables postponed, G 2026-11-06). Chromosome 25 checked (2026-11-06): 94.5% of its public sites convert, the fSalSal1 base is one of the two
       alleles at 99.97% of them, 99.66% come back to the same position. Needs the alignment run before a build
 - [ ] I20 A release on the new Atlantic salmon assembly (fSalSal1, NCBI's RefSeq reference): planned as one update
-      with every layer made there (G, 2026-12-10; docs/FSALSAL1.md, DECISIONS #87-#93)
+      with every layer made there (G, 2026-12-10; docs/FSALSAL1.md, DECISIONS #87-#93); held for the next big
+      release (G, 2026-12-11)
 
 ## Portal roadmap v2 (full specs in [ROADMAP.md](ROADMAP.md))
 

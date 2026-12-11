@@ -458,7 +458,8 @@ Decided:
   made there. The release, the retrained ChromBPNet models, the code and the docs come together. AQUA-FAANG's
   re-analysis is on salmobase (datasets/Aqua-Faang/alt_genomes/fSalSal1/, November 2026: peaks, states, blacklist,
   signal and RNA-seq). The plan, layer by layer, with who does what: docs/FSALSAL1.md; its questions for G:
-  DECISIONS #87-#93.
+  DECISIONS #87-#93. Held for the next big release (G, 2026-12-11: "We'll hold on the new genome version for the
+  next big release"): 0.2.0 stays on Ssal_v3.1.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
