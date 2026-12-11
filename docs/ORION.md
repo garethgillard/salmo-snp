@@ -2,11 +2,12 @@
 
 This brief is for the chat that builds the releases on Orion, NMBU's HPC cluster, over SSH. It starts with the plan
 of the next build and the steps of every build, which is all a build needs. The rest is the record: what G decided,
-what the latest build contains (release atlantic_salmon-Ssal_v3.1-2026-12-07, the 14 ChromBPNet models) and the one
-before (releases atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26, the first with G's
-scoring rules), how a build runs, what the first builds
-there found and made (releases 2026-11-24 and trout-2026-11-24), how a release reaches salmobase and the live app,
-and what would make all of it faster. Keep it up to date as the work goes on.
+how 0.2.0 went on salmobase (2026-12-11), what the latest build contains (release
+atlantic_salmon-Ssal_v3.1-2026-12-07, the 14 ChromBPNet models) and the one before (releases
+atlantic_salmon-Ssal_v3.1-2026-11-26 and rainbow_trout-USDA_OmykA_1.1-2026-11-26, the first with G's scoring rules),
+how a build runs, what the first builds there found and made (releases 2026-11-24 and trout-2026-11-24), how a
+release reaches salmobase and the live app, and what would make all of it faster. Keep it up to date as the work goes
+on.
 Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
 
 ## The next build: the plan and the steps
@@ -14,39 +15,9 @@ Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
 G, 2026-11-25: "From now, the builds will run on orion in a separate orion ssh chat, using a build plan it pulls
 from the repo and serve the data by syncing it to salmobase."
 
-**The plan (G, 2026-12-11): salmo-snp 0.2.0 on salmobase, with no new data release.** The version serves
-`atlantic_salmon-Ssal_v3.1-2026-12-07` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26` as published (serve.py
-`RELEASES`). Its code adds the ChromBPNet base contributions and the counted ChromBPNet effects, and it drops the
-NREC demo. Its image is GitHub's: the tag builds it and pushes it to `ghcr.io/garethgillard/salmo-snp:0.2.0`. It is
-also attached to the GitHub Release with `compose.salmobase.yml` and `smoke.sh`. No copy goes in salmobase's datafiles
-(G chose GitHub and ghcr.io: DECISIONS #94).
-
-What this chat does, each step when G says:
-1. **Once G has pushed the tag `v0.2.0` and the release workflow has finished**, put the clone on the version's code
-   while no build runs:
-   ```bash
-   cd ~/git/salmo-snp && git fetch --tags && git checkout v0.2.0
-   ```
-   Then `sbatch prep/orion_env.sbatch` from `snpdata/`. The four `pyproject.toml` files changed (the version), and an
-   editable install keeps the version it was installed with. After it,
-   `python -c 'import snpscore; print(snpscore.package_version())'` must print `0.2.0`.
-2. **Rebuild both public pools with 0.2.0.** A pool records the snpscore version and the rules it was scored with,
-   so no published pool fits 0.2.0, and the salmobase server builds none. Follow "A pool after a change to the
-   rules" below, for `atlantic_salmon-Ssal_v3.1-2026-12-07` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26`. Each
-   `background.json` must say `snpscore_version` 0.2.0 and `assay_checked` true. Salmon's tiers (`tiers.all`) should
-   be 34,373 / 172,721 / 662,222 / 2,567,355 sites (1.00 / 5.03 / 19.27 / 74.70%). That is what the 0.2.0 image's own
-   first start built from the published release and genome in a cloud session (2026-12-11, 289 s on 4 cores). It is
-   the rules of 2026-12-08: the ChromBPNet point ("ChromBPNet counted" in AGENTS.md) moves about 2,250 SNPs up a tier
-   from the 0.98 / 5.03 / 19.25 / 74.74% above. Trout's should not change, as it has no ChromBPNet layer.
-3. `MODE=dry bash prep/orion_publish.sh atlantic_salmon-Ssal_v3.1-2026-12-07 rainbow_trout-USDA_OmykA_1.1-2026-11-26`
-   on a login node, then `MODE=run` with G's go-ahead. Only the two `pool/` folders should be listed. An install of
-   0.1.0 then builds its own pool (a few minutes), as it already does for salmon's newer release.
-4. **Install 0.2.0 on the salmobase server** ([SALMOBASE.md](SALMOBASE.md): "Install, once" if 0.1.0 never went
-   there, else "Update to a new version"). Then run `tools/smoke.sh` against it.
-5. `git checkout main` in the clone. Hand back to the chat that works on the code with:
-   - both pools' tier shares and `background.json` lines;
-   - the smoke test's last lines;
-   - anything that was not as planned.
+**No build is planned** (2026-12-11). The last work here was salmo-snp 0.2.0's pools and its install on
+salmobase's test server, done on 2026-12-11 (G: "We're now done on version 0.2.0"; "salmo-snp 0.2.0 on salmobase"
+below). The next build's plan goes here when G asks for one.
 
 What else waits for a build, each when G says:
 - the ChromBPNet scores of the other 7.7 million public SNPs (G decides whether);
@@ -62,11 +33,6 @@ file:
 - the alignment of Ssal_v3.1 to fSalSal1;
 - the SNP panels and nf-RASQUAL, if they are made again;
 - test builds, then the release.
-
-**The first salmobase release, 0.1.0** (G, 2026-11-30), for the record. It was the code of main from 2026-11-30 with
-the data releases of 2026-11-26 as published. Its image was to be published in salmobase's datafiles from Orion
-(`publish_image.sh`, removed for 0.2.0, whose image is GitHub's). It kept the version 0.1.0 so that the published
-pools still fitted. 0.2.0 takes its place: the step above rebuilds the pools for it.
 
 **The steps**, the same for every build (the commands are for `snpdata/` in the clone `~/git/salmo-snp`):
 
@@ -90,8 +56,9 @@ pools still fitted. 0.2.0 takes its place: the step above rebuilds the pools for
    logs, and anything that was not as planned. That chat names the releases in serve.py (a pull request, which G
    merges).
 6. When G says, the portal is updated to the version that names them, on the salmobase server by this chat
-   ([SALMOBASE.md](SALMOBASE.md), which is the brief for installing and updating the portal there). (The NREC demo
-   was retired on 2026-12-11.)
+   ([SALMOBASE.md](SALMOBASE.md), which is the brief for installing and updating the portal there). The test
+   server's datafiles folder is its own, which `orion_publish.sh` does not fill: copy the release and its pool there
+   first (SALMOBASE.md "Where it stands"). (The NREC demo was retired on 2026-12-11.)
 
 ## Decided (G, 2026-11-24)
 
@@ -116,6 +83,39 @@ pools still fitted. 0.2.0 takes its place: the step above rebuilds the pools for
   to salmobase goes from Orion anyway. The Mac's inputs are from early November (its unified peaks file is an old
   version), so Orion fetches everything fresh, which takes minutes there, and takes from the Mac only what is not
   online: the Synchrosmolt VCF. One command builds a release: `bash prep/build_release.sh <species> <version>`.
+
+## salmo-snp 0.2.0 on salmobase (2026-12-11)
+
+**The plan** (G, 2026-12-11): salmo-snp 0.2.0 on salmobase, with no new data release. The version serves
+`atlantic_salmon-Ssal_v3.1-2026-12-07` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26` as published (serve.py
+`RELEASES`). Its code adds the ChromBPNet base contributions and the counted ChromBPNet effects, and it drops the NREC
+demo. Its image is GitHub's: the tag builds it, pushes it to `ghcr.io/garethgillard/salmo-snp:0.2.0` and attaches it
+to the GitHub Release with `compose.salmobase.yml` and `smoke.sh` (G chose GitHub and ghcr.io: DECISIONS #94). A pool
+records the snpscore version and the rules it was scored with, so no published pool fitted 0.2.0, and the salmobase
+server builds none: this chat rebuilt both with 0.2.0 ("A pool after a change to the rules") and published them.
+
+**What was done**, all on 2026-12-11 (G: "We're now done on version 0.2.0"):
+- G pushed the tag `v0.2.0`. The release workflow made the GitHub Release (the wheels, the image file,
+  `compose.salmobase.yml`, `smoke.sh`) and pushed the image to ghcr.io, where it was public from the start.
+- Both pools, rebuilt on Orion with 0.2.0, were published that afternoon: salmon's at 16:11 GMT, trout's at 16:13 GMT.
+  Both fit 0.2.0: `snpscore_version` 0.2.0, the shipped rules (sha256 191a7d3adce4...) and `assay_checked` true.
+  Salmon's tiers are 34,373 / 172,721 / 662,222 / 2,567,355 sites (1.00 / 5.03 / 19.27 / 74.70%), as the image's own
+  first start built them in a cloud session: the ChromBPNet point of 2026-12-08 moves about 2,250 SNPs up a tier from
+  the 0.98 / 5.03 / 19.25 / 74.74% of 2026-12-07's pool. Trout's are 18,693 / 132,973 / 761,426 / 2,459,089,
+  unchanged, as it has no ChromBPNet layer. A 0.2.0 install takes the published pool instead of building one.
+- That evening 0.2.0 replaced 0.1.0 on salmobase's test server, https://test.salmobase.org/snp/ (G: "Done. Latest
+  release is live"), by SALMOBASE.md "Update to a new version" with its note for the update from 0.1.0. The test
+  server's datafiles folder is a copy of its own, not the one `orion_publish.sh` fills: release 2026-12-07 and both
+  pools went there first (its files are dated 21:15 to 21:17 GMT). Its health page then said: release 2026-12-07 and
+  rainbow_trout 2026-11-26, the public pool fits, 14 models with their packages, the genome on the disk. Its Help
+  shows `salmo-snp@v0.2.0`.
+- https://salmobase.org/snp/ is not served yet: the live site gets the portal when G says (SALMOBASE.md "Install,
+  once", and the Apache block).
+
+**The first salmobase release, 0.1.0** (G, 2026-11-30), for the record. It was the code of main from 2026-11-30 with
+the data releases of 2026-11-26 as published. Its image was to be published in salmobase's datafiles from Orion
+(`publish_image.sh`, removed for 0.2.0, whose image is GitHub's). It kept the version 0.1.0 so that the published
+pools still fitted. It ran on the test server until 0.2.0 replaced it.
 
 ## The latest build: release atlantic_salmon-Ssal_v3.1-2026-12-07
 
