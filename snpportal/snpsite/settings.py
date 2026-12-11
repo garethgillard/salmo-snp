@@ -1,5 +1,5 @@
-"""Minimal Django project for running the snpportal app outside salmobase: development on a laptop, and the public demo
-on NREC (deploy/nrec.sh sets the DJANGO_* variables below; salmobase itself uses its own settings)."""
+"""The Django project that runs the snpportal app: `salmo-snp serve` on a user's computer, the Docker image on a server
+(deploy/server.sh sets the DJANGO_* variables below; salmobase's own Django keeps its own settings) and development."""
 import os
 from pathlib import Path
 
@@ -11,7 +11,7 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-only")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
 CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h != "*"]
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # behind Caddy on the demo server
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # behind a web server that ends HTTPS (salmobase's Apache)
 # Beside another site on the same host (salmobase's own Django, with the portal at /snp/): the portal's form token has
 # a name of its own, so neither site reads or replaces the other's, and with SNPPORTAL_COOKIE_PATH=/snp/ (set by
 # deploy/server.sh) its cookies are sent to its own pages only. Its pages may be framed by its own pages alone (the
@@ -21,7 +21,7 @@ SNPPORTAL_COOKIE_PATH = os.environ.get("SNPPORTAL_COOKIE_PATH", "/")
 CSRF_COOKIE_PATH = SNPPORTAL_COOKIE_PATH
 X_FRAME_OPTIONS = "SAMEORIGIN"
 SECURE_CONTENT_TYPE_NOSNIFF = True
-STATIC_ROOT = os.environ.get("DJANGO_STATIC_ROOT")  # collectstatic's target; Caddy serves it when DEBUG is off
+STATIC_ROOT = os.environ.get("DJANGO_STATIC_ROOT")  # collectstatic's target (the Docker image's: snpsite/urls.py)
 INSTALLED_APPS = ["django.contrib.staticfiles", "snpportal"]
 MIDDLEWARE = ["django.middleware.security.SecurityMiddleware", "django.middleware.common.CommonMiddleware",
               "django.middleware.csrf.CsrfViewMiddleware", "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -58,14 +58,12 @@ if os.environ.get("SNPPORTAL_RELEASES_DIR"):  # salmo-snp serve: the data folder
     SNPPORTAL_RELEASES_DIR = os.environ["SNPPORTAL_RELEASES_DIR"]
 elif _published:  # the salmobase server: every published release, each species' named one for new work
     SNPPORTAL_RELEASES_DIR = str(_published)
-elif (Path(SNPSCORE_RELEASE).parent / "releases").is_dir():  # a server: the other species' releases beside the default
-    SNPPORTAL_RELEASES_DIR = str(Path(SNPSCORE_RELEASE).parent / "releases")  # one (/srv/snpportal/release, releases/)
 SNPPORTAL_LOCAL = os.environ.get("SNPPORTAL_LOCAL") == "1"  # salmo-snp serve: nothing expires, the pages say it is local
 # where a sequence model's files are kept once fetched (the card's Predict button); default: models/ beside the results
 SNPPORTAL_MODELS_DIR = os.environ.get("SNPPORTAL_MODELS_DIR", "")
 SNPPORTAL_MAX_UPLOAD_MB = 300  # checked on Content-Length before the body is read
 SNPPORTAL_MAX_SNPS = 5_000_000  # G, 2026-11-27 (users): 5M SNPs, the 300 MB limit kept
-SNPPORTAL_DUCKDB_THREADS = int(os.environ.get("SNPPORTAL_DUCKDB_THREADS", 2))  # per job; deploy/nrec.sh sizes them to the VM
+SNPPORTAL_DUCKDB_THREADS = int(os.environ.get("SNPPORTAL_DUCKDB_THREADS", 2))  # per job
 SNPPORTAL_DUCKDB_MEMORY = os.environ.get("SNPPORTAL_DUCKDB_MEMORY", "2GB")
 SNPPORTAL_STATE_PALETTE = os.environ.get("SNPPORTAL_STATE_PALETTE", "portal")  # or 'aquafaang' (AQUA-FAANG itemRgb); G to choose
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2_621_440  # form fields such as the paste box (Django's default); files stream to disk

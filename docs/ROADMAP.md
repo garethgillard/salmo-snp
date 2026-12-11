@@ -1930,7 +1930,7 @@ phase 1 · effort S · must
 
 **Spec.** `snpscore pool` takes its sites from the release itself (`public_af`: the 12 AQUA-FAANG fish's sites, as the
 12-fish VCF gives today, or the 504-fish panel: DECISIONS #15), so it needs nothing from data/raw.
-`salmo-snp download` builds it after checking the files (and `serve` when it is missing), and so does nrec.sh. A
+`salmo-snp download` builds it after checking the files (and `serve` when it is missing). A
 weight change rebuilds it, as now.
 
 **Acceptance.** After a fresh `salmo-snp download`, the Overview draws its thin public bars, ticks and the × fold, with

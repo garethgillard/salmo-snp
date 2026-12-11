@@ -43,8 +43,6 @@ Each folder has its own AGENTS.md (CLAUDE.md imports it). docs/TRACKER.md says w
    README's "Run it on your own computer" is the user guide; tools/user_install_test.sh is that path as a test (CI).
    Where it runs:
    - development: clone, `conda env create -f environment.yml` (conda-forge only), editable installs;
-   - NREC (demo and staging until salmobase): git checkout, updated only when G says so (the manual `deploy`
-     workflow, a batch of tested changes at a time; G, 2026-11-06), never by a merge;
    - salmobase (the live installation, being prepared: G, 2026-11-25): the portal behind salmobase's Apache at
      /snp/ (not merged into its Django), as a container of its own on salmobase's Docker network, reading the
      published data where it is on the server (`SNPSCORE_SALMOBASE`: its datafiles folder); installed and updated
@@ -61,8 +59,8 @@ Each folder has its own AGENTS.md (CLAUDE.md imports it). docs/TRACKER.md says w
    fine; users' SNPs and results are never sent or stored online. Never edit a release by hand: rebuild it
    (snpscore.release.check refuses damaged ones).
 6. GitHub: branches and pull requests; tests on every pull request and push to main; G reviews biology files
-   (CODEOWNERS); a merge to main deploys nothing: the NREC demo is updated when G asks (the `deploy` workflow);
-   a vX.Y.Z tag builds the wheels (and later the image) as a GitHub Release.
+   (CODEOWNERS); a merge to main deploys nothing: a vX.Y.Z tag, which G pushes, builds the wheels and the Docker
+   image as a GitHub Release, and the chat on Orion installs that image on salmobase when G says so.
 
 7. Species (G, 2026-11-12): a release is for one species and assembly. From the builds of 2026-11-26 every release
    is named <species>-<assembly>-<date> (G, 2026-11-26: "add salmon genome name to the salmon one ... the genome
@@ -76,7 +74,7 @@ Each folder has its own AGENTS.md (CLAUDE.md imports it). docs/TRACKER.md says w
    that turns them into another release's (assembly, older assembly, number of conditions, chromosome names, and the
    release's own pairs). Adding a species: a folder with layers.yaml and tracks.yaml, a fixture, an entry in RELEASES.
    The data build is per species, the serving is one thing (G, 2026-11-14): `snpdata fetch` and `build` run once for
-   each species and make that species' release files; one portal (one install, one NREC demo, one deploy) serves
+   each species and make that species' release files; one portal (one install, one image) serves
    every release it holds, and the species bar switches between them.
 
 ## Rules
@@ -87,7 +85,7 @@ Each folder has its own AGENTS.md (CLAUDE.md imports it). docs/TRACKER.md says w
   the SNP card's Predict button only (G asked for it, 2026-11-25): numpy and onnxruntime, the `chrombpnet` extra of
   salmo-snp. The base install and everything else run and are tested without them.
 - Versions (G, 2026-11-04: the newest that suit): Python 3.11 or newer (`requires-python`; 3.10 reached its end of
-  life on 2026-10-01; CI, the NREC demo and cloud sessions run 3.12), Django 5.2 LTS (fixes to 2028-04-30; 6.x needs
+  life on 2026-10-01; CI, the Docker image and cloud sessions run 3.12), Django 5.2 LTS (fixes to 2028-04-30; 6.x needs
   Python 3.12), DuckDB 2 (`duckdb>=2.0,<3`). The pyproject.toml files are the one place they are set: CI, deploys
   and cloud sessions install the newest versions those allow. DuckDB 2: SQL list lambdas are `lambda x: ...` (not
   `x -> ...`), and a half-read result blocks its connection: on a shared connection (`duckdb.sql`, `duckdb.execute`)
@@ -128,8 +126,8 @@ Decided:
   the job's presets.all holds the condition names, else the tissues. Claude's choices, PROVISIONAL (DECISIONS #78,
   #79): a focus alone keeps the standard cut-offs; maturity and sex narrow head kidney and the embryo stages to
   nothing, as the Table filter does.
-- Public demo (2026-10-12): the portal runs openly (no password) on an NREC VM, so the molQTL rows and the 504-fish
-  allele frequencies are shown publicly. Redistribution of both (the releases, the test fixture, the public
+- Public site (2026-10-12): the portal runs openly (no password), on an NREC VM until 2026-12-11 and on salmobase
+  next, so the molQTL rows and the 504-fish allele frequencies are shown publicly. Redistribution of both (the releases, the test fixture, the public
   repository) is agreed with their authors, G's colleagues (G, 2026-11-10).
 - TF motifs (2026-10-19): JASPAR 2024 CORE vertebrates non-redundant (879 motifs, the set SalMotifDB v2 uses), scored
   ourselves in pure Python (no FIMO). +1 (weights.motif) when, inside a robust ATAC peak, one allele matches a motif at
@@ -149,9 +147,6 @@ Decided:
   (I17-I20). One user per install, who shares results as files: no accounts, no shared server (on hold). Chip tools
   serve Thermo Fisher Axiom first (G's guess for Norwegian aquaculture; to confirm), then Illumina and KASP. Genome
   comparison is on hold until G has asked the users.
-- NREC deploys (G, 2026-11-06): the demo is updated only when G says so in a chat, after enough merged and tested
-  changes for a larger update; merging a pull request no longer deploys (how: "Deploying the NREC demo",
-  under Cloud sessions; it applies to every session).
 - Chip placement by flank (I18; G, 2026-11-05: Claude's recommendations for now, on the safe side; DECISIONS #34, #36
   stay open, under Open below): flank keys from the 504-fish panel's sites; a placement's whole flank must match the
   genome exactly (IUPAC and N skipped), else it is not placed, not by its rs ID either, and a row its rs ID places
@@ -178,7 +173,8 @@ Decided:
   peaks v3, 27 conditions (gill: immature female and male, mature male; head kidney: three in vivo treatments), from
   release 2026-11-20. The ImmunoMap's new label Bivalent_or_mixed_active/polycomb counts as weak, like Bivalent; the
   disease_resistance preset is head kidney, gill and liver, and gill and head_kidney presets were added. The release
-  is built and published by the `species-data` workflow (G chose it over his Mac). Claude's display choices:
+  was built and published by the `species-data` workflow (G chose it over his Mac; removed 2026-12-11, as releases
+  are built on Orion). Claude's display choices:
   DECISIONS #48. Release 2026-11-20 was built from the unified peaks v3; salmobase has had v5 since 2026-11-23 (gill
   and head kidney states from retrained models, the same peaks), which the next release takes.
 - NCBI RefSeq is the Locus browser's default gene lane (G, 2026-11-20), one isoform per gene (the most CDS bases);
@@ -226,7 +222,7 @@ Decided:
   with what the next build contains and what has to be found out there: docs/ORION.md. Publishing (G, 2026-11-25:
   "We need only to make links and then rsync to salmobase server. Do a test and then if it passes upload the data"):
   `snpdata/prep/orion_publish.sh`; releases 2026-11-24 and trout-2026-11-24 are there since 2026-11-25, and serve.py
-  DATA_URL, tools/get_data.sh and the demo's species.sh read them from there.
+  DATA_URL and tools/get_data.sh read them from there.
   The same day G set the build's contents (docs/ORION.md has the list): the ChromBPNet scores wait for a later
   build; the AQUA-FAANG citation becomes the published paper; a snapshot holds "only data used in the portal or
   package tool" (no benchmark files); no pool with coding consequences, no fSalSal1 tables and no missense score
@@ -274,8 +270,7 @@ Decided:
   layers that did not change from the release before, only from one built by the same code, and writes layers in a
   full row order, so the same input gives the same bytes; the plan and the steps of a build are the first section
   of docs/ORION.md, which the Orion chat pulls; `tools/check.sh` runs the suites side by side; `salmo-snp
-  download` and the demo's species.sh fetch only the files that changed; the demo's update.sh runs the new commit's
-  own steps. Proposed and not built, for G to choose (DECISIONS #67, #68; docs/ORION.md "Faster and simpler builds,
+  download` fetches only the files that changed. Proposed and not built, for G to choose (DECISIONS #67, #68; docs/ORION.md "Faster and simpler builds,
   tests and deploys"): who says which release is current, and how the build chat hands back.
 - Who does what, and the salmobase server (G, 2026-11-25: "we should prepare to setup the deployment option to
   salmobase server. Then we can work on feature development in this chat, and then hand off building and deploying
@@ -288,8 +283,8 @@ Decided:
   starts it in a container or from a virtual environment; `deploy/survey.sh` reads what the server offers;
   `tools/smoke.sh` tests a running portal, `prep/release_test.sh` built releases before they are published.
   Claude's choices, PROVISIONAL (DECISIONS #65): the portal shows the releases its version names, not a newer one
-  in the folder; the server builds no pool (they come from Orion with the release). The NREC demo stays until G
-  says otherwise.
+  in the folder; the server builds no pool (they come from Orion with the release). The NREC demo stayed until G
+  retired it (2026-12-11, below).
   How salmobase itself runs (its repository, https://gitlab.com/elixir-nmbu/salmobase, public; G pointed to it,
   2026-11-25; docs/SALMOBASE.md has it): a Docker Compose project (app, db, docs) with Apache inside the `app`
   container, its configuration copied into the image, `/docs` sent to the docs container by name, and `/snp` free.
@@ -369,10 +364,6 @@ Decided:
   cut-offs in view. The pool of release 2026-11-25 goes from tiers 1-4 0.38 / 6.16 / 8.49 / 84.98% to 1.09 / 5.75 /
   18.42 / 74.74% (423,043 SNPs up a tier, 36,729 down; before synonymous). The salmon-centred conservation alignment
   waits: G takes it up here, with no score until its layers exist.
-- The demo from the Docker image (G, 2026-11-26: "set up the deploy to NREC to copy now the docker image to set up
-  there, and to copy the release from salmobase"): `update.sh image [version]`, the deploy workflow's `image` input
-  (DECISIONS #76). The checkout's deploy stays the default and the fallback until the first image deploy passes its
-  smoke test; it needs Docker on the VM (`DOCKER=1 bash deploy/nrec.sh`, once, from G's Mac) and a published image.
 - The latest data on salmobase (G, 2026-11-28: "Now we need to add in the latest data that is on salmobase"): serve.py
   names releases atlantic_salmon-Ssal_v3.1-2026-11-26 (until 2026-12-08: the 14 ChromBPNet models, below) and
   rainbow_trout-USDA_OmykA_1.1-2026-11-26 (built on Orion
@@ -473,6 +464,13 @@ Decided:
   where nothing can be measured). The effects are lollipops (a dot on a stem, |log2 FC| 2 at full height, 0.5 at
   half; dashed lines at the change the tier rules count; the alt allele's letter beside the dot from 300 bp). Shown,
   never counted. Loaded after the page, so that it never slows the rest.
+- The NREC demo retired (G, 2026-12-11: "don't need the nrec server anymore, as we'll be deploying the docker image
+  to salmobase (handled elsewhere)"): nothing is deployed to the VM any more. Removed with it: the `deploy` and
+  `species-data` workflows, the VM's scripts (snpportal/deploy/nrec.sh, update.sh, species.sh, github_deploy.sh),
+  snpdata/prep/github_release.sh, release_from_demo.sh and remote_sites.py, and their tests. A version goes live as
+  the Docker image of its vX.Y.Z tag, which the chat on Orion installs on salmobase (docs/SALMOBASE.md); data
+  releases and their pools are built and published on Orion (docs/ORION.md). Left for G: the VM itself, the
+  repository's NREC_DEPLOY_KEY secret, NREC_HOST variable and the VM's read-only deploy key.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
@@ -638,9 +636,6 @@ info` says where); then `salmo-snp serve`. A new release is built and published 
   2026-11-04, so check before changing anything.
 - GitHub: the cloud proxy refuses GitHub's GraphQL API, so `gh` works only through `gh api` (REST): no
   `gh release download` or `gh pr create`. Pull requests, their checks and comments go through the GitHub MCP tools.
-- The NREC demo: https://158.39.75.9/snp/ for people (test.salmobase.org/snp/ redirected there from 2026-11-10 but
-  answered 404 on 2026-11-16: use the IP until salmobase's Apache line is back); sessions use
-  https://158-39-75-9.sslip.io/snp/ (the bare IP didn't connect through the session's proxy on 2026-11-04).
 - EBI's FTP hosts (ftp.ebi.ac.uk, ftp.sra.ebi.ac.uk) reset about half of the connections through the session's proxy
   and serve about 1.5 MB/s per connection (2026-11-12): `snpdata fetch` asks again from where a download stopped
   (build.Resuming), but the trout cohort VCFs (7, 16 and 55 GB) took parallel ranged downloads here, processed in
@@ -656,8 +651,7 @@ info` says where); then `salmo-snp serve`. A new release is built and published 
      of any pages (and says whether htmx and Bootstrap loaded); send them to the chat, before and after when a page
      changes. Score an example first when the page needs a job (`/snp/` POST `example=known_loci`, as
      tour_images does).
-  4. Push and open (or update) the pull request; CI runs. NREC runs main only, and only what G has had deployed:
-     it is public, so branches never go there.
+  4. Push and open (or update) the pull request; CI runs.
 - A ChromBPNet model's scorer runs in a cloud session (2026-11-25, for the fixture's gill scores): a scratch venv
   with numpy and onnxruntime (not project dependencies), the model's `scorer/` files and
   `training_peaks.narrowPeak.gz` from salmobase laid out as in its release, and an uncompressed FASTA of the
@@ -674,32 +668,12 @@ info` says where); then `salmo-snp serve`. A new release is built and published 
   once CI is green; the merge deploys nothing. Before merging, say whether the PR touches the CODEOWNERS
   files (the biology) and wait for G's OK. main's protection asks for a PR and the `tests` check, not approvals (the
   PRs are under G's account, and GitHub doesn't let an author approve). After a merge, the branch restarts from main
-  for the next PR. `deploy/nrec.sh` needs G's Mac (SSH key); new data releases are built and published on Orion
-  (docs/ORION.md).
-- The releases on the NREC demo (from salmobase since 2026-11-25): `deploy/update.sh` ends with `deploy/species.sh`,
-  which fetches a release named in serve.py RELEASE or RELEASES that the VM lacks from where the data is published
-  (serve.py DATA_URL: the files of its SHA256SUMS, the genome from the manifest's address, the pool from
-  releases/<version>/pool/), checks it and puts it in place: a salmon release becomes /srv/snpportal/release (the one
-  it replaces moving to releases/<version> for the results made with it), another species' goes in
-  /srv/snpportal/releases/, which settings.py finds beside the default release. Only what changed is fetched: a
-  file a release on the VM already holds with the same sha256 is copied from it, and a genome with the manifest's
-  sha256 is kept. update.sh runs the steps of the commit it has just checked out (since 2026-11-25: a change to them
-  takes effect in the deploy that brings it, not one deploy later). A stale pool of any species (after a change to
-  weights.yaml or snpscore) is replaced by the one published beside its release when that fits (species.sh; G,
-  2026-12-08: "make the deploy take the published pool", which the chat on Orion rebuilds and publishes, docs/ORION.md
-  "A pool after a change to the rules"); else it is the deploy workflow's (update.sh names each still stale; the job
-  builds its pool from the release on salmobase, about 40 minutes a species, and sends it, `update.sh pool <version>`). A new release, in short: build and publish it on Orion, name it in serve.py RELEASE or
-  RELEASES, merge, deploy. Until 2026-11-24 the releases were GitHub data releases (data-<version>:
-  `prep/github_release.sh`, `prep/release_from_demo.sh`); the `species-data` workflow still builds a release on
-  GitHub's runner and sends it to the VM (`update.sh` `release <version>` -> `species.sh stdin`), but salmon can't
-  build there (its Synchrosmolt input is not online).
-- Deploying the NREC demo (G, 2026-11-06): only when G asks in the chat ("deploy to NREC"), usually after several
-  merged pull requests; never on your own initiative, and never a branch. Run the `deploy` workflow on main:
-  `gh workflow run deploy.yml --ref main` (cloud sessions, REST only: `gh api -X POST
-  repos/garethgillard/salmo-snp/actions/workflows/deploy.yml/dispatches -f ref=main`), or G uses Actions > deploy >
-  Run workflow. It runs the tests, then `deploy/update.sh` on the VM (~20 s), then `tools/smoke.sh` against the live
-  demo (its health page, and the known-loci example scored for each species): a red last step means the demo needs
-  a look. Then tell G what went live (the merges since the last deploy run), with the smoke test's lines. A new
-  data release is built and published on Orion (docs/ORION.md) and the deploy installs it; a stale public pool (after a weights.yaml or snpscore
-  change) is taken from salmobase when the chat on Orion has published one that fits, else built on GitHub's runner
-  and sent by the same workflow run (snpportal/README.md "Deploying the demo").
+  for the next PR.
+- Going live (G, 2026-12-11; the NREC demo retired): a salmo-snp version goes live as its Docker image. When G
+  asks for a version, a pull request sets it in the four pyproject.toml files (with serve.py naming the data
+  releases it expects); once it is merged, G pushes the tag vX.Y.Z (a cloud session cannot push tags), and the
+  release workflow builds the wheels and the image as a GitHub Release; the chat on Orion then installs it on
+  salmobase (docs/SALMOBASE.md), and `tools/smoke.sh` tests it there. A new data release: built and published on
+  Orion (docs/ORION.md), named in serve.py RELEASE or RELEASES, merged, then in the next version. A stale public
+  pool (after a change to weights.yaml or snpscore) is rebuilt and published beside its release by the chat on
+  Orion (docs/ORION.md "A pool after a change to the rules"); until then installs build their own.

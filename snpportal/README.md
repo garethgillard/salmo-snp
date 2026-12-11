@@ -54,69 +54,8 @@ The tab and the Table's filters live in the URL, so a view can be bookmarked or 
 `SNPSCORE_DEV=1` adds a load check: the 1.6M-site public VCF scored on the background pool against release/dev
 (about 85 s here; the POST returns at once).
 
-`snpsite/` is the minimal Django project around the app (development, `salmo-snp serve` and the NREC demo). Its `templates/salmobase/base.html` stands in for
+`snpsite/` is the minimal Django project around the app (development, `salmo-snp serve` and the Docker image). Its `templates/salmobase/base.html` stands in for
 salmobase's real base template. It serves static files while `DEBUG` is on.
-
-## Public demo (NREC)
-
-The demo runs at **https://158.39.75.9/snp/** (also https://158-39-75-9.sslip.io/snp/); redeploy with
-`bash deploy/nrec.sh nrec 158.39.75.9 158-39-75-9.sslip.io`. Until 2026-10-28 it was at 158.39.200.140, before the
-VM lost its network port and got a new address.
-
-`bash deploy/nrec.sh <ssh host> <web name> [<web name> ...]` sets up an NREC VM (GOLD Ubuntu 24.04 on the `dualStack`
-network, so it has a public IPv4 address; ports 22, 80 and 443 open). The code on the VM is a clone of this repository
-(`/srv/snpportal/salmo-snp`, read with a read-only deploy key the script makes and registers with `gh`); from this Mac
-it copies the release serve.py `RELEASE` names (`snpdata/release/<RELEASE>`) with its public pool, which it builds
-here with `snpscore pool` (on DuckDB 2 the VM's 2 GB RAM can't), and the genome to `/srv/snpportal`. On the VM it installs the packages (the newest Django,
-DuckDB and gunicorn they allow; every deploy upgrades them) in a venv, Caddy for HTTPS (a site per name: an IPv4 address gets Let's Encrypt's short-lived IP certificate,
-renewed by Caddy; a `<ip-with-dashes>.sslip.io` name works too) and systemd units for the app (`snpportal`) and an
-hourly `snpportal_cleanup`. Rerun it for a new release or new web names: results and the secret key are kept. The
-snpsite project serves the demo with `DJANGO_DEBUG=0` and the settings in `/srv/snpportal/env`; `SNPSCORE_GENOME`
-points snpscore at the VM's genome copy. Logs: `journalctl -u snpportal`. salmo-cells' demo shares the VM
-(https://158-39-75-9.sslip.io/cells/; its own `cellportal/deploy/nrec.sh` installs it): when `/etc/caddy/salmo-cells.caddy`
-exists, each site this script writes imports it, so a rerun keeps the `/cells/` routes.
-
-### Deploying the demo
-
-The demo is updated only when G decides (G, 2026-11-06): a batch of merged, tested changes at a time, not every merge.
-Run the `deploy` workflow on `main` (Actions > deploy > Run workflow, or `gh workflow run deploy.yml --ref main`): it
-runs the tests (`.github/workflows/tests.yml`), then connects to the VM and runs `deploy/update.sh` with the tested
-commit. Pushes and merges to `main` run the tests only. The script checks it out, reinstalls snpscore, collects static
-files and restarts the portal; if the portal doesn't answer within 40 s it goes back to the previous commit and the
-job fails (Actions tab), as it does after 15 minutes. The key GitHub uses can run nothing else on the VM (a forced
-command in `authorized_keys`). One-time setup, after `nrec.sh`: `bash deploy/github_deploy.sh nrec 158.39.75.9` (makes
-that key, stores it as the repository secret `NREC_DEPLOY_KEY` with the host key, and sets the variable `NREC_HOST`;
-rerun it to replace the key). Releases are not in git: they are built on Orion and published on salmobase (docs/ORION.md), and after a deploy `deploy/species.sh` installs a release that serve.py names and the VM lacks from there, with the pool published beside it (a salmon release becomes /srv/snpportal/release). The same script then removes from /srv/snpportal/releases/ a release the code no longer names, once no job, Design panel or saved project kept on the server was made with it (G, 2026-11-25; `deploy/species.sh cleanup` runs only that). The `species-data` workflow (a build on GitHub's runner, sent to the VM) and `nrec.sh` still work. The public pool
-after a change to weights.yaml or snpscore: species.sh replaces a named release's stale pool with the one published
-beside the release on salmobase (`releases/<version>/pool/`) when that was made for the deployed release, weights and
-snpscore and has all its sites (G, 2026-12-08: the Orion chat rebuilds and publishes them, docs/ORION.md "A pool
-after a change to the rules"), a download of a minute or two. Only a pool still stale after that is the workflow's: the VM (2 GB RAM) can't build it (it swapped for 17
-minutes until the SSH session dropped, 2026-11-06), so update.sh says it is stale, and the job then builds it on
-GitHub's runner (the release and its genome from salmobase through `tools/get_data.sh`, whose `salmo-snp download`
-builds it with the sequence step, so it carries coding consequences) and sends it with the same key (`update.sh pool [version]`, a .tar.gz on stdin), which installs it
-only if it fits the deployed release, weights and snpscore. That takes about 40 minutes a species (on 2026-12-08 the
-runner got salmon's release and genome from salmobase at under 1 MB/s: 31 minutes, then 5 to build the pool), so the
-job may run for 120. This covers every species' release on the VM: update.sh names each release whose pool is still
-stale, and the job builds each from its release on salmobase.
-
-From the Docker image (G, 2026-11-26: "set up the deploy to NREC to copy now the docker image to set up there, and
-to copy the release from salmobase"): run the workflow with the input `image` set to `latest` or a version. update.sh
-then loads the image published in salmobase's datafiles (`docker/latest.json`, checked against its sha256), moves the
-checkout to the tag `v<version>` so that species.sh fetches that version's releases from salmobase, and runs the
-container in the place of the checkout's gunicorn on 127.0.0.1:8000, with the VM's folders and settings (Caddy is
-unchanged; results stay). The container never builds a pool there (`SNPPORTAL_POOL_BUILD=0`); stale ones come from the
-workflow as before, now built with the genome so that they carry coding consequences. If it does not answer, the
-checkout's portal takes the port back and the job fails; a run without the input (a commit) goes back to the checkout's
-portal. It needs Docker on the VM, once: `DOCKER=1 bash deploy/nrec.sh nrec 158.39.75.9 158-39-75-9.sslip.io` from G's
-Mac, and a published image (a vX.Y.Z tag; then `deploy/publish_image.sh` on Orion). Until the first image deploy passes
-its smoke test, the checkout's deploy stays the default.
-
-update.sh runs the steps of the commit it has just checked out (packages, releases, static files, restart), so a
-change to them takes effect in the deploy that brings it (tests/test_deploy.py). Until 2026-11-25 a deploy ran the
-update.sh already on the VM and such a change arrived one deploy late: the `chrombpnet` extra (numpy and onnxruntime,
-for the card's Predict button) took two deploys that day. species.sh fetches only what changed: a file that a
-release on the VM holds with the same sha256 is copied from it (most layers, from one release to the next), and a
-genome file with the manifest's sha256 is kept.
 
 ## On the salmobase server
 
@@ -139,7 +78,7 @@ commands; in short:
   and each species' named one for new work), the genomes, the AQUA-FAANG tracks and the models' files
   (`snpscore.bbi.local` maps an address under salmobase's datafiles to the file). A file that is not there is read
   from its address. Without the setting, `SNPSCORE_RELEASE` and `SNPSCORE_GENOME_DIR` name a release folder and the
-  genomes, as on the NREC demo.
+  genomes, and `SNPPORTAL_RELEASES_DIR` a folder of the other species' releases.
 - `SNPPORTAL_DATA` (`/data` in the container) holds results, the secret key and, outside a container, the static
   files. Nothing else is written. The container runs as any user (`user:` in the compose file), so the data folder
   needs no special owner.
@@ -474,8 +413,8 @@ release's score layer or not.
   the other strand are read on the genome's. `predict.self_test` compares it with the release's 200 test SNPs (the
   largest difference of the effect was 0.000005 on 2026-11-25).
 - **It needs numpy and onnxruntime**, which the base install does not have: `pip install numpy onnxruntime` (the
-  extra `salmo-snp[chrombpnet]`). Without them the card says so instead of offering the button. The demo's
-  `deploy/update.sh` and the container install them.
+  extra `salmo-snp[chrombpnet]`). Without them the card says so instead of offering the button. The Docker
+  image installs them.
 - **The model's files** are fetched from the model's release on salmobase the first time they are needed (a manifest,
   two small reference files, and 25 MB for each of the five fold models), checked against
   the release's SHA256SUMS, and kept in `models/` beside the results folder (`SNPPORTAL_MODELS_DIR`). The SNP goes

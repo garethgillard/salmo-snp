@@ -119,6 +119,7 @@ kept.
 | NumPy 2 | Optional, for the SNP card's Predict button (`pip install numpy onnxruntime`) | BSD-3-Clause |
 | ONNX Runtime | Optional, as NumPy | MIT |
 
-The public demo server also runs gunicorn and Caddy; these are not distributed to users. The Predict button runs
-the salmo-chrombpnet models (NMBU; PolyForm Noncommercial 1.0.0, as this software), which the portal fetches from
-salmobase when first used and does not distribute.
+The Docker image (snpportal/deploy/Dockerfile) holds these, NumPy and ONNX Runtime included, gunicorn (MIT), which
+serves the portal in it, and its base image's Debian and Python (python:3.12-slim), each under its own licences. The
+Predict button runs the salmo-chrombpnet models (NMBU; PolyForm Noncommercial 1.0.0, as this software), which the
+portal fetches from salmobase when first used and does not distribute.

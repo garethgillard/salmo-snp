@@ -11,7 +11,8 @@
 # salmo-snp, gunicorn) and two folders:
 #   SNPSCORE_SALMOBASE   salmobase's datafiles folder, read only: the published releases, the genomes, the AQUA-FAANG
 #                        tracks and the models' files are read where they are (snpsite/settings.py). Without it:
-#                        SNPSCORE_RELEASE (a release folder) and SNPSCORE_GENOME_DIR, as before.
+#                        SNPSCORE_RELEASE (a release folder), SNPSCORE_GENOME_DIR and, for the other species,
+#                        SNPPORTAL_RELEASES_DIR (a folder of releases).
 #   SNPPORTAL_DATA       the portal's own folder (default /data): results/, static/ and secret_key.
 # Also: DJANGO_ALLOWED_HOSTS (the site's name), SNPPORTAL_BIND (default 0.0.0.0:8000, for a container; a server:
 # 127.0.0.1:<port>, behind Apache), GUNICORN_WORKERS (1), SNPPORTAL_KEEP_HOURS (720: 30 days).

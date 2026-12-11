@@ -135,8 +135,8 @@ positions into a Ssal_v3.1 release), and the PAF serves both. On chromosome 25, 
 4. Once the public sites exist:
    - the ChromBPNet scores and nulls, the motif scan and the flank keys;
    - nf-RASQUAL, if it is rerun.
-5. The release build and the checks below. Then publish it, release a salmo-snp version that names it, and deploy
-   to NREC, then salmobase.
+5. The release build and the checks below. Then publish it, release a salmo-snp version that names it, and install
+   that version's image on salmobase.
 
 **The long pole is ChromBPNet:** 70 fold models trained again, then the nulls and the scores. The last run's figures
 were about 664 GPU-hours for the scores and nulls of 1.58 million SNPs, 4.6 days on six GPUs, after the training. If

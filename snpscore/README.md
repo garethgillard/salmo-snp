@@ -284,7 +284,7 @@ runs it even with a remote genome. It writes, under `R/pool/`:
 - `background.json`: `n_sites`, `rows_read`, `rejected`, `release`, `created`, `source`, `assay_checked`, `seconds`,
   `weights_sha256`, `snpscore_version` and `sites_rule` (`stale()`: no pool, or one made for another release version,
   other weights, another snpscore or another site rule; `--if-stale` builds only then, as `salmo-snp download` and
-  `serve` and the NREC deploys do);
+  `serve` do);
   categories as {key: {`n`, `share`}} whose shares sum to 1: `tiers` {preset: {tier}}, `region_class` (NULL =
   `intergenic`), `maf_histogram` (public MAF in bins of 0.05, `0.00-0.05` ... `0.45-0.50`), `assay_status` (with
   `--assay`); independent shares (share of sites): `active_by_condition` {condition: share with an active state},
