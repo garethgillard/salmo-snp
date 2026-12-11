@@ -14,7 +14,10 @@ computer (below).
 
 ## Run it on your own computer
 
-The portal runs on your own computer, so confidential SNP lists (breeding companies' included) never leave it.
+The portal runs on your own computer, so confidential SNP lists (breeding companies' included) never leave it. Install
+it with Python or with Docker: both run the same portal on the same data, so they give the same scores.
+
+### With Python
 
 You need Python 3.11 or newer (3.12 recommended), git, and about 2.5 GB of disk. Linux is tested on every change,
 macOS and Windows weekly and whenever the install changes.
@@ -25,24 +28,24 @@ macOS or Linux:
 ```bash
 python3 -m venv ~/salmo-snp-env
 source ~/salmo-snp-env/bin/activate
-pip install "git+https://github.com/garethgillard/salmo-snp"
+pip install "git+https://github.com/garethgillard/salmo-snp@v0.2.0"
 ```
 
 Windows (Command Prompt):
 ```bat
 py -m venv %USERPROFILE%\salmo-snp-env
 %USERPROFILE%\salmo-snp-env\Scripts\activate
-pip install "git+https://github.com/garethgillard/salmo-snp"
+pip install "git+https://github.com/garethgillard/salmo-snp@v0.2.0"
 ```
 
 With conda instead (conda-forge: Anaconda's default channel needs a paid licence at larger organisations):
 ```bash
 conda create -y -n salmo-snp -c conda-forge --override-channels python=3.12 git
 conda activate salmo-snp
-pip install "git+https://github.com/garethgillard/salmo-snp"
+pip install "git+https://github.com/garethgillard/salmo-snp@v0.2.0"
 ```
 
-**2. Get the data**, once: about 1.4 GB from salmobase, every file checked against its sha256.
+**2. Get the data**, once: about 1.7 GB from salmobase, every file checked against its sha256.
 ```bash
 salmo-snp download
 ```
@@ -56,19 +59,41 @@ salmo-snp serve
 Next time: open a terminal, activate the environment (the second line of step 1), and run `salmo-snp serve`.
 
 **Optional: predictions.** For the SNP card's 'Predict with ChromBPNet' (what each allele is predicted to do to open
-chromatin in brain, ovary, testis, liver, muscle and gill, and in head kidney after PBS, poly I:C or Vibrio once those
-models' files are published), add two packages:
+chromatin, by the 14 models of six tissues, head kidney after three treatments and five embryo stages), add two
+packages:
 ```bash
 pip install numpy onnxruntime
 ```
-The models' files (about 130 MB a model) are fetched from salmobase the first time a SNP is predicted.
+The models' files (about 130 MB a model, 1.8 GB for all 14) are fetched from salmobase the first time a SNP is
+predicted.
 
-**More on each step**
-- **The install** is one package, salmo-snp, with the portal and snpscore (the command-line scorer). Once versions
-  are tagged, install one by its tag, `pip install "git+https://github.com/garethgillard/salmo-snp@v0.1.0"`, and to
-  get exactly the versions it was checked with, add the GitHub Release's `constraints.txt`: `pip install -c
-  constraints.txt "git+https://github.com/garethgillard/salmo-snp@v0.1.0"`. `salmo-snp info` and every exported
-  file name the versions in use.
+### With Docker
+
+You need Docker (Docker Desktop on macOS and Windows) and about 4 GB of disk. One command fetches the image and
+starts the portal, the predictions included:
+```bash
+docker run -d --name salmo-snp -p 127.0.0.1:8000:8000 -v salmo-snp:/data ghcr.io/garethgillard/salmo-snp:0.2.0 salmo-snp-server local
+```
+The first start downloads the data into the volume `salmo-snp` (about 1.7 GB, every file checked): a few minutes,
+which `docker logs -f salmo-snp` shows. Then open http://127.0.0.1:8000/snp/. As with
+Python, only this computer can reach it, your lists never leave it, and results stay in the volume until you delete
+them.
+- Stop it with `docker stop salmo-snp`, start it again with `docker start salmo-snp`.
+- Rainbow trout too: add `-e SALMO_SNP_SPECIES=all` to the `docker run` line.
+- A newer version: `docker rm -f salmo-snp`, then the same `docker run` line with the new version (the volume keeps
+  the data and your results).
+- Without internet: download `salmo-snp-0.2.0.docker.tar.gz` and its `.sha256` from the GitHub Release v0.2.0
+  elsewhere, then load it with `sha256sum -c salmo-snp-0.2.0.docker.tar.gz.sha256 && docker load -i
+  salmo-snp-0.2.0.docker.tar.gz`, and give the container a copy of the published data folder:
+  `-e SALMO_SNP_DATA_URL=/copy -v <the copy>:/copy:ro`.
+- On a cluster without Docker, use the Python install.
+
+### More on the Python install
+- **The install** is one package, salmo-snp, with the portal and snpscore (the command-line scorer). `@v0.2.0`
+  installs this version; without it pip takes the newest code on main. To get exactly the versions 0.2.0 was checked
+  with, add its GitHub Release's `constraints.txt`: `pip install -c constraints.txt
+  "git+https://github.com/garethgillard/salmo-snp@v0.2.0"`. `salmo-snp info` and every exported file name the
+  versions in use.
 - **The data**: `salmo-snp download` fetches the release this version of salmo-snp expects (`salmo-snp info` names
   it), its genome and its public pool. In a clone of the repository, `bash tools/get_data.sh` does the same.
   `--from <folder>` reads a copy of the published folder on a disk or a share instead, for computers without
@@ -82,16 +107,17 @@ The models' files (about 130 MB a model) are fetched from salmobase the first ti
 - **Where things are kept**: one data folder, shown by `salmo-snp info`: `~/Library/Application Support/salmo-snp`
   (macOS), `~/.local/share/salmo-snp` (Linux) or `%LOCALAPPDATA%\salmo-snp` (Windows); set `SALMO_SNP_HOME` to use
   another. It holds `releases/`, `genome/` and `results/` (and `models/`, once a card has run a model). Results stay
-  until you delete them (Delete in the portal, or remove the folder).
+  until you delete them (Delete in the portal, or remove the folder). With Docker it is the volume `salmo-snp`.
 - **What leaves your computer**: nothing you upload or score. The portal fetches public data only: AQUA-FAANG signal
-  and chromatin tracks for the region you view in the locus browser (from salmobase). With `--no-genome`, sequence
-  checks also read the genome from salmobase, near your SNPs' positions; the default download avoids that. The
-  details are under "What is stored, and what goes over the network" below.
+  and chromatin tracks and the ChromBPNet models' base contributions for the region you view in the locus browser
+  (from salmobase). With `--no-genome`, sequence checks also read the genome from salmobase, near your SNPs'
+  positions; the default download avoids that. The details are under "What is stored, and what goes over the
+  network" below.
 - **Scripts and pipelines**: `snpscore annotate my_snps.vcf --release <release folder> -o out.tsv` scores without the
   portal (`snpscore -h`; the release folder is the one `salmo-snp info` lists). It comes with salmo-snp; to install
-  it alone, `pip install "git+https://github.com/garethgillard/salmo-snp#subdirectory=snpscore"`.
-- **Updating**: in the activated environment, `pip install --force-reinstall "git+https://github.com/garethgillard/salmo-snp"`
-  (pip skips a GitHub install whose version number hasn't changed). Installed before 2026-11-29, as two packages?
+  it alone, `pip install "git+https://github.com/garethgillard/salmo-snp@v0.2.0#subdirectory=snpscore"`.
+- **Updating**: in the activated environment, `pip install --force-reinstall
+  "git+https://github.com/garethgillard/salmo-snp@v<the new version>"`. Installed before 2026-11-29, as two packages?
   Run `pip uninstall -y salmo-snp snpscore` first. When the new version expects a newer release, `salmo-snp serve` says
   so and uses the old one until you get the new one as in step 2 (the genome is kept if it hasn't changed).
 - **Removing**: delete the environment (the `salmo-snp-env` folder, or `conda env remove -n salmo-snp`), then the
@@ -125,13 +151,15 @@ expires: everything stays until you delete it.
 
 **Network requests the portal makes**
 - `salmo-snp download`: the release and the genome, from the address you give.
-- The locus browser: public AQUA-FAANG signal and chromatin tracks for the region on screen, read from salmobase.org.
+- The locus browser: public AQUA-FAANG signal and chromatin tracks, and the ChromBPNet models' base contributions,
+  for the region on screen, read from salmobase.org.
   Requests name the public track files and a region of the genome (on a fixed grid of tiles), never your SNPs or
   your file. So salmobase's server logs could show which regions were viewed: don't open the locus browser on a region
   that is itself confidential.
 - Only if the genome was not downloaded (`--no-genome`): sequence checks read the genome from salmobase near your
   SNPs' positions.
-- The SNP card's Predict button (with the optional packages of step 4): the model's files, once, from salmobase.org.
+- The SNP card's Predict button (with the optional packages, or in the Docker image): the models' files, once, from
+  salmobase.org.
   The model then runs on your computer; the SNP is not sent anywhere.
 - Nothing else. Pages and their scripts are served by the portal itself, and links to Ensembl, salmobase or papers are
   only followed when you click them, without telling those sites which page you came from.
@@ -144,13 +172,12 @@ says which release and rules made it.
 
 ### If something goes wrong
 - `salmo-snp serve` says there is no release: step 2 hasn't been done for this data folder (`salmo-snp info`).
-- `Repository not found` or a password prompt from pip: GitHub doesn't know you have access; run `gh auth login`
-  and `gh auth setup-git`, or ask Gareth Gillard for access.
-- The port is taken: `salmo-snp serve --port 8001`.
+- The port is taken: `salmo-snp serve --port 8001` (Docker: `-p 127.0.0.1:8001:8000`, then
+  http://127.0.0.1:8001/snp/).
 - Certificate errors (old Python builds, or a network that inspects HTTPS): point Python at your CA bundle, e.g.
   `SSL_CERT_FILE=/path/to/ca.pem salmo-snp serve` (downloads and the locus browser's public tracks both read it).
-- Without internet everything works except the locus browser's signal rows, which come from salmobase and show as
-  unavailable.
+- Without internet everything works except the locus browser's signal and base contribution rows, which come from
+  salmobase and show as unavailable, and a Predict that has not fetched the models' files yet.
 
 ## The repository
 
@@ -160,7 +187,7 @@ says which release and rules made it.
 | [`snpscore/`](snpscore) | Scores a SNP list against a release: evidence and a tier per SNP (`snpscore`, Python) |
 | [`snpportal/`](snpportal) | The web portal: upload, results, evidence cards, locus browser, GWAS and marker-panel tools (Django; the `salmo-snp` package) |
 
-A public site (on salmobase, later) runs the same code. For developers and their AI assistants:
+The public site on salmobase (being set up) runs the same Docker image. For developers and their AI assistants:
 [AGENTS.md](AGENTS.md) (the plan, the rules and how to run the checks) and [docs/TRACKER.md](docs/TRACKER.md)
 (what's next).
 

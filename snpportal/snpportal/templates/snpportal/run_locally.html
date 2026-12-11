@@ -1,24 +1,25 @@
 {% extends 'snpportal/_help.html' %}
 {% load snpportal_tags %}
-{% comment %}Run it locally (/snp/help/run-locally/): the whole portal on your own computer, snpscore from the command
-   line, and on a local install the data releases it holds.{% endcomment %}
+{% comment %}Run it locally (/snp/help/run-locally/): the whole portal on your own computer, with Python or with Docker
+   (the commands name this version's tag and image), snpscore from the command line, and on a local install the data
+   releases it holds.{% endcomment %}
 {% block help %}
 {% if local %}<p class="sp-lead">This copy of the portal already runs on your computer: your lists and results never
   leave it. Below: how to install it elsewhere, and how to score from the command line in a pipeline.</p>
 {% else %}<p class="sp-lead">Confidential lists never need to leave your computer: install the portal there and run
   it with the same release and rules, so it gives the same scores. Nothing you score is sent anywhere.</p>{% endif %}
 
-<section class="sp-section" id="install" aria-labelledby="install-h"><h2 id="install-h">On your computer</h2>
+<section class="sp-section" id="install" aria-labelledby="install-h"><h2 id="install-h">On your computer, with Python</h2>
   <ol class="sp-cmds">
     <li><p>Install it, once, in a new environment (Python 3.11 or newer, and git). On macOS or Linux:</p>
       <pre class="sp-mono">python3 -m venv ~/salmo-snp-env
 source ~/salmo-snp-env/bin/activate
-pip install "git+https://github.com/garethgillard/salmo-snp"</pre>
+pip install "git+https://github.com/garethgillard/salmo-snp{% if version %}@v{{ version }}{% endif %}"</pre>
       <p>On Windows, in the Command Prompt:</p>
       <pre class="sp-mono">py -m venv %USERPROFILE%\salmo-snp-env
 %USERPROFILE%\salmo-snp-env\Scripts\activate
-pip install "git+https://github.com/garethgillard/salmo-snp"</pre></li>
-    <li><p>Get the data, once: the release, its genome and its public pool (about 1.4 GB) from <code>{{ data_url }}</code>,
+pip install "git+https://github.com/garethgillard/salmo-snp{% if version %}@v{{ version }}{% endif %}"</pre></li>
+    <li><p>Get the data, once: the release, its genome and its public pool (about 1.7 GB) from <code>{{ data_url }}</code>,
       every file checked against its sha256 (<code>--species all</code> adds every species; <code>--from &lt;folder&gt;</code>
       reads a copy on a disk):</p>
       <pre class="sp-mono">salmo-snp download</pre></li>
@@ -26,7 +27,20 @@ pip install "git+https://github.com/garethgillard/salmo-snp"</pre></li>
       <pre class="sp-mono">salmo-snp serve</pre></li>
   </ol>
   <p>Next time, activate the environment again (the second line above) and run <code>salmo-snp serve</code>.
-    <code>salmo-snp info</code> shows where the data and your results are kept; they stay until you delete them.</p>
+    <code>salmo-snp info</code> shows where the data and your results are kept; they stay until you delete them. For
+    the SNP card's Predict button, add <code>pip install numpy onnxruntime</code>.</p>
+</section>
+
+<section class="sp-section" id="docker" aria-labelledby="docker-h"><h2 id="docker-h">On your computer, with Docker</h2>
+  <p>The same portal as one image, the Predict button included. With Docker (Docker Desktop on macOS and Windows), one
+    command fetches it and starts it:</p>
+  <pre class="sp-mono">docker run -d --name salmo-snp -p 127.0.0.1:8000:8000 -v salmo-snp:/data ghcr.io/garethgillard/salmo-snp:{{ version|default:"latest" }} salmo-snp-server local</pre>
+  <p>The first start downloads the data into the volume <code>salmo-snp</code> (a few minutes: <code>docker logs -f
+    salmo-snp</code> shows it). Then open <code>http://127.0.0.1:8000/snp/</code>: only this computer can reach it, and
+    your results stay in the volume until you delete them. <code>docker stop salmo-snp</code> and <code>docker start
+    salmo-snp</code> stop and start it; <code>-e SALMO_SNP_SPECIES=all</code> in the first line adds every species. For a
+    newer version, <code>docker rm -f salmo-snp</code>, then the same line with its number. On a cluster without
+    Docker, use the Python install above.</p>
 </section>
 
 <section class="sp-section" id="command-line" aria-labelledby="command-line-h"><h2 id="command-line-h">From the command line</h2>

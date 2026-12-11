@@ -317,6 +317,9 @@ class ExploreTest(SimpleTestCase):
         self.assertContains(local, "<pre class=\"sp-mono\">salmo-snp download</pre>")  # from DATA_URL (salmobase)
         self.assertContains(local, "https://salmobase.org/datafiles/datasets/salmo-snp")
         self.assertNotContains(local, "releases/download/data-")  # no GitHub Release steps any more
+        version = snpscore.package_version()  # Python or Docker, this version's tag and image (G, 2026-12-11)
+        self.assertContains(local, f"salmo-snp@v{version}\"")
+        self.assertContains(local, f"ghcr.io/garethgillard/salmo-snp:{version} salmo-snp-server local")
         lines = sorted(f"{x['name']} {x.get('sha256')}\n" for x in jobs.release_info()["layers"])  # a self-built release:
         self.assertContains(local, hashlib.sha256("".join(lines).encode()).hexdigest())  # checked by its layers,
         self.assertNotContains(local, jobs.release_info()["sha256"])  # not by its manifest (build date, genome path)
