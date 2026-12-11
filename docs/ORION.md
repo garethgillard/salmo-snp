@@ -14,6 +14,13 @@ Read [../AGENTS.md](../AGENTS.md) first: its rules apply here too.
 G, 2026-11-25: "From now, the builds will run on orion in a separate orion ssh chat, using a build plan it pulls
 from the repo and serve the data by syncing it to salmobase."
 
+**Done on 2026-12-11, up to step 3.** Both pools were published that afternoon: salmon's at 16:11 GMT, trout's at
+16:13 GMT. Both fit 0.2.0: `snpscore_version` 0.2.0, the shipped rules (sha256 191a7d3adce4...), and
+`assay_checked` true. Salmon's tiers are 34,373 / 172,721 / 662,222 / 2,567,355, as expected below. Trout's are
+18,693 / 132,973 / 761,426 / 2,459,089, unchanged. Step 4 is salmobase's developer's (G, 2026-12-11: "Only thing
+left would be for salmobase dev to pull the new docker image"). The test server runs 0.1.0, so it is SALMOBASE.md
+"Update to a new version", with its note for the update from 0.1.0.
+
 **The plan (G, 2026-12-11): salmo-snp 0.2.0 on salmobase, with no new data release.** The version serves
 `atlantic_salmon-Ssal_v3.1-2026-12-07` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26` as published (serve.py
 `RELEASES`). Its code adds the ChromBPNet base contributions and the counted ChromBPNet effects, and it drops the

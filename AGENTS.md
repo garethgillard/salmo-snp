@@ -278,7 +278,8 @@ Decided:
   releases to salmobase in the orion ssh chat"). Feature development is the cloud chat's, by pull request; the chat
   on Orion builds the data releases, publishes them, and installs and updates the portal on the salmobase server,
   each when G says. Its briefs are docs/ORION.md and docs/SALMOBASE.md: keep them complete, as that chat has
-  nothing else. Prepared, and tried on a mock of the server's folders (nothing has run on the server yet): with
+  nothing else. Prepared, and tried on a mock of the server's folders (0.1.0 runs on the test server,
+  test.salmobase.org, as seen on 2026-12-11; salmobase.org not yet): with
   `SNPSCORE_SALMOBASE` naming the server's datafiles folder the portal reads the releases, the genomes, the
   AQUA-FAANG tracks and the models' files where they are published and writes nothing there; `deploy/server.sh`
   starts it in a container or from a virtual environment; `deploy/survey.sh` reads what the server offers;
@@ -387,8 +388,8 @@ Decided:
   but just for the tissues and immunomap, not the dev stages that we are waiting on. It'll also not have the p-values
   yet ... get a build at this stage ready to push to salmobase"): main of 2026-11-30 with the data releases of
   2026-11-26 as published (nothing to rebuild: their pools fit snpscore 0.1.0 and the rules), to be deployed on
-  salmobase as the Docker image of the tag v0.1.0 (tagged 2026-11-30; never installed there: 0.2.0 goes instead, G
-  2026-12-11, below; docs/ORION.md "The next build"). The card's Predict button runs
+  salmobase as the Docker image of the tag v0.1.0 (tagged 2026-11-30; it runs on the test server, test.salmobase.org,
+  as seen on 2026-12-11, and is updated to 0.2.0 there; salmobase.org gets 0.2.0: below). The card's Predict button runs
   the models of brain, ovary, testis, liver, muscle and gill, and the ImmunoMap's head kidney after PBS, poly I:C and
   Vibrio once the ChromBPNet chat publishes their scorer files (listed now, 'not published yet' until then; no new
   version needed); not the DevMap stages; no p-values. The version stays 0.1.0 while the published pools are used: a
@@ -480,10 +481,15 @@ Decided:
   ChromBPNet base contributions, the counted ChromBPNet effects, and no NREC demo.
   - Its image is GitHub's (G chose "GitHub + ghcr.io" over a copy in salmobase's datafiles: DECISIONS #94). The
     release workflow pushes ghcr.io/garethgillard/salmo-snp:<version> and :latest, and attaches the image file,
-    compose.salmobase.yml and smoke.sh to the GitHub Release; deploy/publish_image.sh is gone. A new package on
-    ghcr.io is private: if it is after the first push, G makes it public once (the package's settings on GitHub).
-  - Its pools: the chat on Orion rebuilds both with 0.2.0 and publishes them, then installs the image on salmobase
-    (docs/ORION.md "The next build").
+    compose.salmobase.yml and smoke.sh to the GitHub Release; deploy/publish_image.sh is gone. The package on
+    ghcr.io was public from its first push (an anonymous pull works, 2026-12-11).
+  - Released on 2026-12-11: G pushed the tag v0.2.0, and the release workflow made the GitHub Release (the wheels,
+    the image file, compose.salmobase.yml, smoke.sh) and the image on ghcr.io. The same day the chat on Orion rebuilt
+    both pools with 0.2.0 and published them (docs/ORION.md "The next build"). They fit 0.2.0. Salmon's tiers are
+    34,373 / 172,721 / 662,222 / 2,567,355 sites, as a cloud session's build gave; trout's are unchanged.
+  - Left (G, 2026-12-11: "Only thing left would be for salmobase dev to pull the new docker image"): salmobase's
+    developer updates the test server from 0.1.0 (docs/SALMOBASE.md "Update to a new version"); then, when G says,
+    salmobase.org gets the portal and the Apache block.
   - Its documents (G: "The documentation, in the repo and in the help, should be up to date on everything for
     version 0.2.0, including a simple way to install and run locally either through python or through the docker
     image (docker or singularity, whichever is most common to describe)"). The README and Help's Run it locally say
@@ -695,8 +701,8 @@ info` says where); then `salmo-snp serve`. A new release is built and published 
   asks for a version, a pull request sets it in the four pyproject.toml files (with serve.py naming the data
   releases it expects); once it is merged, G pushes the tag vX.Y.Z (a cloud session cannot push tags), and the
   release workflow builds the wheels and the image as a GitHub Release and pushes the image to
-  ghcr.io/garethgillard/salmo-snp; the chat on Orion then installs it on salmobase (docs/SALMOBASE.md), and
-  `tools/smoke.sh` tests it there. A new data release: built and published on
+  ghcr.io/garethgillard/salmo-snp; it is then installed on salmobase (docs/SALMOBASE.md; by the chat on Orion or,
+  for 0.2.0, salmobase's developer: G, 2026-12-11), and `tools/smoke.sh` tests it there. A new data release: built and published on
   Orion (docs/ORION.md), named in serve.py RELEASE or RELEASES, merged, then in the next version. A stale public
   pool (after a change to weights.yaml or snpscore) is rebuilt and published beside its release by the chat on
   Orion (docs/ORION.md "A pool after a change to the rules"); until then installs build their own.

@@ -1,10 +1,19 @@
 # The portal on the salmobase server: brief (2026-11-25)
 
 This brief is for the chat that deploys the portal on the salmobase server: the chat on Orion over SSH, which also
-builds and publishes the data releases ([ORION.md](ORION.md)). Nothing here has been run on the server yet. It was
-tried in a cloud session on a mock of the server: salmobase's own Apache file from its repository, a stand-in for
-its Django, and the server's datafiles folder made from the published releases and mounted read only. Read
+builds and publishes the data releases ([ORION.md](ORION.md)), and for salmobase's developer. It was first tried
+in a cloud session on a mock of the server: salmobase's own Apache file from its repository, a stand-in for its
+Django, and the server's datafiles folder made from the published releases and mounted read only. Read
 [../AGENTS.md](../AGENTS.md) first: its rules apply here too. Keep this file up to date as the work goes on.
+
+**Where it stands (2026-12-11):**
+- The test server runs 0.1.0 at https://test.salmobase.org/snp/. Its health page that day showed release
+  `atlantic_salmon-Ssal_v3.1-2026-11-26`, nine models and no pool that fits.
+- https://salmobase.org/snp/ answers 404: the live site has neither the Apache block nor the portal.
+- 0.2.0 is released: the image is on ghcr.io and public, and the pools that fit it are published.
+- Next: salmobase's developer updates the test server to 0.2.0 (G, 2026-12-11: "Only thing left would be for
+  salmobase dev to pull the new docker image"), by "Update to a new version" below, with its note for the update
+  from 0.1.0. Then the live site, when G says: "Install, once" there, and the Apache block merged.
 
 ## Who does what (G, 2026-11-25)
 
@@ -293,6 +302,13 @@ docker compose up -d && docker compose logs --tail 20 snp
 Then the smoke test. salmobase's own containers are not touched. To go back: `SALMO_SNP_VERSION` in `.env` to the
 version before (its image is still on the server), then `docker compose up -d`.
 Results and the secret key are in `data/` and survive both. `docker image prune` removes images no container uses.
+
+**From 0.1.0, once** (the test server runs 0.1.0, 2026-12-11): with 0.1.0's compose file the `.env` keys stay the
+same, but 0.1.0's image is named `salmo-snp:0.1.0`, and the compose file from 0.2.0 on names
+`ghcr.io/garethgillard/salmo-snp:<version>`. To keep the way back, give the old image that name too before the
+commands above:
+`docker tag salmo-snp:0.1.0 ghcr.io/garethgillard/salmo-snp:0.1.0`. `docker compose up -d` then pulls 0.2.0 from
+ghcr.io (under 200 MB to download); a server that cannot reach it loads the Release's file first ("Install, once").
 
 To take the portal away: `docker compose down` in its folder, the block out of salmobase's Apache file, and the
 folder removed. Nothing else on the server was changed by it.
