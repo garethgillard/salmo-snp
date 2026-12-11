@@ -18,7 +18,8 @@ Each folder has its own AGENTS.md (CLAUDE.md imports it). docs/TRACKER.md says w
 - `docs/`: TRACKER (what's next, then what's built), DECISIONS (questions for G, with options and a recommendation),
   ROADMAP (the spec of every roadmap item), LICENSING (the licences, the CLA, commercial permission, third-party
   data and software), SCORING (how other projects score variants, and the options for our starting point), CHROMBPNET
-  (the brief of the ChromBPNet repository), MISSENSE (the plan of the missense effect score), ORION (building the
+  (the brief of the ChromBPNet repository), MISSENSE (the plan of the missense effect score), FSALSAL1 (the plan of
+  the update to the fSalSal1 assembly: one release with every layer made there, layer by layer), ORION (building the
   releases on Orion and hosting them on salmobase: the brief for the chat there, starting with the next build's plan
   and the steps of a build), SALMOBASE (installing and updating the portal on the salmobase server: the same chat's
   brief); for reference: RESEARCH (the source research of 2026-10-06) and SIMPLIFY (the simplification plan of
@@ -448,6 +449,17 @@ Decided:
   default) shows by default after Chromatin, sorts by the change it shows, and filters by model, a least change
   (|log2 FC| 0.2, 0.5 or 1, or scored at all), p < 0.01 and direction, all met by one model; a filter only, like the
   Chromatin filter: the tiers keep the rule above.
+- fSalSal1 as one update (G, 2026-12-10). Asked how far fSalSal1 was as an assembly to score SNPs against
+  (converting its positions to a Ssal_v3.1 release needed only the alignment), G answered: "The only update worth
+  doing would be to have a version with all data realigned and analysis to fSalSal1. Aqua-faang data is already
+  available for V4 genome on salmobase. So we just need the other layers, like chrombpnet. I think this should be one
+  big update though." So no fSalSal1 conversion on its own. Instead, ROADMAP I20 as one update: a salmo-snp version
+  whose salmon release is built on fSalSal1 (NCBI GCF_965601325.2, its RefSeq annotation RS_2026_09), each layer
+  made there. The release, the retrained ChromBPNet models, the code and the docs come together. AQUA-FAANG's
+  re-analysis is on salmobase (datasets/Aqua-Faang/alt_genomes/fSalSal1/, November 2026: peaks, states, blacklist,
+  signal and RNA-seq). The plan, layer by layer, with who does what: docs/FSALSAL1.md; its questions for G:
+  DECISIONS #87-#93. Held for the next big release (G, 2026-12-11: "We'll hold on the new genome version for the
+  next big release"): 0.2.0 stays on Ssal_v3.1.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.

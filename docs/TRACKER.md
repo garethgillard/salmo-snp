@@ -411,9 +411,11 @@ conversion code (I19, PR #7, 2026-11-06; its data is postponed, G 2026-11-06: se
 3. **Phase 2 rest**: the vendor round trip with real Axiom files from a partner (I13); LD-aware thinning (I14, #19).
 4. **Phase 3**: variant-score layers (I16): ChromBPNet first (G, 2026-11-21), in its own repository on Orion
    (docs/CHROMBPNET.md); then DeepFARM retrained and a CADD-like score.
-5. **Phase 4 rest, postponed** (G, 2026-11-06): the fSalSal1 conversion's data (the alignment, snpdata README "The
-   fSalSal1 conversion"; the code is merged and tested) and a release with the data tracks on fSalSal1 (I20, once
-   AQUA-FAANG and the other analyses are re-run there); the conversion then moves older lists, panels and projects to it.
+5. **Phase 4 rest: fSalSal1, as one update** (G, 2026-12-10; postponed since 2026-11-06). A salmo-snp version
+   whose salmon release is built on fSalSal1, every layer made there (I20). AQUA-FAANG's re-analysis is on salmobase;
+   the other layers, ChromBPNet first, are to be made again. The plan is docs/FSALSAL1.md, and G's questions are
+   DECISIONS #87-#93. The conversion code (I19, merged and tested) then converts Ssal_v3.1 and ICSASG_v2 lists to it.
+   Held for the next big release (G, 2026-12-11).
 6. **On hold** (G, 2026-11-04): genome comparison (G is asking the users what they need; DECISIONS #28) and a shared
    company server with accounts (one user per install, who shares results as files).
 7. **Backlog**: the other open boxes below, and the questions in DECISIONS.md.
@@ -585,7 +587,9 @@ Phase 4, genomes (later):
       liftover_to_fsalsal1.parquet for the exports' fSalSal1_chrom/pos columns; fSalSal1 chromosome names (OZ..., NC_...)
       accepted (the code; the alignment and its tables postponed, G 2026-11-06). Chromosome 25 checked (2026-11-06): 94.5% of its public sites convert, the fSalSal1 base is one of the two
       alleles at 99.97% of them, 99.66% come back to the same position. Needs the alignment run before a build
-- [ ] I20 A release on the new Atlantic salmon assembly (G's re-run analyses; fSalSal1, NCBI's RefSeq reference)
+- [ ] I20 A release on the new Atlantic salmon assembly (fSalSal1, NCBI's RefSeq reference): planned as one update
+      with every layer made there (G, 2026-12-10; docs/FSALSAL1.md, DECISIONS #87-#93); held for the next big
+      release (G, 2026-12-11)
 
 ## Portal roadmap v2 (full specs in [ROADMAP.md](ROADMAP.md))
 

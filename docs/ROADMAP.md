@@ -2133,4 +2133,13 @@ phase 4 · G's data · could
 **Spec.** After G has re-run AQUA-FAANG and the other analyses on the new assembly: a layers.yaml per assembly, the
 alias table and chromosome names, `snpdata build`, then I17. Mostly outside the tool.
 
-**Acceptance.** Both releases install side by side (I17) and score the same public SNPs at their own positions.
+Planned as one update (G, 2026-12-10): a salmo-snp version whose salmon release is built on fSalSal1, with every layer
+made there. AQUA-FAANG's re-analysis is on salmobase; the other layers, ChromBPNet first, are to be made again. The
+plan is [FSALSAL1.md](FSALSAL1.md), and its questions are DECISIONS #87-#93. Whether Ssal_v3.1 stays as a second
+salmon release (I17) is #93.
+
+**Acceptance.**
+- The fSalSal1 release passes the release checks and the eQTL benchmark line.
+- On the public SNPs that convert both ways, its tiers are compared with the Ssal_v3.1 release's, and the
+  differences are explained (FSALSAL1.md "Checks before it is published").
+- Lists on Ssal_v3.1 and ICSASG_v2 are converted to it on upload.
