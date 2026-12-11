@@ -14,6 +14,15 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
   - https://test.salmobase.org/snp/ runs 0.1.0; https://salmobase.org/snp/ is not served yet.
   - Left (G: "Only thing left would be for salmobase dev to pull the new docker image"): salmobase's developer
     updates the test server to 0.2.0 (docs/SALMOBASE.md "Update to a new version"). Then salmobase.org, when G says.
+- **2026-12-11: the CLA check, blocked by GitHub's new default** (every `cla` run since 2026-12-07 ended in
+  `startup_failure`, with no job; 24 runs, all on pull requests #53-#62 from this repository's own branch, so no
+  outside contribution went unchecked): since 2026-12-02 GitHub blocks `pull_request_target` in public repositories
+  unless an Actions policy allows it (GitHub changelog, 2026-11-02 and 2026-12-02). The file, the action and its tag
+  v2.6.1 are unchanged. The workflow stays on `pull_request_target`: with `pull_request`, a fork's pull request gets
+  a read-only token, so the check could neither comment nor record a signature. cla.yml's header says what it needs.
+  G created the policy the same day (Settings > Actions > Policies: Active, targeting only the workflow
+  `.github/workflows/cla.yml`, with Restrict events allowing `pull_request_target` and `issue_comment`; AGENTS.md
+  "Decided").
 - **2026-12-11: version 0.2.0 set** (G: "Yes make it version 0.2.0"; the image "GitHub + ghcr.io", DECISIONS #94):
   - the four pyproject.toml files say 0.2.0;
   - the release workflow pushes the image to `ghcr.io/garethgillard/salmo-snp:<version>` and `:latest`, and attaches
