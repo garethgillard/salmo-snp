@@ -33,9 +33,11 @@ What this chat does, each step when G says:
 2. **Rebuild both public pools with 0.2.0.** A pool records the snpscore version and the rules it was scored with,
    so no published pool fits 0.2.0, and the salmobase server builds none. Follow "A pool after a change to the
    rules" below, for `atlantic_salmon-Ssal_v3.1-2026-12-07` and `rainbow_trout-USDA_OmykA_1.1-2026-11-26`. Each
-   `background.json` must say `snpscore_version` 0.2.0 and `assay_checked` true. The salmon tiers should be those of
-   the rules of 2026-12-08 (the ChromBPNet point: "ChromBPNet counted" in AGENTS.md, about 2,250 SNPs up a tier from
-   the 0.98 / 5.03 / 19.25 / 74.74% above). Trout's should not change, as it has no ChromBPNet layer.
+   `background.json` must say `snpscore_version` 0.2.0 and `assay_checked` true. Salmon's tiers (`tiers.all`) should
+   be 34,373 / 172,721 / 662,222 / 2,567,355 sites (1.00 / 5.03 / 19.27 / 74.70%). That is what the 0.2.0 image's own
+   first start built from the published release and genome in a cloud session (2026-12-11, 289 s on 4 cores). It is
+   the rules of 2026-12-08: the ChromBPNet point ("ChromBPNet counted" in AGENTS.md) moves about 2,250 SNPs up a tier
+   from the 0.98 / 5.03 / 19.25 / 74.74% above. Trout's should not change, as it has no ChromBPNet layer.
 3. `MODE=dry bash prep/orion_publish.sh atlantic_salmon-Ssal_v3.1-2026-12-07 rainbow_trout-USDA_OmykA_1.1-2026-11-26`
    on a login node, then `MODE=run` with G's go-ahead. Only the two `pool/` folders should be listed. An install of
    0.1.0 then builds its own pool (a few minutes), as it already does for salmon's newer release.
