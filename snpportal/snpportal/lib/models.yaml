@@ -2,7 +2,9 @@
 # assembly: a model is for one genome. `url` is the model's release folder (its scorer/ files and SHA256SUMS are
 # fetched from it on first use, into the install's models folder under <name>/<version>/). `direction` says what the
 # alt allele is predicted to be when the effect is above and below zero; `what` completes "predicted ... in";
-# `source` and `method` are the short citation the card shows, `citation` the full one.
+# `source` and `method` are the short citation the card shows, `citation` the full one. `contributions` is the model's
+# base contributions (a bigWig in its release folder: DeepSHAP of the counts head), the Locus browser's Base
+# contributions rows (G, 2026-12-11); read where they are, never downloaded whole.
 # A model's release is published apart from the data releases, so this file is the portal's, not a release's.
 # The order is the portal's order of tissues (Brain, gonads, Liver, Muscle, Gill, Head kidney), as the Locus browser's rows,
 # then the DevMap's embryo stages in the order they come.
@@ -12,6 +14,7 @@ Ssal_v3.1:
     label: ChromBPNet Brain
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Brain/
+    contributions: tracks/chrombpnet_brain.contrib_counts.bw
     what: ATAC-seq accessibility in brain
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -25,6 +28,7 @@ Ssal_v3.1:
     label: ChromBPNet Ovary
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Ovary/
+    contributions: tracks/chrombpnet_ovary.contrib_counts.bw
     what: ATAC-seq accessibility in ovary
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -38,6 +42,7 @@ Ssal_v3.1:
     label: ChromBPNet Testis
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Testis/
+    contributions: tracks/chrombpnet_testis.contrib_counts.bw
     what: ATAC-seq accessibility in testis
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -51,6 +56,7 @@ Ssal_v3.1:
     label: ChromBPNet Liver
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Liver/
+    contributions: tracks/chrombpnet_liver.contrib_counts.bw
     what: ATAC-seq accessibility in liver
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -67,6 +73,7 @@ Ssal_v3.1:
     label: ChromBPNet Muscle
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Muscle/
+    contributions: tracks/chrombpnet_muscle.contrib_counts.bw
     what: ATAC-seq accessibility in muscle
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -80,6 +87,7 @@ Ssal_v3.1:
     label: ChromBPNet Gill
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/Gill/
+    contributions: tracks/chrombpnet_gill.contrib_counts.bw
     what: ATAC-seq accessibility in gill
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -93,6 +101,7 @@ Ssal_v3.1:
     label: ChromBPNet Head kidney PBS
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_pbs/
+    contributions: tracks/chrombpnet_head_kidney_pbs.contrib_counts.bw
     what: ATAC-seq accessibility in head kidney after PBS
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -106,6 +115,7 @@ Ssal_v3.1:
     label: ChromBPNet Head kidney poly I:C
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_polyIC/
+    contributions: tracks/chrombpnet_head_kidney_polyic.contrib_counts.bw
     what: ATAC-seq accessibility in head kidney after poly I:C
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -119,6 +129,7 @@ Ssal_v3.1:
     label: ChromBPNet Head kidney Vibrio
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/HeadKidney_invivo_vibrio/
+    contributions: tracks/chrombpnet_head_kidney_vibrio.contrib_counts.bw
     what: ATAC-seq accessibility in head kidney after Vibrio
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -135,6 +146,7 @@ Ssal_v3.1:
     label: ChromBPNet Late blastulation
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/LateBlastulation/
+    contributions: tracks/chrombpnet_late_blastulation.contrib_counts.bw
     what: ATAC-seq accessibility in embryos at late blastulation
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -148,6 +160,7 @@ Ssal_v3.1:
     label: ChromBPNet Mid gastrulation
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/MidGastrulation/
+    contributions: tracks/chrombpnet_mid_gastrulation.contrib_counts.bw
     what: ATAC-seq accessibility in embryos at mid gastrulation
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -161,6 +174,7 @@ Ssal_v3.1:
     label: ChromBPNet Early somitogenesis
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/EarlySomitogenesis/
+    contributions: tracks/chrombpnet_early_somitogenesis.contrib_counts.bw
     what: ATAC-seq accessibility in embryos at early somitogenesis
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -174,6 +188,7 @@ Ssal_v3.1:
     label: ChromBPNet Mid somitogenesis
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/MidSomitogenesis/
+    contributions: tracks/chrombpnet_mid_somitogenesis.contrib_counts.bw
     what: ATAC-seq accessibility in embryos at mid somitogenesis
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs
@@ -187,6 +202,7 @@ Ssal_v3.1:
     label: ChromBPNet Late somitogenesis
     version: v1
     url: https://salmobase.org/datafiles/datasets/chrombpnet/AtlanticSalmon/v1/LateSomitogenesis/
+    contributions: tracks/chrombpnet_late_somitogenesis.contrib_counts.bw
     what: ATAC-seq accessibility in embryos at late somitogenesis
     direction: [more accessible, less accessible]
     reference: 100,000 random public SNPs

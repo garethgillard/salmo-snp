@@ -209,9 +209,9 @@ def molqtl_rows(chrom, start, end):
 
 
 def score_rows(chrom, start, end, limit=20000):
-    """{model name: {label, short, group, sites: [(pos, ref, alt, score, percentile, effect, pvalue, in_peak)], up, down,
-    reference, log2}} of the release's score models (jobs.score_models: a layer of its own, or each model of a set such
-    as the 14 ChromBPNet models) in a window, in the models' order. effect is the signed effect of the alt allele,
+    """{model name: {label, short, group, layer, sites: [(pos, ref, alt, score, percentile, effect, pvalue, in_peak)],
+    up, down, reference, log2}} of the release's score models (jobs.score_models: a layer of its own, or each model of a
+    set such as the 14 ChromBPNet models) in a window, in the models' order. effect is the signed effect of the alt allele,
     pvalue its p-value and in_peak whether the SNP lies in the model's own training peaks, None in a layer without them;
     up, down and reference are the layer's words; log2: its effect is a log2 fold change."""
     out, con, columns = {}, None, {}
@@ -229,7 +229,7 @@ def score_rows(chrom, start, end, limit=20000):
             f"SELECT \"end\", ref, alt, {col('score')}, {col('percentile')}, {col('effect')}, {col('pvalue')}, "
             f"{col('in_peak', 'BOOLEAN')} FROM read_parquet({lit(path)}) "
             f"WHERE chrom = ? AND \"end\" > ? AND \"end\" <= ? ORDER BY \"end\" LIMIT {int(limit)}", [chrom, start, end]).fetchall()
-        out[m["name"]] = {**{k: m[k] for k in ("label", "short", "group", "up", "down", "reference", "log2")}, "sites": sites}
+        out[m["name"]] = {**{k: m[k] for k in ("label", "short", "group", "layer", "up", "down", "reference", "log2")}, "sites": sites}
     return out
 
 

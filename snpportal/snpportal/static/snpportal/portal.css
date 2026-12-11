@@ -640,8 +640,9 @@ a.sp-card:hover { border-color: var(--sp-line-2); background: var(--sp-grey-50);
 .sp-cs .sp-more > summary { padding: .45rem 0; color: var(--sp-ink-2); font-weight: 500; }  /* folds inside a section: lighter */
 .sp-cs-h4 { margin: .6rem 0 .3rem; font-size: var(--sp-fs-sm); font-weight: 600; }
 /* the card's predictions (G, 2026-11-30): a row per model, its fold models' dots and their mean's line under one axis */
-.sp-blegend i.sp-effect-pale { opacity: .35; }  /* the browser's ticks: p >= 0.01 pale, outside the model's peaks hollow */
-.sp-blegend i.sp-effect-hollow { background: transparent; box-shadow: inset 0 0 0 1px var(--sp-ink-2); }
+.sp-blegend i:is(.sp-effect-up, .sp-effect-down, .sp-effect-hollow), .sp-sw:is(.sp-effect-up, .sp-effect-down) { border-radius: 50%; }
+.sp-blegend i.sp-effect-pale { opacity: .45; transform: scale(.7); }  /* the browser's dots: p >= 0.01 small and pale, */
+.sp-blegend i.sp-effect-hollow { background: transparent; box-shadow: inset 0 0 0 1px var(--sp-ink-2); }  /* outside the model's peaks hollow */
 .sp-effects { border-collapse: collapse; }  /* a set's models precomputed for the SNP (locus.effect_rows) */
 .sp-effects :is(th, td) { padding: .05rem .7rem .05rem 0; vertical-align: middle; white-space: nowrap; }
 .sp-effects th { font-weight: 400; }

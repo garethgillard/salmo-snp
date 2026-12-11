@@ -305,11 +305,14 @@ about 1,700 of 59,000 genes), ortholog symbol or description. Help's Files and s
 Locus browser groups, top to bottom: Genes and variants (your SNPs, published loci, genes), Public SNPs (a combined
 row with a segment per dataset at each site; opened, one row per dataset with height = MAF: the 504-fish panel, its 12
 AQUA-FAANG fish, the Synchrosmolt parents; colours in `palette.SNP_SETS`), Predicted allele effects (in a release
-with score layers, such as the 14 ChromBPNet models': one row per model and a tick per scored SNP, its height the size
-of the change; up and red where the alt allele is predicted more accessible, down and blue where less, as the
-ChromBPNet scorer's own browser track colours them, `palette.EFFECTS`; pale where p >= 0.01 against the model's null,
-hollow outside the model's own training peaks; a combined row, the strongest model at each SNP as the Table's Scores
-column names it, and every model's row when opened, G 2026-12-08), Regulatory elements, Chromatin states,
+with score layers, such as the 14 ChromBPNet models': one row per model and a lollipop per scored SNP, its height the
+size of the change; up and red where the alt allele is predicted more accessible, down and blue where less, as the
+ChromBPNet scorer's own browser track colours them, `palette.EFFECTS`; small and pale where p >= 0.01 against the
+model's null, hollow outside the model's own training peaks; a combined row, the strongest model at each SNP as the
+Table's Scores column names it, with dashed lines at the change the tiers count, and every model's row when opened,
+G 2026-12-08 and 2026-12-11), Base contributions (each ChromBPNet model's DeepSHAP contributions, read live from its
+release on salmobase once the page has loaded: a combined row stacking the tissues, a row per model when opened, the
+reference bases as letters from 300 bp; a grey line where the model has no values; G 2026-12-11), Regulatory elements, Chromatin states,
 Functional assays, TF motifs (public SNPs in robust peaks that change a motif match: ticks, the two largest changes
 enlarged in wedges below them, and from 150 bp every changed motif's logo over the reference sequence; windows go
 down to 60 bp) and Other annotation (Ensembl regulatory, GERP constrained, pike alignment, molQTL leads; G,

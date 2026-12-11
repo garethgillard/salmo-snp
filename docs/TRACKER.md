@@ -5,7 +5,20 @@ sections after it record what was built (ticked when built and tested), and thei
 Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DECISIONS.md) (ask, don't decide).
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
-## Where things stand (2026-12-08)
+## Where things stand (2026-12-11)
+- **2026-12-11: salmo-snp 0.2.0, the next build** (G: "the latest chromnpnet contribution tracks are ready for all
+  models ... I want all of this latest data integrated into a salmo-snp build and realize. A docker image but don't
+  need the nrec server anymore"): no new data release (atlantic_salmon-Ssal_v3.1-2026-12-07 and
+  rainbow_trout-USDA_OmykA_1.1-2026-11-26 stay); in G's order, three pull requests: (1) the ChromBPNet base
+  contributions in the Locus browser, (2) the NREC demo removed, (3) version 0.2.0 with the documentation up to date
+  (installing with Python or Docker). Then G tags v0.2.0 (wheels and the image), and the Orion chat rebuilds both
+  pools with 0.2.0 and installs the image on salmobase.
+- **2026-12-11: ChromBPNet base contributions** (G, on the prototypes: "go with two tracks, but keep the lolipop
+  points over the barplot like plotting for the predicted allele effects"): a 'Base contributions: ChromBPNet' group
+  under the effects, read live from each model's tracks/ on salmobase after the page has loaded: a combined row
+  stacking the tissues and a row per model, each bin's highest and lowest contribution (smoothed over 10 bp), the
+  bases as letters from 300 bp, a grey line where a model has no values. The effects are lollipops, with dashed lines
+  at the change the tiers count. The fSalSal1 update waits for the next big release (G, 2026-12-11).
 - **2026-12-08: ChromBPNet counts in the tiers** (G: "Go with 0.5 or whatever you recommend makes the most sense given
   our results now from testing, merge it and deploy to NREC"): 1 point when any of the 14 models predicts |log2 FC|
   0.5 or more, once (weights.yaml; snpscore's rule for a set of models; DECISIONS #53); summit stays 0 (#58). The

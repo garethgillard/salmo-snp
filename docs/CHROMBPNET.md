@@ -634,7 +634,7 @@ again, as v2:
      or the integrative score (`abs_logfc_x_jsd_x_active_allele_quantile`) if the benchmark favours it;
    - variants that weren't scored are left out;
    - since 2026-11-25 two more columns are read when the header names them: `effect`, the signed log2 fold change
-     (alt over ref), which the portal draws as a tick up in red or down in blue and as an arrow in the Table, and
+     (alt over ref), which the portal draws as a dot up in red or down in blue and as an arrow in the Table, and
      `percentile`, the scorer's rank of |logFC| among its 100,000 random public SNPs, which then replaces the rank
      salmo-snp would compute within the file. The first such file is the gill model's: the request, with the SNP
      set and the address, is in salmo-snp's docs/ORION.md ("The next build", What it needs first).
@@ -662,7 +662,12 @@ again, as v2:
    - citations: ChromBPNet (Pampari A, et al., bioRxiv 2024, doi:10.1101/2024.12.25.630221; check whether it is
      published by now), variant-scorer (github.com/kundajelab/variant-scorer), AQUA-FAANG (above) and nf-RASQUAL
      (above).
-5. **Where the files go:** G puts them where salmo-snp's `snpdata build` reads raw data, and they go into the next
+5. **Base contributions:** each model's `tracks/<name>.contrib_counts.bw` in its release folder on salmobase (the
+   DeepSHAP contributions of the counts head, per base, in the 2,114 bp around each training-peak summit). The portal
+   reads them where they are, as the Locus browser's Base contributions group (G, 2026-12-11; salmo-snp's
+   `snpportal/lib/models.yaml` names each file): keep that name and place, and the files' zoom levels (16 bp and
+   coarser), which wide views read. A new file in place of an old one needs no new salmo-snp version.
+6. **Where the files go:** G puts them where salmo-snp's `snpdata build` reads raw data, and they go into the next
    salmo-snp release. In salmo-snp, scores are shown and counted only as G sets in `weights.yaml` (DECISIONS #33):
    since 2026-12-08 the 14 models count 1 point when any model's mean of five reaches |log2 FC| 0.5, once
    (`variant_scores: {chrombpnet: {min_score: 0.5}}`, #53). So a change to the scores (a new scoring of the same

@@ -27,7 +27,11 @@ MAX_SIGNAL = 500_000  # signal and ChromHMM rows are read only in windows up to 
 CAPS = {"genes": 300, "peaks": 5000, "regbuild": 5000, "gerp": 5000, "pike": 5000, "cne": 5000, "variants": 5000}  # rows per lane; more = truncated
 PUBLIC_SNPS = ("synchrosmolt_af", "axiom")  # point layers of public SNP sets besides public_af ('variants')
 RUNGS = (10, 50, 200, 1000, 5000)  # signal tile grid: bases per bin
-TILE_BINS = 200  # bins per signal tile
+CONTRIB_RUNGS = (1, 2, 5, 10, 25, 50, 100, 250, 500, 1000)  # base contribution tile grid: bases per bin
+CONTRIB_BINS = 1300  # bins aimed at across a contributions read (the browser's drawn view: about 1.5 px each)
+SMOOTH = 10  # bases: a contribution is first averaged over this many bases around it, so that a motif reads as one bump
+PER_BASE = 10  # contribution bins up to this many bases are made from the bases; wider ones from the files' zoom levels
+TILE_BINS = 200  # bins per tile
 HMM_TILE = 250_000  # bases per ChromHMM tile
 POSITION_PAD = 100_000  # annotate_position keeps at least this much of each layer either side (probe flanks etc.)
 UNITS = {"": 1, "bp": 1, "kb": 1_000, "mb": 1_000_000}
@@ -237,9 +241,9 @@ def gene_label(name, human=None, zebrafish=None, gene_id=""):
 
 # ---- live signal and ChromHMM segments on a fixed tile grid ----
 
-def rung(width, target=600):
-    """Bases per bin for a window `width` bp wide: the RUNGS step giving closest to `target` bins."""
-    return min(RUNGS, key=lambda r: abs(math.log(max(width, 1) / r / target)))
+def rung(width, target=600, rungs=RUNGS):
+    """Bases per bin for a window `width` bp wide: the step of `rungs` giving closest to `target` bins."""
+    return min(rungs, key=lambda r: abs(math.log(max(width, 1) / r / target)))
 
 
 def _key(prefix, kind, url, *parts):
@@ -285,20 +289,20 @@ def _many(fn, items, deadline):
     return out
 
 
-def signal(tracks, chrom, start, end, cache=None, prefix="snpscore", deadline=4.0):
-    """Mean signal of each track (tracks.yaml entries) across chrom:start-end, in bins of rung(end - start) bp aligned
-    to a fixed grid of TILE_BINS-bin tiles. Tiles come from `cache` (anything with get_many/set_many, e.g. a Django
-    cache, or a dict) or are read with one task per track; a track that fails or misses the deadline is None (shown as
-    'signal unavailable', never filled in). Returns {start (of the first bin), rung, values: [list or None per track]}."""
-    r = rung(end - start)
+def _tiled(kind, r, read, tracks, chrom, start, end, cache, prefix, deadline):
+    """Bins of r bp of each track (dicts with a 'url') across chrom:start-end, aligned to a fixed grid of TILE_BINS-bin
+    tiles. Tiles come from `cache` (anything with get_many/set_many, e.g. a Django cache, or a dict) or are read with
+    one task per track, read(file, chrom, start, end, n bins) once per run of adjacent tiles; a track that fails or
+    misses the deadline is None (shown as unavailable, never filled in). Returns {start (of the first bin), rung,
+    values: [list or None per track]}."""
     size = r * TILE_BINS
     tiles = list(range(start // size, (end - 1) // size + 1))
-    keys = {(t["url"], i): _key(prefix, "sig", t["url"], chrom, r, i) for t in tracks for i in tiles}
+    keys = {(t["url"], i): _key(prefix, kind, t["url"], chrom, r, i) for t in tracks for i in tiles}
     have = _get_many(cache, list(keys.values()))
     todo = [(t["url"], [i for i in tiles if keys[(t["url"], i)] not in have]) for t in tracks]
     todo = [item for item in todo if item[1]]
 
-    def read(url, wanted):  # one read per run of adjacent tiles (the same bins as tile by tile: they share the grid)
+    def task(url, wanted):  # one read per run of adjacent tiles (the same bins as tile by tile: they share the grid)
         f, out, runs = bbi.open_bbi(url), [], []
         for i in wanted:
             if runs and i == runs[-1][-1] + 1:
@@ -306,12 +310,12 @@ def signal(tracks, chrom, start, end, cache=None, prefix="snpscore", deadline=4.
             else:
                 runs.append([i])
         for run in runs:
-            values = f.bins(chrom, run[0] * size, (run[-1] + 1) * size, TILE_BINS * len(run))
+            values = read(f, chrom, run[0] * size, (run[-1] + 1) * size, TILE_BINS * len(run))
             out += [values[k * TILE_BINS:(k + 1) * TILE_BINS] for k in range(len(run))]
         return out
 
     fresh = {}
-    for (url, wanted), got in zip(todo, _many(read, todo, deadline)):
+    for (url, wanted), got in zip(todo, _many(task, todo, deadline)):
         if got is not None:
             fresh.update({keys[(url, i)]: values for i, values in zip(wanted, got)})
     _set_many(cache, fresh)
@@ -323,6 +327,62 @@ def signal(tracks, chrom, start, end, cache=None, prefix="snpscore", deadline=4.
         parts = [have.get(keys[(t["url"], i)]) for i in tiles]
         values.append(None if any(p is None for p in parts) else [v for p in parts for v in p][lo:hi])
     return {"start": first + lo * r, "rung": r, "values": values}
+
+
+def signal(tracks, chrom, start, end, cache=None, prefix="snpscore", deadline=4.0):
+    """Mean signal of each bigWig track (tracks.yaml entries) across chrom:start-end, in bins of rung(end - start) bp,
+    None where a bin has no data (_tiled: cached tiles, a failed track None)."""
+    return _tiled("sig", rung(end - start), lambda f, c, a, b, n: f.bins(c, a, b, n), tracks, chrom, start, end,
+                  cache, prefix, deadline)
+
+
+def contributions(tracks, chrom, start, end, cache=None, prefix="snpscore", deadline=4.0):
+    """Base contributions of each bigWig track (dicts with a 'url': a ChromBPNet model's contrib_counts.bw) across
+    chrom:start-end, in bins of CONTRIB_RUNGS bp, about CONTRIB_BINS of them: per bin (highest, lowest) or None where
+    the model has no value (envelope). Cached like signal() (_tiled)."""
+    return _tiled("con", rung(end - start, CONTRIB_BINS, CONTRIB_RUNGS), envelope, tracks, chrom, start, end, cache,
+                  prefix, deadline)
+
+
+def envelope(f, chrom, start, end, n):
+    """The highest and lowest contribution in each of n equal bins across start-end of a contribution bigWig, as IGV's
+    max/min windowing, so that a bump keeps its height at any zoom: [(highest, lowest) or None where the file has no
+    value in the bin]; the highest is at least 0 and the lowest at most 0. Bins of PER_BASE bases or fewer are made from
+    the bases, each first the mean of the SMOOTH bases around it (a base without a value counting 0); wider bins from
+    the coarsest zoom level whose records fit them (their means, 16 bp or more), or the bases when none does."""
+    r = (end - start) // n
+    hi, lo, have = [0.0] * n, [0.0] * n, [False] * n
+    zooms = [z for z in f.zooms if z[0] <= r] if r > PER_BASE else []
+    if zooms:
+        records = f.summaries(max(zooms), chrom, start, end)
+    else:
+        half = SMOOTH // 2
+        a0, b0 = max(0, start - half), end + half
+        vals, has = [0.0] * (b0 - a0), [False] * (b0 - a0)
+        for a, e, v in f.values(chrom, a0, b0):
+            for p in range(max(a, a0), min(e, b0)):
+                vals[p - a0], has[p - a0] = v, True
+        cum = [0.0]
+        for v in vals:
+            cum.append(cum[-1] + v)
+        records = [(p, p + 1, (cum[min(b0, p + half) - a0] - cum[max(a0, p - half) - a0]) / SMOOTH)
+                   for p in range(start, end) if has[p - a0]]
+    for a, e, v in records:
+        for k in range(max(0, (a - start) // r), min(n - 1, (e - 1 - start) // r) + 1):
+            hi[k], lo[k], have[k] = max(hi[k], v), min(lo[k], v), True
+    return [(round(h, 5), round(x, 5)) if c else None for h, x, c in zip(hi, lo, have)]
+
+
+def bases(tracks, chrom, start, end, deadline=4.0):
+    """The value of each bigWig track at each base of chrom:start-end, [value or None per base], or None for a track
+    that failed or missed the deadline: for drawing the bases of a narrow window, so read directly, never cached."""
+    def read(url):
+        out = [None] * (end - start)
+        for a, e, v in bbi.open_bbi(url).values(chrom, start, end):
+            for p in range(max(a, start), min(e, end)):
+                out[p - start] = v
+        return out
+    return _many(read, [(t["url"],) for t in tracks], deadline)
 
 
 def segments(tracks, chrom, start, end, cache=None, prefix="snpscore", deadline=4.0):

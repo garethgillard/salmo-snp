@@ -7,7 +7,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from bbi_writer import _rtree, synthetic_registry
+from bbi_writer import _rtree, synthetic_registry, write_bigwig
 from range_server import RangeServer
 from snpscore import annotate, bbi
 from snpdata import build
@@ -117,6 +117,27 @@ def test_signal_tiles(tmp_path, remote):
         before = len(server.requests)
         again = sl.signal([fast], "25", 28_990_500, 28_999_500, cache, "t")
         assert len(server.requests) == before and again["values"][0] == values[50:950]  # all from the tile cache
+
+
+def test_contributions(tmp_path):
+    """A ChromBPNet model's base contributions (G, 2026-12-11): each bin's highest and lowest value smoothed over SMOOTH
+    bases, None where the model has no value (here outside 25:28,990,000-28,991,000), from the bases in narrow views
+    and the zoom level's means in wide ones; grid tiles in the cache, as the signal's; a file that fails is None."""
+    values = [("25", p, p + 1, 1.0 if 28_990_100 <= p < 28_990_110 else -0.2 if p >= 28_990_500 else 0.0)
+              for p in range(28_990_000, 28_991_000)]
+    write_bigwig(tmp_path / "m.contrib_counts.bw", {"25": 54_385_492}, values, reduction=16)
+    track, missing = {"url": str(tmp_path / "m.contrib_counts.bw")}, {"url": str(tmp_path / "missing.bw")}
+    cache = {}
+    out = sl.contributions([track, missing], "25", 28_989_000, 28_991_000, cache, "t", deadline=2.0)
+    assert out["rung"] == 2 and out["values"][1] is None
+    bins = dict(zip(range(out["start"], 28_991_000, 2), out["values"][0]))
+    assert bins[28_989_998] is None and bins[28_991_000 - 2] is not None  # values only where the file has them
+    assert bins[28_990_104] == (1.0, 0) and bins[28_990_098] == (0.4, 0)  # the bump, and its smoothed edge (4 of 10)
+    assert bins[28_990_600] == (0, -0.2)
+    assert all(k.startswith("t:con:") and k.split(":")[3:5] == ["25", "2"] for k in cache)  # grid tiles, not positions
+    wide = sl.contributions([track], "25", 28_900_000, 29_100_000, {}, "t")  # 200 kb: 100-bp bins from the 16-bp zoom level
+    assert wide["rung"] == 100 and [x for x in wide["values"][0] if x] == [(0.625, 0)] * 2 + [(0, 0)] * 2 + [(0, -0.15)] + [(0, -0.2)] * 5
+    assert sl.bases([track], "25", 28_990_098, 28_990_102) == [[0.0, 0.0, 1.0, 1.0]]
 
 
 def test_segments(tmp_path, remote):

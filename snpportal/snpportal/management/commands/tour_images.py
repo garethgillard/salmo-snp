@@ -116,7 +116,7 @@ class Chrome:
     def open(self, url):
         self.send("Page.navigate", True, url=url)
         time.sleep(0.3)
-        self.wait("document.readyState === 'complete' && !document.querySelector('.htmx-request')", 60)
+        self.wait("document.readyState === 'complete' && !document.querySelector('.htmx-request, .sp-assay-slot[hx-trigger=load]')", 60)
         self.js(FIND)
 
     def close(self):

@@ -54,14 +54,22 @@ tests are in `tests/`, the Django ones in `snpportal/tests*.py`.
   `results.effect_choice`, its TSV the strongest model, `export_select`; the
   card lists all 14, `locus.effect_rows`; the browser a combined row, the strongest model at each SNP, and opened a row
   each, G 2026-12-08: browser.combined_effects) are the Locus
-  browser's 'Predicted allele effects' group (browser.scores_group: a tick per scored SNP, up and red where the alt allele is predicted more
-  accessible, down and blue where less, `palette.EFFECTS`; height = the size of the change, browser.EFFECT_FULL) and the Table's ChromBPNet column and the
+  browser's 'Predicted allele effects' group (browser.scores_group: a lollipop per scored SNP, G 2026-12-11, up and red where the alt allele
+  is predicted more accessible, down and blue where less, `palette.EFFECTS`; height = the size of the change, browser.EFFECT_FULL; dashed
+  lines at the change the rules in use count, browser.counted_change) and the Table's ChromBPNet column and the
   card's chip, with an arrow (results.score_text). The words come from the layer's `direction` and `reference` in
   layers.yaml (jobs.score_words). A score layer counts only as weights.yaml says (`variant_scores`): since 2026-12-08
   the ChromBPNet set, 1 point from |log2 FC| 0.5 in any model, once (G; ../AGENTS.md "ChromBPNet counted"); the
   texts that say so come from the rules in use (`results.score_rule`: the card, the browser's (i), Help), and the
   mixer has the set's fader ('ChromBPNet, any model', `jobs.score_sets`) before one per model. What Predict shows is
   never counted.
+- Base contributions (G, 2026-12-11): each model's contribution bigWig (lib/models.yaml `contributions`, in the model
+  release's tracks/) is the Locus browser's 'Base contributions' group under the effects (browser.contrib_group),
+  fetched by the page once it has loaded (the `assay` view, `assay=contrib`; a slot in `groups`), read live like the
+  AQUA-FAANG signal on a tile grid of its own (lib.locus.contributions: each bin's highest and lowest value smoothed
+  over 10 bp, `envelope`; the bases themselves from 300 bp, `bases`, letters). A grey no-change line means the model
+  has no values there (away from its training peaks). Its tests write SYNTHETIC files where a salmobase server keeps
+  them (SNPSCORE_SALMOBASE), so that no test reads salmobase.
 - Predictions on demand (G, 2026-11-25; one button for every model, effects first: G, 2026-11-26; gill and liver, then
   brain, ovary and testis: G, 2026-11-28; the mean of each model's five fold models, the folds as dots and the mean
   as a line: G, 2026-11-29, DECISIONS #82; those in the place of the bars, a row per model under one axis, the notes

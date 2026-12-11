@@ -327,8 +327,8 @@ Decided:
   G 2026-11-30: "Replace the barplots with the dots and mean lines for the fold changes"; the notes in an (i) at the
   top, the profiles in a fold), the change in percent and log2, then the rank and how peak-like the place is; the
   text is shorter. Everywhere a ChromBPNet score shows, the size of the change comes first: the Table's
-  Scores column and the card ('↓ 14% · top 1%'), and the Locus browser's ticks, whose height is now the size of the
-  change (|log2 fold change|, square-root scaled, full at 0.5: browser.EFFECT_FULL), not the rank. Own rules can
+  Scores column and the card ('↓ 14% · top 1%'), and the Locus browser's ticks (dots since 2026-12-11, below), whose
+  height is now the size of the change (|log2 fold change|, square-root scaled: browser.EFFECT_FULL), not the rank. Own rules can
   count a score layer from a least change as well as a rank (variant_scores {percentile, min_score}).
 - Deployed as a Docker image (G, 2026-11-26: "soon, we'll only be deploying as a docker image. We should have the
   docker uploaded into the same salmobase datafiles, then salmobase can use this docker to set it up on it's server.
@@ -424,7 +424,7 @@ Decided:
   0.00031 · 13 models p < 0.01'); the card lists all 14, p < 0.01 marked and the rest pale, ahead of the Predict
   button; the Locus browser has a combined row, the strongest model at each SNP by the Table's rule, and opened, a row
   per model in three groups (G, 2026-12-08: "Make a combined track, like with the other combined tracks ... then have
-  the dropdown show all the model effects"), its ticks pale where p >= 0.01 and hollow outside the model's own training peaks (the
+  the dropdown show all the model effects"), its dots pale where p >= 0.01 and hollow outside the model's own training peaks (the
   layer's `<key>_in_peak`). A combined layer is computed by the portal, not stored; the models' training peaks are
   not tracks (AQUA-FAANG's ATAC peaks are). The other 7.7 million SNPs show 'not scored' (Predict runs any SNP).
   The release is built on Orion (its Synchrosmolt input is only there): atlantic_salmon-Ssal_v3.1-2026-12-07,
@@ -460,6 +460,19 @@ Decided:
   signal and RNA-seq). The plan, layer by layer, with who does what: docs/FSALSAL1.md; its questions for G:
   DECISIONS #87-#93. Held for the next big release (G, 2026-12-11: "We'll hold on the new genome version for the
   next big release"): 0.2.0 stays on Ssal_v3.1.
+- ChromBPNet base contributions in the Locus browser (G, 2026-12-11: "the latest chrombpnet contribution tracks are
+  ready for all models ... I want all of this latest data integrated"; "Make how it's drawn similar to the other
+  tasks, some easy to understand combined one, and expandable model specific tracks"; on the prototypes: "go with two
+  tracks, but keep the lolipop points over the barplot like plotting for the predicted allele effects"): each model's
+  contribution bigWig (DeepSHAP of the counts head, published in its release's tracks/, lib/models.yaml
+  `contributions`) is read live, as the AQUA-FAANG signal, into a group of its own under the predicted allele effects,
+  'Base contributions: ChromBPNet': a combined row stacking the tissues (each the mean of its models), and opened, a
+  row per model in its tissue's colour; the area is each bin's highest and lowest contribution, smoothed over 10 bp,
+  and from 300 bp the reference bases are letters as tall as their contribution. A model has values only around its
+  training peaks: there its no-change line takes the row's colour, elsewhere it stays grey (G asked for no colour
+  where nothing can be measured). The effects are lollipops (a dot on a stem, |log2 FC| 2 at full height, 0.5 at
+  half; dashed lines at the change the tier rules count; the alt allele's letter beside the dot from 300 bp). Shown,
+  never counted. Loaded after the page, so that it never slows the rest.
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
