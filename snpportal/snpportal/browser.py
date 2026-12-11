@@ -13,12 +13,13 @@ import math
 from html import escape
 from urllib.parse import urlencode
 
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils.safestring import mark_safe
 
 from .lib import locus as sl
+from .lib import predict as lp
 from snpscore.formats import lit
 
 from . import explore, jobs, locus, locus_svg, mytracks, palette, results
@@ -746,9 +747,8 @@ def other_group(s, ax, data):
     return group("other", "Other annotation", "", rows)
 
 
-EFFECT_FULL = 0.5  # |log2 fold change| at which an effect tick is full height (41% more or less signal), PROVISIONAL
-
-
+EFFECT_FULL = 2.0  # |log2 fold change| at a dot's full reach, square-root scaled: 0.5 is at half of it, PROVISIONAL
+CONTRIB_BASES = 300  # windows up to this wide draw each reference base as a letter as tall as its contribution
 MODEL_TISSUES = {"Ovary": "Gonad", "Testis": "Gonad", "head kidney": "HeadKidney", "embryo": "Embryo"}
 
 
@@ -759,14 +759,26 @@ def model_tissue(layer):
     return t if t in palette.TISSUES else None
 
 
-def effect_tick(ax, layer, site, signed, mid, reach, before="", after=""):
-    """(svg, pale, hollow) of one scored variant's tick in a model's row (see scores_group); before and after: hover
-    text around the model's own (the combined row names the strongest model and the others with p < 0.01)."""
+def effect_y(effect, mid, reach):
+    """Where a signed effect's dot sits: up for a rise, down for a fall, square-root scaled to EFFECT_FULL."""
+    return mid - (1 if effect > 0 else -1) * reach * min(1, (abs(effect) / EFFECT_FULL) ** 0.5)
+
+
+def effect_dot(ax, layer, site, signed, mid, reach, before="", after="", letter=False):
+    """(svg, pale, hollow) of one scored variant's dot in a model's row (see scores_group): a lollipop from the
+    no-change line, up in red where the alt allele is predicted more (ChromBPNet: more accessible), down in blue where
+    less; small, pale and without a stem where p >= 0.01; hollow outside the model's own training peaks; with letter
+    (base level) the alt allele beside it. Without a signed effect a grey dot up from the row's foot, by rank. before
+    and after: hover text around the model's own (the combined row names the strongest model and those with p < 0.01)."""
     pos, ref, alt, score, p, effect, pvalue, in_peak = site
-    h = max(2, reach * min(1, (abs(effect or 0) / EFFECT_FULL) ** 0.5)) if signed else max(2, reach * (p or 0) * 2)
     down = signed and (effect or 0) < 0
+    x = ax.x(pos - 0.5)
+    if signed:
+        y, foot = effect_y(effect or 0, mid, reach), mid
+    else:
+        foot = 2 * mid - 2
+        y = foot - max(2, (2 * mid - 6) * (p or 0))
     colour = G[700] if not effect else palette.EFFECTS["down" if down else "up"]
-    x, w = ax.x(pos - 1), max(2.2, ax.x(pos) - ax.x(pos - 1))
     change = abs(100 * (2 ** effect - 1)) if effect and layer.get("log2") else None
     tip = f"{layer['label']} {results.score_number(score)} ({ref}>{alt})" + (
         f": the alt allele is predicted {layer['down'] if down else layer['up']}"
@@ -778,18 +790,25 @@ def effect_tick(ax, layer, site, signed, mid, reach, before="", after=""):
         tip += f"; p = {results.p_text(pvalue)} against the model's shuffled null" + ("" if pale else " (p < 0.01)")
     if hollow:
         tip += "; outside the model's own training peaks"
-    paint = (f'fill="none" stroke="{colour}" stroke-width="0.9"' if hollow else f'fill="{colour}"') + (
-        ' opacity="0.35"' if pale else "")
-    y = (mid if signed else 2 * mid - 1) - (0 if down else h)
-    return (f'<rect x="{x + (0.45 if hollow else 0):.1f}" y="{y:.1f}" width="{max(1.3, w - (0.9 if hollow else 0)):.1f}" '
-            f'height="{h:.1f}" {paint}><title>{escape(before + tip + after)}</title></rect>', pale, hollow)
+    r = 1.7 if pale else 2.8
+    stem = "" if pale else f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{foot}" y2="{y:.1f}" stroke="{colour}" stroke-width="1"/>'
+    dot = (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{"#FFFFFF" if hollow else colour}" '
+           f'stroke="{colour if hollow else "#FFFFFF"}" stroke-width="{1.1 if hollow else 0.8}"/>')
+    label = locus_svg._t(x + r + 1.5, y + 3.5, alt, TEXT, palette.BASES[alt], weight="600") if letter and alt in palette.BASES else ""
+    fade = ' opacity="0.45"' if pale else ""
+    return f'<g{fade}><title>{escape(before + tip + after)}</title>{stem}{dot}{label}</g>', pale, hollow
 
 
-def combined_effects(ax, models, signed, mid, reach):
-    """(svg body, pale, hollow) of a set's combined row: at each variant the strongest model's tick, by the Table's rule
+def dots(found):
+    """The dots of a row in drawing order: the pale ones (p >= 0.01) first, under those that pass."""
+    return [svg for svg, pale, _ in sorted(found, key=lambda d: not d[1])]
+
+
+def combined_effects(ax, models, signed, mid, reach, letter=False):
+    """([(svg, pale, hollow)] of a set's combined row: at each variant the strongest model's dot, by the Table's rule
     (results.strongest: the largest change among the models with p < 0.01, else the largest), its hover text naming
     the models with p < 0.01 (G, 2026-12-08: "a combined track, like with the other combined tracks")."""
-    at, body, pales, hollows = {}, [], False, False
+    at, found = {}, []
     for layer in models:
         for site in layer["sites"]:
             at.setdefault(site[:3], []).append({"layer": layer, "site": site, "score": site[3], "effect": site[5],
@@ -802,42 +821,53 @@ def combined_effects(ax, models, signed, mid, reach):
         before = f"The strongest of {len(scores)} models{' with p < 0.01' if results.significant(best) else ''}: "
         after = ("; p < 0.01 in " + (f"{len(sig)} models: " if len(sig) > 1 else "")
                  + ", ".join(f"{x['short']} {' '.join(results.change(x)[:2])}" for x in sig)) if sig else "; no model p < 0.01"
-        svg, pale, hollow = effect_tick(ax, best["layer"], best["site"], signed, mid, reach, before, after)
-        body.append(svg)
-        pales, hollows = pales or pale, hollows or hollow
-    return body, pales, hollows
+        found.append(effect_dot(ax, best["layer"], best["site"], signed, mid, reach, before, after, letter))
+    return found
+
+
+def counted_change(name):
+    """The least change (|log2 FC|) by which the tier rules in use count a score layer or set, or None when they
+    count it by rank only or not at all."""
+    w = jobs.weights()
+    rule = (w.get("variant_scores") or {}).get(name)
+    return rule.get("min_score") if (w.get("weights") or {}).get(name) and isinstance(rule, dict) else None
+
+
+def guides(least, mid, reach):
+    """Faint dashed lines at the change the tiers count, each way from the no-change line."""
+    d = reach * min(1, (least / EFFECT_FULL) ** 0.5)
+    return "".join(f'<line x1="{-W}" x2="{2 * W}" y1="{mid + k * d:.1f}" y2="{mid + k * d:.1f}" stroke="{G[300]}" '
+                   f'stroke-width="0.6" stroke-dasharray="2 3"/>' for k in (-1, 1))
 
 
 def scores_group(s, ax, data, open_=()):
     """Predicted allele effects: one row per score model of the release (locus.score_rows: a layer of its own, or each
-    model of a set such as the 14 ChromBPNet models), one tick per scored variant in the window. Where the model has the
-    signed effect of the alt allele, the tick points up in red when its prediction rises with it (ChromBPNet: more
-    accessible) and down in blue when it falls, as the scorer's own browser track colours them, and its height is the
+    model of a set such as the 14 ChromBPNet models), one dot per scored variant in the window (effect_dot). Where the
+    model has the signed effect of the alt allele, a lollipop up in red when its prediction rises with it (ChromBPNet:
+    more accessible) and down in blue when it falls, as the scorer's own browser track colours them, its height the
     effect's size (G, 2026-11-26: "make it obvious the size difference in the atac peak, not just p-value significance
-    of it"): square-root scaled, full from EFFECT_FULL. Without a signed effect it is a grey tick up, its height the
-    score's rank. With p-values (G, 2026-12-07): a tick in full colour where p < 0.01 against the model's shuffled null,
-    pale above it; hollow where the variant lies outside the model's own training peaks. A set's models (G, 2026-12-08)
-    are one combined row, the strongest model at each variant (combined_effects), and open, a row each in their groups
-    (tissues, head kidney, embryo stages) under thin lines. None in a release without score models."""
-    mid, reach = 17, 15
+    of it"; lollipops, G 2026-12-11): square-root scaled, full from EFFECT_FULL. Without a signed effect a grey dot,
+    its height the score's rank. With p-values (G, 2026-12-07): a dot in full colour where p < 0.01 against the model's
+    shuffled null, small and pale above it; hollow where the variant lies outside the model's own training peaks. A
+    set's models (G, 2026-12-08) are one combined row, the strongest model at each variant (combined_effects), with
+    dashed lines at the change the tiers count, and open, a row each in their groups (tissues, head kidney, embryo
+    stages) under thin lines. None in a release without score models."""
     layers = list((data.get("scores") or {}).values())
     if not layers:
         return None
+    letter = width(s) <= CONTRIB_BASES
     rows, more, legend, pales, hollows = [], [], [], False, False
 
-    def line(signed):  # the no-change line of a signed row
+    def line(signed, mid):  # the no-change line of a signed row
         return [f'<line x1="{-W}" x2="{2 * W}" y1="{mid}" y2="{mid}" stroke="{G[300]}" stroke-width="0.6"/>'] if signed else []
+    mid, reach = 18, 15
     for layer in layers:
         signed = any(site[5] is not None for site in layer["sites"])
-        ticks = line(signed)
-        for site in layer["sites"]:
-            svg, pale, hollow = effect_tick(ax, layer, site, signed, mid, reach)
-            ticks.append(svg)
-            pales, hollows = pales or pale, hollows or hollow
-        if not layer["sites"]:
-            ticks.append(empty(4, mid - 4))
+        found = [effect_dot(ax, layer, site, signed, mid, reach, letter=letter) for site in layer["sites"]]
+        pales, hollows = pales or any(x[1] for x in found), hollows or any(x[2] for x in found)
+        body = line(signed, mid) + (dots(found) if found else [empty(4, mid - 4)])
         grouped = bool(layer.get("group"))
-        r = row(layer["short"] if grouped else layer["label"], trk(2 * mid, "".join(ticks)),
+        r = row(layer["short"] if grouped else layer["label"], trk(2 * mid, "".join(body)),
                 tissue=model_tissue(layer) if grouped else None,
                 title=f"{layer['label']}: the model's prediction for each variant it scored; height = the size of the change")
         r["kin"] = layer.get("group")
@@ -846,22 +876,197 @@ def scores_group(s, ax, data, open_=()):
             legend = [("sp-effect-up", f"up: alt allele {layer['up']}"), ("sp-effect-down", f"down: alt allele {layer['down']}")]
     models = [x for x in layers if x.get("group")]
     family = next((v["label"][:-len(v["short"])].strip() for v in models), "")
+    note = "dot height: the size of the predicted change" if legend else "dot height: rank"
     if models:
         signed = any(site[5] is not None for x in models for site in x["sites"])
-        body, pale, hollow = combined_effects(ax, models, signed, mid, reach)
-        rows.insert(0, row("Combined", trk(2 * mid, "".join(line(signed) + (body or [empty(4, mid - 4)]))), "the strongest model",
+        mid, reach = 22, 19
+        found = combined_effects(ax, models, signed, mid, reach, letter)
+        least = counted_change(models[0].get("layer")) if signed else None
+        body = line(signed, mid) + ([guides(least, mid, reach)] if least else []) + (dots(found) or [empty(4, mid - 4)])
+        rows.insert(0, row("Combined", trk(2 * mid, "".join(body)), "the strongest model",
                            title=f"{family or 'The models'}: at each variant the largest predicted change among the {len(models)} "
                                  "models, among those with p < 0.01 when any reach it (as the Table's ChromBPNet column); every "
                                  "model a row of its own when open"))
         more = separated(more, "kin")  # thin lines between the groups of models
-    legend += ([("sp-effect-up sp-effect-pale", "pale: p ≥ 0.01")] if pales else []) + (
+        if least:
+            note += f" · dashed: a change of {least:g} (log2), which the tiers count"
+    legend += ([("sp-effect-up sp-effect-pale", "small and pale: p ≥ 0.01")] if pales else []) + (
         [("sp-effect-hollow", "hollow: outside the model's peaks")] if hollows else [])
-    return group("scores", "Predicted allele effects" + (f": {family}" if family else ""),
-                 "height = the size of the predicted change" if legend else "height = rank", rows, more=more,
+    return group("scores", "Predicted allele effects" + (f": {family}" if family else ""), note, rows, more=more,
                  more_label=f"{len(more)} models" if more else "", open_=open_, legend=legend,
                  about="Sequence-model predictions for the variants each model scored (the release's score layers); "
                        + "; ".join(sorted({results.score_rule(jobs.weights(), m["layer"] if m["group"] else m["name"])
                                            for m in jobs.score_models() if m["name"] in (data.get("scores") or {})})))
+
+
+# ---- base contributions ----
+
+NO_VALUES = "grey line: no values (away from the model's peaks)"
+
+
+def contrib_models():
+    """[(score model, its contribution bigWig's URL)] of the release's sets of models (jobs.score_models) whose
+    lib/models.yaml entry names a contribution track, in the models' order."""
+    tracks = {m["name"]: m["url"] + m["contributions"] for m in lp.models(jobs.release_info().get("assembly", ""))
+              if m.get("contributions")}
+    return [(m, tracks[m["name"]]) for m in jobs.score_models() if m.get("group") and m["name"] in tracks]
+
+
+def runs(flags):
+    """[(first, last)] of the index runs where flags are true."""
+    out, first = [], None
+    for i, c in enumerate(list(flags) + [False]):
+        if c and first is None:
+            first = i
+        elif not c and first is not None:
+            out.append((first, i - 1))
+            first = None
+    return out
+
+
+def baseline(xs, measured, mid, colour):
+    """The no-change line: grey across the row, in the row's colour where the model has values, so that a grey line
+    reads 'no values', not 'contributes nothing'."""
+    half = (xs[1] - xs[0]) / 2 if len(xs) > 1 else 1
+    return (f'<line x1="{-W}" x2="{2 * W}" y1="{mid}" y2="{mid}" stroke="{G[300]}" stroke-width="0.8"/>'
+            + "".join(f'<line x1="{xs[a] - half:.1f}" x2="{xs[b] + half:.1f}" y1="{mid}" y2="{mid}" stroke="{colour}"/>'
+                      for a, b in runs(measured)))
+
+
+def envelope_area(xs, env, mid, reach, scale, fill, opacity):
+    """A model's highest contributions up from the line and its lowest down, one shape per stretch with values."""
+    out = []
+    for a, b in runs([v is not None for v in env]):
+        sx, seg = xs[a:b + 1], env[a:b + 1]
+        out.append(polygon(sx, [mid - reach * min(1, h / scale) for h, _ in seg],
+                           [mid - reach * max(-1, x / scale) for _, x in seg], fill, opacity))
+    return "".join(out)
+
+
+def letters(s, ax, values, mid, reach, scale, where=""):
+    """The reference bases as letters as tall as their contribution: standing on the line where the base raises the
+    prediction, hanging from it where it lowers it; none where there is no value."""
+    seq = locus.reference(s["chrom"], s["start"], s["end"])
+    cw = ax.x(s["start"] + 1) - ax.x(s["start"])
+    out = []
+    for i, (b, v) in enumerate(zip(seq, values)):
+        h = reach * min(1, abs(v) / scale) if v is not None else 0
+        if b not in palette.BASES or h < 0.6:
+            continue
+        tip = f"{b} at {s['chrom']}:{s['start'] + i + 1:,}{where}: {v:+.3f}"
+        out.append(f'<g><title>{escape(tip)}</title>{locus_svg._letter(b, ax.x(s["start"] + i) + 0.06 * cw, mid if v > 0 else mid + h, 0.88 * cw, h)}</g>')
+    return "".join(out)
+
+
+def contrib_group(s, open_):
+    """Base contributions: ChromBPNet (G, 2026-12-11: "go with two tracks", under the predicted allele effects): how much
+    each reference base adds to (up) or takes from (down) the accessibility a model predicts, the DeepSHAP scores of its
+    counts head published with each model (lib/models.yaml `contributions`). A combined row stacks the tissues (each the
+    mean of its models with values there), as the ATAC-seq combined track, and open, a row per model in its tissue's
+    colour. Wider windows draw each bin's highest and lowest smoothed value (lib.locus.contributions), windows of
+    CONTRIB_BASES or less each base as a letter as tall as its contribution. A model has values only near its training
+    peaks (the 2,114 bp around each summit that it was explained on): there the no-change line takes the row's colour,
+    elsewhere it stays grey. Loaded after the page (the view `assay`, name 'contrib'), the window and its margin as the
+    other tracks draw them. None without models with contribution tracks."""
+    found = contrib_models()
+    if not found:
+        return None
+    title = "Base contributions: " + next((m["label"][:-len(m["short"])].strip() for m, _ in found), "")
+    about = ("DeepSHAP base contributions of each ChromBPNet model's counts head (how much each reference base adds to "
+             "the predicted accessibility), read live from the model releases on salmobase; a model has values only "
+             "around its training peaks")
+    if width(s) > sl.MAX_SIGNAL:
+        return group("contrib", title, "", [row("", plain(14, locus_svg._t(4, 11, f"zoom in to {sl.MAX_SIGNAL // 1000} kb or "
+                                                                            "less to see base contributions", TEXT, G[700])))])
+    v, ax = drawn(s)
+    tissue = {m["name"]: model_tissue(m) for m, _ in found}
+    tissues = [t for t in TISSUE_ORDER if t in tissue.values()]
+    deadline = float(jobs.setting("SNPPORTAL_ASSAY_DEADLINE", 15.0))
+    per_base = width(s) <= CONTRIB_BASES
+    if per_base:
+        got = sl.bases([{"url": u} for _, u in found], v["chrom"], v["start"], v["end"], deadline)
+        xs = [ax.x(v["start"] + i + 0.5) for i in range(v["end"] - v["start"])]
+        env = {m["name"]: [None if x is None else (max(0, x), min(0, x)) for x in vals]
+               for (m, _), vals in zip(found, got) if vals is not None}
+        raw = {m["name"]: vals for (m, _), vals in zip(found, got) if vals is not None}
+    else:
+        read = sl.contributions([{"url": u} for _, u in found], v["chrom"], v["start"], v["end"],
+                                locus.tile_cache(read_only=bool(s["key"])),
+                                f"snpportal:{(jobs.release_info().get('sha256') or 'release')[:12]}", deadline)
+        n = max((len(x) for x in read["values"] if x), default=0)
+        xs = [ax.x(read["start"] + (i + 0.5) * read["rung"]) for i in range(n)]
+        env = {m["name"]: vals for (m, _), vals in zip(found, read["values"]) if vals is not None}
+    failed = len(found) - len(env)
+    inside = [i for i, x in enumerate(xs) if 0 <= x <= W]  # scales come from the window, not its margin
+
+    def top(vals):
+        return max([max(vals[i][0], -vals[i][1]) for i in inside if vals[i] is not None] + [1e-9])
+    scales = {k: top(e) for k, e in env.items()}
+    shared = max(scales.values(), default=1e-9)
+
+    # the combined row: each tissue the mean of its models with values in the bin, stacked up and down
+    mid, reach = 28, 25
+    means = {}
+    for t in tissues:
+        vs = [env[m["name"]] for m, _ in found if tissue[m["name"]] == t and m["name"] in env]
+        if vs:
+            means[t] = []
+            for i in range(len(xs)):
+                there = [x[i] for x in vs if x[i] is not None]
+                means[t].append((sum(h for h, _ in there) / len(there), sum(x for _, x in there) / len(there)) if there else (0.0, 0.0))
+    anywhere = [any(e[i] is not None for e in env.values()) for i in range(len(xs))]
+    body = [baseline(xs, anywhere, mid, G[700])]
+    if per_base:  # each base: the tissues' means summed
+        net = []
+        for i in range(len(xs)):
+            parts = []
+            for t in tissues:
+                there = [raw[k][i] for k in raw if tissue[k] == t and raw[k][i] is not None]
+                if there:
+                    parts.append(sum(there) / len(there))
+            net.append(sum(parts) if parts else None)
+        body.append(letters(v, ax, net, mid, reach, max([abs(net[i]) for i in inside if net[i] is not None] + [1e-9]),
+                            ", the tissues' means summed"))
+    else:
+        most = max([max(sum(means[t][i][0] for t in means), -sum(means[t][i][1] for t in means)) for i in inside] + [1e-9])
+        for part in (0, 1):  # the highest values stacked up, the lowest down
+            base = [0.0] * len(xs)
+            for t in means:
+                ends = [b + means[t][i][part] for i, b in enumerate(base)]
+                ys = [mid - reach * max(-1, min(1, x / most)) for x in ends]
+                bs = [mid - reach * max(-1, min(1, x / most)) for x in base]
+                n = sum(1 for m, _ in found if tissue[m["name"]] == t)
+                body.append(f'<g><title>{TISSUE_NAMES.get(t, t)}: the base contributions of its {n} model{"s" * (n > 1)} '
+                            f'(their mean)</title>{polygon(xs, ys, bs, palette.TISSUES.get(t, G[700]), 0.7)}</g>')
+                base = ends
+    rows = [row("Combined", trk(2 * mid, "".join(body)), "by tissue",
+                title=f"The base contributions of the {len(found)} models stacked by tissue (each tissue the mean of its models)")]
+
+    # a row per model, on its own scale (at most 4 times the largest model's, so that a model without a peak here
+    # does not blow its noise up)
+    mid, reach = 18, 16
+    more = []
+    for m, _ in found:
+        k, colour = m["name"], palette.TISSUES.get(tissue[m["name"]], G[700])
+        parts = [baseline(xs, [x is not None for x in env[k]] if k in env else [], mid, colour)]
+        scale = max(scales.get(k, 1e-9), shared / 4)
+        if k not in env:
+            parts.append(locus_svg._t(4, mid - 4, "did not load", TEXT, G[700]))
+        elif per_base:
+            parts.append(letters(v, ax, raw[k], mid, reach, scale, f" in {m['short']}"))
+        else:
+            parts.append(f'<g><title>{escape(m["label"])}: how much each base adds to (up) or takes from (down) the predicted '
+                         f'accessibility</title>{envelope_area(xs, env[k], mid, reach, scale, colour, 0.6)}</g>')
+        r = row(m["short"], trk(2 * mid, "".join(parts)), tissue=tissue[k], title=f"{m['label']}: base contributions")
+        r["kin"] = m.get("group")
+        more.append(r)
+    what = ("letters: each reference base as tall as its contribution" if per_base
+            else "area: what each base adds to (up) or takes from (down) the predicted accessibility")
+    note = f"{what} · {NO_VALUES}" + (f" · {failed} of {len(found)} files did not load in time" if failed else "")
+    g = group("contrib", title, note, rows, more=separated(more, "kin"), more_label=f"{len(more)} models", open_=open_,
+              legend=[(f"sp-tissue-{t} sp-tbg", TISSUE_NAMES.get(t, t)) for t in tissues], about=about)
+    g["failed"] = failed
+    return g
 
 
 # ---- the page ----
@@ -888,17 +1093,10 @@ def context(request, s, layout):
     prefix = f"snpportal:{(info.get('sha256') or 'release')[:12]}"
     deadline = float(jobs.setting("SNPPORTAL_SIGNAL_DEADLINE", 4.0))
     notes = []
-    proto = request.GET.get("proto")  # PROTOTYPE (2026-12-11): ChromBPNet contributions, for G to review
-    if proto == "2":  # two groups: the effects as they are, the contributions under them
-        from .proto_chrombpnet import chrombpnet_group
-        effects = [scores_group(v, ax, data, open_), chrombpnet_group(v, ax, data, open_, effects=False)]
-    elif proto:  # one group: the contributions and the effects joined
-        from .proto_chrombpnet import chrombpnet_group
-        effects = [chrombpnet_group(v, ax, data, open_)]
-    else:
-        effects = [scores_group(v, ax, data, open_)]
+    contrib = {"slot": f"{reverse('snpportal:locus_assay')}?{query(s, open_)}&assay=contrib",
+               "title": "Base contributions"} if contrib_models() else None  # loaded after the page (contrib_group)
     groups = [tracks_group(request, v, ax), genes_group(request, v, ax, data, open_), public_group(v, ax, data, open_),
-              *effects,
+              scores_group(v, ax, data, open_), contrib,
               peaks_group(v, ax, data, cfg, prefix, deadline, open_, notes),
               hmm_group(v, ax, data, cfg, prefix, deadline, open_, notes)]
     synthetic = bool(info.get("synthetic")) or any(locus.synthetic_track(t) for t in (cfg or {}).get("tracks", []))
@@ -937,14 +1135,17 @@ def page(request):
 
 @private
 def assay(request):
-    """/snp/locus/assay/?<view>&assay=RNA: one functional assay's group, for the opened section to fetch."""
+    """/snp/locus/assay/?<view>&assay=RNA: one functional assay's group, for the opened section to fetch; assay=contrib:
+    the models' base contributions, which the page fetches as soon as it has loaded."""
     name = request.GET.get("assay")
-    if name not in ASSAYS:
+    if name not in ASSAYS and name != "contrib":
         return HttpResponseBadRequest("unknown assay")
     s = locus.view_state(request)
     if not s["chrom"] or s["too_wide"]:
         return HttpResponseBadRequest("no region")
-    g = assay_group(s, name, opened(request))
+    g = contrib_group(s, opened(request)) if name == "contrib" else assay_group(s, name, opened(request))
+    if g is None:
+        return HttpResponse("")
     if g.get("failed") and not request.GET.get("retry"):  # e.g. a cold start: what did load is cached, so one more try reads the rest
         g["retry"] = f"{request.path}?{request.GET.urlencode()}&retry=1"
     return render(request, "snpportal/_browser_group.html", {"g": g})

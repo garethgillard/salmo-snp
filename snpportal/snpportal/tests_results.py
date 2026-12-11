@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import shutil
+import sys
 import tempfile
 import time
 import uuid
@@ -21,8 +22,10 @@ from django.urls import reverse
 
 import snpdata
 import snpscore
+from snpscore import bbi
 
 from . import figures, jobs, palette, results
+from .lib import predict as lp
 
 SNPSCORE = Path(__file__).resolve().parents[2] / "snpscore"
 DATA = SNPSCORE.parent / "snpdata"  # layers.yaml, the fixture, prep/, the catalogue, data/ and release/
@@ -657,11 +660,33 @@ class VariantScoreTest(SimpleTestCase):  # I15: a SYNTHETIC per-variant score la
                     self.assertIn("The strongest of 14 models with p &lt; 0.01: ChromBPNet Late somitogenesis 0.74 (T&gt;C)", browser)
                     self.assertIn("; p &lt; 0.01 in 13 models: Ovary ↓ 33%", browser)
                     self.assertNotIn("scored variant", browser)  # G: no count under the rows
-                    self.assertIn("pale: p ≥ 0.01", browser)  # brain's tick at the SNP
+                    self.assertIn("pale: p ≥ 0.01", browser)  # brain's dot at the SNP
+                    self.assertIn("dashed: a change of 0.5 (log2), which the tiers count", browser)  # the rules in use
                     self.assertIn("ChromBPNet Late somitogenesis 0.74 (T&gt;C): the alt allele is predicted less accessible, 40% less", browser)
                     self.assertIn('<section class="sp-grp" id="g-scores"', browser)
                     self.assertIn('sp-tissue-Gonad" aria-hidden="true"></i><span class="sp-trk-name">Ovary', browser)  # its tissue's colour
                     opened = self.client.get(reverse("snpportal:locus"), {"r": "25:28603041-28613041", "open": "scores"}).content.decode()
                     self.assertIn('<section class="sp-grp open" id="g-scores"', opened)  # a link (or a move) keeps the models open
+                    # the models' base contributions (G, 2026-12-11), fetched once the page has loaded, here from SYNTHETIC
+                    # files where a salmobase server keeps them (SNPSCORE_SALMOBASE), so that no test reads salmobase
+                    self.assertIn("assay=contrib", browser.split('id="g-scores"')[1].split("</section>")[1])
+                    sys.path.insert(0, str(SNPSCORE / "tests"))
+                    from bbi_writer import write_bigwig
+                    for m in lp.models("Ssal_v3.1"):
+                        path = tmp / "share" / (m["url"] + m["contributions"])[len(bbi.SALMOBASE):]
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        bump = 0.5 if m["name"] == "chrombpnet_gill" else 0.1
+                        write_bigwig(path, {"25": 54_385_492}, [("25", q, q + 1, bump if q in range(28_608_000, 28_608_020) else
+                                                                -0.01) for q in range(28_607_000, 28_609_114)], reduction=16)
+                    with mock.patch.dict(os.environ, {"SNPSCORE_SALMOBASE": str(tmp / "share")}):
+                        group = self.client.get(reverse("snpportal:locus_assay"),
+                                                {"r": "25:28603041-28613041", "assay": "contrib", "open": "contrib"}).content.decode()
+                    self.assertIn('<section class="sp-grp open" id="g-contrib"', group)
+                    self.assertIn("Base contributions: ChromBPNet", group)
+                    self.assertIn(">14 models</span>", group)
+                    self.assertIn("grey line: no values (away from the model's peaks)", group)  # values only near 28,608,000
+                    self.assertIn('<span class="sp-trk-name">Gill', group)
+                    self.assertNotIn("did not load", group)
+                    self.assertIn(f'fill="{palette.TISSUES["Gill"]}"', group)  # the gill row's area, in its tissue's colour
                 finally:
                     logging.disable(logging.NOTSET)

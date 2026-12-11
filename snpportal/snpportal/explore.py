@@ -648,10 +648,11 @@ TOUR = [  # One slide each, in the order of an analysis (G, 2026-12-01: "easy to
               "height": 1000, "click": ["tr[data-card]:nth-child(1) a.sp-snp"], "wait": ["#card-body #cs-predict"],
               "fold": ["#cs-locus", "#cs-motif"], "crop": ["th.sp-col-scores", "tr[data-card]:nth-child(1)", ".sp-card-bar", "#predict-all"]}},
     {"slug": "locus", "title": "Explore a locus",
-     "text": "The locus browser lines up genes, public SNPs, TF motif changes, predicted allele effects, regulatory elements, "
-             "chromatin states and live RNA, ATAC and ChIP data from salmobase. Open it from a card, or for any region from the top bar.",
+     "text": "The locus browser lines up genes, public SNPs, TF motif changes, predicted allele effects and the bases the models "
+             "read, regulatory elements, chromatin states and live RNA, ATAC and ChIP data from salmobase. Open it from a card, or "
+             "for any region from the top bar.",
      "alt": "Locus browser at vgll3 on chromosome 25: genes and published SNPs, public SNPs, TF motif changes, predicted "
-            "allele effects, regulatory elements, chromatin states and the functional assays.",
+            "allele effects, the models' base contributions, regulatory elements, chromatin states and the functional assays.",
      "callouts": [("Zoom and move: drag the ruler or the tracks", ".sp-trk-ruler"),
                   ("Genes, published loci and variants", "#g-genes"),
                   ("Open a group: one track per condition", "#g-hmm .sp-tog"),

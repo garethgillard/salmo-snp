@@ -123,15 +123,23 @@
     <li><strong>The size</strong>: the predicted change of the signal with the alt allele, in percent and as a log2
       fold change, the mean of each model's five fold models; 'top 1%' ranks it among 100,000 random public SNPs.</li>
     <li><strong>The p-value</strong>: against each model's null of 1,000,000 dinucleotide-shuffled variants (the
-      geometric mean of its five folds'). p &lt; 0.01, the cut-off of ChromBPNet's variant study, is marked; rows and
-      ticks above it are pale.</li>
-    <li><strong>The direction</strong>: an arrow in the Table and on the card, a tick up in red or down in blue in the
-      Locus browser: the alt allele predicted more or less accessible. A tick is hollow where the SNP lies outside that
-      model's own training peaks, where its predictions mean less.</li>
+      geometric mean of its five folds'). p &lt; 0.01, the cut-off of ChromBPNet's variant study, is marked; rows
+      above it are pale, and the Locus browser's dots small and pale.</li>
+    <li><strong>The direction</strong>: an arrow in the Table and on the card, a dot on a stem up in red or down in
+      blue in the Locus browser, as high as the change (dashed lines mark the change the score counts): the alt allele
+      predicted more or less accessible. A dot is hollow where the SNP lies outside that model's own training peaks,
+      where its predictions mean less.</li>
+    <li><strong>Base contributions</strong>: under the effects, the Locus browser shows how much each reference base
+      adds to (up) or takes from (down) the accessibility a model predicts, the DeepSHAP scores of its counts head
+      published with each model. The bumps are what the model reads as motifs; a SNP that changes one is where the
+      large effects come from. A combined row stacks the tissues, each model has a row when opened, and from 300 bp
+      the bases are letters as tall as their contribution. A model has values only around its training peaks (about
+      1 kb either side of each summit): a grey line there means no values, not no contribution. Shown, never
+      counted.</li>
     <li><strong>Where to see them</strong>: the Table's ChromBPNet column names the largest change among the models
       with p &lt; 0.01 and how many reach it, sorts by that change and filters by model, change, p-value and direction;
       the SNP card lists all 14; the Locus browser has a combined row, the strongest model at each SNP, and opened, a
-      row per model.</li>
+      row per model, and its base contributions under them.</li>
     {% for label, k, rule in effects %}<li><strong>In the score</strong> ({{ label }}): {{ rule }}. The test behind it
       is on <a href="{% url 'snpportal:scoring' %}#ev-chrombpnet">Why these weights</a>; Weights (the tier rules
       mixer) changes the size, adds a rank, or counts one model alone.</li>{% endfor %}
