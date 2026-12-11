@@ -44,7 +44,7 @@ ASSAYS = {"RNA": ("RNA-seq", "expression; + strand up, &#8722; down; conditions 
           "H3K4me1": ("ChIP-seq H3K4me1", "enhancers, active and primed"), "H3K27me3": ("ChIP-seq H3K27me3", "polycomb repression"),
           "CTCF": ("ChIP-seq CTCF", "insulators")}
 SKIP_TISSUES = {"Sperm"}  # sperm ChIP is left out (salmobase answers 403 for its files)
-GROUPS = ("genes", "public", "scores", "peaks", "hmm", "assays", *ASSAYS)  # the groups ?open= may list
+GROUPS = ("genes", "public", "scores", "contrib", "peaks", "hmm", "assays", *ASSAYS)  # the groups ?open= may list
 NCBI_GENE = locus.NCBI_GENE
 ISOFORM_ROWS = 40  # rows of the expanded isoform tracks before '+N more transcripts: zoom in'
 EMPTY = locus_svg.EMPTY  # what every empty lane says
@@ -888,8 +888,17 @@ def context(request, s, layout):
     prefix = f"snpportal:{(info.get('sha256') or 'release')[:12]}"
     deadline = float(jobs.setting("SNPPORTAL_SIGNAL_DEADLINE", 4.0))
     notes = []
+    proto = request.GET.get("proto")  # PROTOTYPE (2026-12-11): ChromBPNet contributions, for G to review
+    if proto == "2":  # two groups: the effects as they are, the contributions under them
+        from .proto_chrombpnet import chrombpnet_group
+        effects = [scores_group(v, ax, data, open_), chrombpnet_group(v, ax, data, open_, effects=False)]
+    elif proto:  # one group: the contributions and the effects joined
+        from .proto_chrombpnet import chrombpnet_group
+        effects = [chrombpnet_group(v, ax, data, open_)]
+    else:
+        effects = [scores_group(v, ax, data, open_)]
     groups = [tracks_group(request, v, ax), genes_group(request, v, ax, data, open_), public_group(v, ax, data, open_),
-              scores_group(v, ax, data, open_),
+              *effects,
               peaks_group(v, ax, data, cfg, prefix, deadline, open_, notes),
               hmm_group(v, ax, data, cfg, prefix, deadline, open_, notes)]
     synthetic = bool(info.get("synthetic")) or any(locus.synthetic_track(t) for t in (cfg or {}).get("tracks", []))
