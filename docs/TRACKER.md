@@ -6,16 +6,17 @@ Specs: [ROADMAP.md](ROADMAP.md). Questions only G can answer: [DECISIONS.md](DEC
 Background and reasoning: the plan doc "Functional SNP portal plan for salmon breeding".
 
 ## Where things stand (2026-12-11)
-- **2026-12-11: salmo-snp 0.2.0 released, with its pools.**
+- **2026-12-11: salmo-snp 0.2.0 released and live on the test server; 0.2.0 is done** (G: "We're now done on
+  version 0.2.0").
   - G pushed the tag v0.2.0. The release workflow made the GitHub Release (the wheels, the image file,
     compose.salmobase.yml, smoke.sh) and pushed the image to ghcr.io, public from the start.
   - The Orion chat rebuilt both public pools with 0.2.0 and published them. Both fit 0.2.0; salmon's tiers are
     34,373 / 172,721 / 662,222 / 2,567,355 sites, and trout's are unchanged.
-  - https://test.salmobase.org/snp/ runs 0.1.0; https://salmobase.org/snp/ is not served yet.
-  - Left (G: "Only thing left would be for salmobase dev to pull the new docker image"): salmobase's developer
-    updates the test server to 0.2.0 (docs/SALMOBASE.md "Update to a new version"). The test server's datafiles
-    folder is its own copy: it holds the releases of 2026-11-26 without pools. Release 2026-12-07 and both pools
-    go there first, as 0.2.0 does not start without its release. Then salmobase.org, when G says.
+  - That evening 0.2.0 replaced 0.1.0 on https://test.salmobase.org/snp/ (G: "Done. Latest release is live"). The
+    test server's datafiles folder is its own copy, so release 2026-12-07 and both pools went there first, as 0.2.0
+    does not start without its release. Its health page: release 2026-12-07, the pool fits, 14 models; its Help
+    shows salmo-snp@v0.2.0.
+  - https://salmobase.org/snp/ is not served yet: the portal goes there when G says (docs/SALMOBASE.md).
 - **2026-12-11: the CLA check, blocked by GitHub's new default** (every `cla` run since 2026-12-07 ended in
   `startup_failure`, with no job; 24 runs, all on pull requests #53-#62 from this repository's own branch, so no
   outside contribution went unchecked): since 2026-12-02 GitHub blocks `pull_request_target` in public repositories
@@ -31,10 +32,10 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
     the image file, compose.salmobase.yml and smoke.sh to the GitHub Release;
   - deploy/publish_image.sh is removed;
   - the README and Help's Run it locally say how to install with Python or Docker (DECISIONS #95).
-  Next, each when G says:
+  Next, each when G says (done the same day, above):
   1. G pushes the tag v0.2.0 (and makes the ghcr.io package public, if it is private after the first push);
   2. the Orion chat rebuilds and publishes both pools with 0.2.0 and installs the image on salmobase (docs/ORION.md
-     "The next build").
+     "salmo-snp 0.2.0 on salmobase").
 - **2026-12-11: salmo-snp 0.2.0, the next build** (G: "the latest chromnpnet contribution tracks are ready for all
   models ... I want all of this latest data integrated into a salmo-snp build and realize. A docker image but don't
   need the nrec server anymore"): no new data release (atlantic_salmon-Ssal_v3.1-2026-12-07 and
@@ -94,8 +95,8 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
   **The GitHub Release v0.1.0 exists since 2026-11-30** (the release workflow, run 46427524237: the checks, the three
   wheels and constraints.txt, and `salmo-snp-0.1.0.docker.tar.gz`, 133 MB, sha256 94d1706c581d...). Checked from a
   cloud session: it downloads from the release's address, matches its sha256, loads, ships the nine models, and passes
-  the smoke test. It was never published in salmobase's datafiles. It runs on the test server (test.salmobase.org,
-  seen 2026-12-11), which is updated to 0.2.0 from ghcr.io (2026-12-11, above).
+  the smoke test. It was never published in salmobase's datafiles. It ran on the test server (test.salmobase.org)
+  until 0.2.0 replaced it there on 2026-12-11 (above).
   **On the NREC demo since 2026-11-30** (G: "You may deploy to NREC at the same time"; main 252a4b0, PR #50): health
   ok (both species, genome local, the pool fits, the nine models with their packages), Known loci scored for salmon
   (34 s) and trout (14 s); vgll3 Met54Thr predicted on the server by the six published models (the first time 2 min,
@@ -347,7 +348,8 @@ the week's changes).
 The Docker image as the deployed unit (G, 2026-11-26): built for each vX.Y.Z tag (release workflow). Since 0.2.0 (G,
 2026-12-11) it is pushed to ghcr.io and attached to the GitHub Release, not published in salmobase's datafiles. It
 is pulled by salmobase's server and by users' own Docker installs (`salmo-snp-server local`; the README's "With
-Docker"). Still to do: 0.2.0 on the test server (it runs 0.1.0) and the first install on salmobase.org.
+Docker"). 0.2.0 runs on salmobase's test server since 2026-12-11; still to do: the first install on salmobase.org,
+when G says.
 
 Builds, tests and deploys (G, 2026-11-25: faster and simpler for the next releases; builds in the Orion chat from the
 plan in [ORION.md](ORION.md), the data synced to salmobase, the app to move there from NREC):

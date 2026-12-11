@@ -7,22 +7,22 @@ Django, and the server's datafiles folder made from the published releases and m
 [../AGENTS.md](../AGENTS.md) first: its rules apply here too. Keep this file up to date as the work goes on.
 
 **Where it stands (2026-12-11):**
-- The test server runs 0.1.0 at https://test.salmobase.org/snp/. Its health page that day showed release
-  `atlantic_salmon-Ssal_v3.1-2026-11-26`, nine models and no pool that fits.
-- https://salmobase.org/snp/ answers 404: the live site has neither the Apache block nor the portal.
-- 0.2.0 is released: the image is on ghcr.io and public, and the pools that fit it are published.
-- The test server has a datafiles folder of its own, not salmobase.org's (as seen from outside, 2026-12-11).
-  - It holds the two releases of 2026-11-26, copied on 2026-12-10 without their `pool/` folders, so its health page
-    says `"pool": false`. It holds no other salmo-snp release and no `latest.json`.
-  - 0.2.0 needs `atlantic_salmon-Ssal_v3.1-2026-12-07` there. Without it the portal does not start: its prepare
-    step stops with "no release at ...".
-  - 0.2.0 also needs both releases' `pool/` folders. Without them it runs, but without the public comparisons.
+- The test server runs 0.2.0 at https://test.salmobase.org/snp/, since the evening of 2026-12-11 (G: "Done. Latest
+  release is live"; 0.1.0 ran there before). Its health page: release `atlantic_salmon-Ssal_v3.1-2026-12-07` and
+  `rainbow_trout-USDA_OmykA_1.1-2026-11-26`, the public pool fits, 14 models with their packages, the genome on the
+  disk.
+- https://salmobase.org/snp/ answers 404: the live site has neither the Apache block nor the portal. Next, when G
+  says: "Install, once" there, and the Apache block merged.
+- The test server has a datafiles folder of its own, not salmobase.org's, so what `orion_publish.sh` publishes does
+  not reach it.
+  - It had the two releases of 2026-11-26, copied on 2026-12-10 without their `pool/` folders. For 0.2.0, release
+    `atlantic_salmon-Ssal_v3.1-2026-12-07` and both pools were put there on 2026-12-11 ("From 0.1.0, once", below).
+    The 2026-11-26 releases stay, for going back to 0.1.0.
+  - A version that names a newer release, or a pool published again, needs it copied there too. Without its
+    release the portal does not start (its prepare step stops with "no release at ..."), and without a pool that
+    fits it leaves out the public comparisons.
   - The genome is the same file as for 2026-11-26. The models' files and their contribution tracks are not in the
     folder, so the portal reads them from salmobase.org.
-- Next: salmobase's developer updates the test server to 0.2.0 (G, 2026-12-11: "Only thing left would be for
-  salmobase dev to pull the new docker image"), by "Update to a new version" below, with its note for the update
-  from 0.1.0. That note's first step is the data. Then the live site, when G says: "Install, once" there, and the
-  Apache block merged.
 
 ## Who does what (G, 2026-11-25)
 
@@ -312,7 +312,7 @@ Then the smoke test. salmobase's own containers are not touched. To go back: `SA
 version before (its image is still on the server), then `docker compose up -d`.
 Results and the secret key are in `data/` and survive both. `docker image prune` removes images no container uses.
 
-**From 0.1.0, once** (the test server runs 0.1.0, 2026-12-11). Two steps come before the commands above.
+**From 0.1.0, once** (the test server, done on 2026-12-11). Two steps come before the commands above.
 
 First, the data: the releases 0.2.0 names, with their pools, must be in the datafiles folder ("Where it stands").
 Copy them as the releases of 2026-11-26 were copied, or use the image itself:
@@ -339,7 +339,9 @@ folder removed. Nothing else on the server was changed by it.
 
 1. Build and publish the release from Orion (ORION.md, steps 1 to 5). The live portal does not change.
 2. The chat on the code names the release in `serve.py` (a pull request, which G merges).
-3. Update the portal to the version that names it (above). Its first lines name the new releases.
+3. Update the portal to the version that names it (above). Its first lines name the new releases. On the test
+   server, whose datafiles folder is its own, copy the release and its pool there first ("Where it stands"; the
+   download command of "From 0.1.0, once", with the new version's image, does it).
 
 After a change to weights.yaml or snpscore, and with every new version (a pool records the snpscore version it was
 made with), the pools published with the releases no longer fit. On Orion, with the clone at the tag that is going
