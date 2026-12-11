@@ -3,6 +3,10 @@ name: cla
 # passes for their later ones. Signatures are kept on the cla-signatures branch (main is protected). The maintainer,
 # the AI assistant that commits for him (GitHub account `claude`), NMBU colleagues added to the allowlist and bots
 # don't sign.
+# Since 2026-12-02 GitHub blocks pull_request_target in public repositories unless an Actions policy allows it (a
+# blocked run ends in startup_failure, with no job). So this file runs only where a repository policy (Settings >
+# Actions > Policies) allows pull_request_target and issue_comment for .github/workflows/cla.yml alone: an event rule
+# is an allowlist, and without issue_comment the signing comment's run would be blocked.
 on:
   issue_comment:
     types: [created]
