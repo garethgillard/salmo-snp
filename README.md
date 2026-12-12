@@ -179,7 +179,9 @@ says which release and rules made it.
   `salmo-snp download --from <folder>`.
 - The port is taken: `salmo-snp serve --port 8001` (Docker: `-p 127.0.0.1:8001:8000`, then
   http://127.0.0.1:8001/snp/).
-- Certificate errors (a network that inspects HTTPS, or an old Python build): point Python at your CA bundle, e.g.
+- Certificate errors (CERTIFICATE_VERIFY_FAILED) with python.org's Python on macOS: double-click `Install
+  Certificates.command` in its folder in Applications, once. From the version after 0.2.0 salmo-snp uses macOS's own
+  certificates by itself. On a network that inspects HTTPS, point Python at your CA bundle, e.g.
   `SSL_CERT_FILE=/path/to/ca.pem salmo-snp serve` (downloads and the locus browser's public tracks both read it).
 - Without internet everything works except the locus browser's signal and base contribution rows, which come from
   salmobase and show as unavailable, and a Predict that has not fetched the models' files yet.
