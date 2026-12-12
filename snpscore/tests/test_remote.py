@@ -200,3 +200,22 @@ def test_live_timings(capsys):
         run("cold open + 2 Mb", us, 28_000_000, 30_000_000)
     with capsys.disabled():
         print("\n" + "\n".join(lines))
+
+
+def test_https_context_without_certificates_of_its_own(monkeypatch, tmp_path):
+    """A Python without CA certificates of its own (python.org's on macOS, until its 'Install Certificates' step)
+    trusts the system's bundle, so `salmo-snp download` and the locus browser reach salmobase (G's Mac, 2026-12-12)."""
+    import ssl
+    system = tmp_path / "cert.pem"
+    system.write_text("the system's bundle")
+    monkeypatch.setattr(bbi, "SYSTEM_CERTS", str(system))
+    monkeypatch.setattr(ssl, "create_default_context", lambda cafile=None: cafile)  # the bundle it would load
+    for name in ("SNPSCORE_CA_FILE", "SSL_CERT_FILE"):
+        monkeypatch.delenv(name, raising=False)
+    paths = lambda own: lambda: ssl.DefaultVerifyPaths(own, None, "SSL_CERT_FILE", "", "SSL_CERT_DIR", "")  # noqa: E731
+    monkeypatch.setattr(ssl, "get_default_verify_paths", paths(None))
+    assert bbi.https_context() == str(system)  # none of its own: the system's
+    monkeypatch.setattr(ssl, "get_default_verify_paths", paths("/its/own/cert.pem"))
+    assert bbi.https_context() is None  # its own, as before
+    monkeypatch.setenv("SNPSCORE_CA_FILE", "/given.pem")
+    assert bbi.https_context() == "/given.pem"

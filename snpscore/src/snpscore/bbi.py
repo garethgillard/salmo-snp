@@ -3,7 +3,7 @@ Remote files are read with HTTP Range requests over kept-alive connections: one 
 chromosome tree in one request, and a shared byte-bounded cache, so opening a file and reading a window costs a few
 small reads. Format: https://genome.ucsc.edu/goldenPath/help/bigWig.html (header, chromosome B+ tree, R-tree, zlib blocks).
 
-Settings: SNPSCORE_CA_FILE (else SSL_CERT_FILE) is the CA bundle; SNPSCORE_RANGE_CACHE_MB (64) sizes the cache;
+Settings: SNPSCORE_CA_FILE (else SSL_CERT_FILE) is the CA bundle (https_context); SNPSCORE_RANGE_CACHE_MB (64) sizes the cache;
 SNPSCORE_ALLOWED_HOSTS (comma-separated) replaces the host allowlist. Tests also set ALLOWED_SCHEMES.
 SNPSCORE_SALMOBASE names salmobase's datafiles folder where this runs on its server: an address under SALMOBASE is
 then read from that folder when the file is there (local())."""
@@ -92,6 +92,7 @@ _CONNS = weakref.WeakSet()  # open connections of live threads, so clear_caches(
 _local = threading.local()  # this thread's connections (one per host) and deadline
 _lock = threading.Lock()
 _ssl = None
+SYSTEM_CERTS = "/etc/ssl/cert.pem"  # the system's root certificates on macOS (and on some Linux systems)
 
 
 class _ThreadConns(dict):
@@ -109,13 +110,24 @@ def _connection(scheme, host, port):
     if (scheme, host, port) not in conns:
         global _ssl
         if scheme == "https" and _ssl is None:
-            _ssl = ssl.create_default_context(cafile=os.environ.get("SNPSCORE_CA_FILE") or os.environ.get("SSL_CERT_FILE") or None)
+            _ssl = https_context()
         cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
         kwargs = {"context": _ssl} if scheme == "https" else {}
         conns[(scheme, host, port)] = conn = cls(host, port, timeout=CONNECT_TIMEOUT, **kwargs)
         with _lock:
             _CONNS.add(conn)
     return conns[(scheme, host, port)]
+
+
+def https_context():
+    """SSL for HTTPS reads, here and the portal's downloads: SNPSCORE_CA_FILE, else SSL_CERT_FILE, else this Python's
+    own certificates, else the system's (SYSTEM_CERTS) for a Python that has none: python.org's on macOS, until its
+    'Install Certificates' step, could not download from salmobase."""
+    cafile = os.environ.get("SNPSCORE_CA_FILE") or os.environ.get("SSL_CERT_FILE")
+    paths = ssl.get_default_verify_paths()
+    if not cafile and not (paths.cafile or paths.capath) and os.path.isfile(SYSTEM_CERTS):
+        cafile = SYSTEM_CERTS
+    return ssl.create_default_context(cafile=cafile or None)
 
 
 def _time_left():

@@ -35,9 +35,9 @@ Each folder has its own AGENTS.md (CLAUDE.md imports it). docs/TRACKER.md says w
 3. Scoring rules stay out of the release: weights.yaml lives in snpscore, and whatever depends on the weights (the
    public pool's tiers, `snpscore pool`) is a cache built from the release, rebuilt after a weight changes.
 4. The local install is the main product (G, 2026-11-03): users install from this GitHub repository and run the
-   portal on their own computer, safe for industry SNPs. `uv tool install --python 3.12 "salmo-snp[chrombpnet] @
-   https://github.com/garethgillard/salmo-snp/archive/v<version>.zip"` (G, 2026-12-12, "The local install's steps"
-   below; pip in an environment with Python 3.11 or newer works too. G, 2026-11-29: "just be the repo, not sub
+   portal on their own computer, safe for industry SNPs. `pip install "salmo-snp[chrombpnet] @
+   https://github.com/garethgillard/salmo-snp/archive/v<version>.zip"` in a conda environment or a venv made with
+   Python 3.12 by name (G, 2026-12-12, "The local install's steps" below. G, 2026-11-29: "just be the repo, not sub
    directories": the root's pyproject.toml builds one package, salmo-snp, with snpscore's and snpportal's packages;
    the folders keep their own for installing one alone), `salmo-snp download` (a release snapshot and the genome,
    every file checked), `salmo-snp serve` (127.0.0.1 only; `SNPPORTAL_LOCAL`: results kept in the platform data
@@ -516,19 +516,26 @@ Decided:
 - The local install's steps (G, 2026-12-12). G tried the README's Python install on a Mac: `python3 -m venv` took the
   conda base's Python 3.9.1, and pip refused salmo-snp ("requires a different Python: 3.9.1 not in '>=3.11'"). G
   asked: "update the README and Help page too, make it foolproof and less commands and code as possible for people
-  to set it up locally". Claude's choices, PROVISIONAL (DECISIONS #96):
-  - The steps, the same on macOS, Linux and Windows: get uv, once; `uv tool install --python 3.12
-    "salmo-snp[chrombpnet] @ https://github.com/garethgillard/salmo-snp/archive/v<version>.zip"`; `salmo-snp
-    download`, then `salmo-snp serve`. uv fetches Python 3.12 when the computer lacks it and keeps the install in an
-    environment of its own, its commands on the PATH, so no Python of the computer's is used and nothing is activated.
-  - The address is the tag's source zip: it needs no git and builds in seconds. The predictions extra is in by
-    default; on an older Linux without onnxruntime's wheels, `[chrombpnet]` is dropped. pip, in an environment with
-    Python 3.11 or newer, stays the way without uv.
+  to set it up locally". Claude first made uv the installer; G then asked: "Is uv typical? I've never heard of it. I
+  don't want to scare people of something new that's unrelated to the app". So the steps use the tools the portal's
+  users know. Claude's choices, PROVISIONAL (DECISIONS #96):
+  - Step 1, the same three lines in conda (conda-forge) or a venv: an environment made with Python 3.12 by name
+    (`python=3.12`, `python3.12 -m venv`, `py -3.12 -m venv`), so whatever `python3` is can't be taken; then `pip
+    install "salmo-snp[chrombpnet] @ https://github.com/garethgillard/salmo-snp/archive/v<version>.zip"`. Without
+    conda, Python 3.12 comes from python.org (macOS, Windows) or the system's packages (Linux). Step 2: `salmo-snp
+    download`, then `salmo-snp serve`.
+  - The address is the tag's source zip: it needs no git, and pip builds it in seconds. The predictions extra is in
+    by default; on an older Linux or macOS without onnxruntime's wheels, `[chrombpnet]` is dropped. uv is one line
+    for those who already use it (README "More on the Python install"; its Python on macOS reads the system's
+    certificates).
+  - HTTPS (bbi.https_context: the downloads, the locus browser's tracks, the models' files): a Python without CA
+    certificates of its own, as python.org's on macOS until its 'Install Certificates' step, trusts the system's
+    bundle, /etc/ssl/cert.pem. Before, its downloads from salmobase failed.
   - `salmo-snp serve` downloads this version's release, genome and pool when they are not here, as the Docker image's
     first start does (serve.fetch; without a network it uses a release here). That is new code, not in 0.2.0, so the
-    documents keep `salmo-snp download` until a later version is released; then step 3 can be `salmo-snp serve`
+    documents keep `salmo-snp download` until a later version is released; then step 2 can be `salmo-snp serve`
     alone, and an update needs no download either.
-  - tools/user_install_test.sh runs these steps in CI (uv, from the wheels it builds).
+  - tools/user_install_test.sh runs these steps in CI (a venv, pip, from the wheels it builds).
 
 Provisional (chosen by Claude on 2026-10-06 so the prototype works; G to confirm or replace, then move to Decided):
 - Benchmark controls matched on distance to the nearest gene and public MAF (0.05 bins), not LD.
@@ -666,8 +673,8 @@ snpdata build --layers rainbow_trout/layers.yaml --data data/rainbow_trout/raw -
 bash tools/get_data.sh rainbow_trout-USDA_OmykA_1.1-2026-11-26   # the published release (salmobase); a build: salmo-snp serve --release
 ```
 Without conda: a Python 3.12 venv and `pip install -e "snpscore[test]" -e snpdata -e snpportal`, as CI. `bash tools/user_install_test.sh [python]` checks a new user's install (the wheels
-installed with uv as the README says, the newest dependencies allowed, publish -> download -> serve -> annotate); run
-it after changing packaging, dependencies or serve.py.
+installed with pip in a venv, as the README says, the newest dependencies allowed, publish -> download -> serve ->
+annotate); run it after changing packaging, dependencies or serve.py.
 
 The data for real use (not needed for the tests): `bash tools/get_data.sh` (`salmo-snp download`: the release
 serve.py RELEASE names and its genome, from salmobase), checked and copied into the salmo-snp data folder (`salmo-snp

@@ -33,8 +33,7 @@ from snpscore import bbi
 
 MODELS = Path(__file__).with_name("models.yaml")
 PACKAGES = ("numpy", "onnxruntime")
-# how to add them: a pip install, or one made with uv (README step 2: the line again, with the extra)
-INSTALL = "pip install numpy onnxruntime (an install made with uv: its install line again, with salmo-snp[chrombpnet])"
+INSTALL = "pip install numpy onnxruntime"  # or the extra: pip install "salmo-snp[chrombpnet]"
 BASES = "ACGT"
 COMPLEMENT = str.maketrans(BASES, BASES[::-1])
 _LOCK = threading.Lock()  # one download or prediction at a time in a process: each takes the cores it is given
@@ -75,7 +74,7 @@ def sha256(path):
 
 def download(url, target):
     request = urllib.request.Request(url, headers={"User-Agent": "salmo-snp"})
-    with urllib.request.urlopen(request, timeout=60) as r, open(target, "wb") as out:
+    with urllib.request.urlopen(request, timeout=60, context=bbi.https_context()) as r, open(target, "wb") as out:
         while chunk := r.read(1 << 20):
             out.write(chunk)
 

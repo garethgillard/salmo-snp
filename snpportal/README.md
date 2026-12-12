@@ -13,9 +13,10 @@ upload, jobs, display and export, with its plain-Python parts in `snpportal/lib/
 
 ## Run locally
 
-As users run it (the root README's guide; `snpportal/serve.py`): `uv tool install --python 3.12
-"salmo-snp[chrombpnet] @ https://github.com/garethgillard/salmo-snp/archive/v<version>.zip"` (the repository's root
-at a version's tag: one package, salmo-snp, with this folder's packages and snpscore; G, 2026-11-29 and 2026-12-12),
+As users run it (the root README's guide; `snpportal/serve.py`): `pip install "salmo-snp[chrombpnet] @
+https://github.com/garethgillard/salmo-snp/archive/v<version>.zip"` in a conda environment or venv with Python 3.12
+(the repository's root at a version's tag: one package, salmo-snp, with this folder's packages and snpscore; G,
+2026-11-29 and 2026-12-12),
 `salmo-snp download` (the release and genome from salmobase, serve.py `DATA_URL`, or a copy with `--from <folder>`,
 checked against SHA256SUMS and the manifest, into the platform data folder) and `salmo-snp serve`
 (http://127.0.0.1:8000/snp/, this computer only; it first downloads what `download` would, when this version's
@@ -512,5 +513,6 @@ public tile grid (cache keys never hold a user's position; a track that misses t
 `annotate_position(release, chrom, pos, ref, alt, trait)` annotates one position on the fly (same row as a full
 annotate). Remote files are read with HTTP range requests by `snpscore.bbi` and `snpscore.fasta`, https only and
 only on allowlisted hosts (`SNPSCORE_ALLOWED_HOSTS`, default salmobase.org and ftp.ensembl.org); set
-`SNPSCORE_CA_FILE` when Python lacks CA certificates. `snpdata tracks` regenerates `tracks.yaml` from the
+`SNPSCORE_CA_FILE` for a CA bundle of your own (a Python without CA certificates of its own, as python.org's on macOS,
+trusts the system's: `bbi.https_context`). `snpdata tracks` regenerates `tracks.yaml` from the
 salmobase track hubs.

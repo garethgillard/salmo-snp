@@ -7,14 +7,16 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
 
 ## Where things stand (2026-12-12)
 - **2026-12-12: the local install's steps, foolproof** (G, after the README's Python install failed on a Mac, where
-  the venv took the conda base's Python 3.9.1: "make it foolproof and less commands and code as possible"; DECISIONS
-  #96):
-  - the README and Help's Run it locally: get uv; `uv tool install --python 3.12 "salmo-snp[chrombpnet] @ <the
-    tag's zip>"`; then `salmo-snp download` and `salmo-snp serve`. pip with Python 3.11 or newer is the way without uv;
+  the venv took the conda base's Python 3.9.1: "make it foolproof and less commands and code as possible"; then, on
+  uv: "I don't want to scare people of something new that's unrelated to the app"; DECISIONS #96):
+  - the README and Help's Run it locally: an environment with Python 3.12 by name, with conda (conda-forge) or a venv
+    (Python from python.org or the system), then `pip install "salmo-snp[chrombpnet] @ <the tag's zip>"`; then
+    `salmo-snp download` and `salmo-snp serve`. uv is one line, for those who already use it;
+  - a Python without CA certificates of its own (python.org's on macOS) trusts the system's (bbi.https_context);
   - `salmo-snp serve` downloads the data it lacks before it starts (serve.fetch), from the version after 0.2.0;
-  - tools/user_install_test.sh runs the steps with uv (Linux with Python 3.11 and 3.14 on every pull request, macOS
-    and Windows in platforms.yml).
-  Next, when G says: a version after 0.2.0; then step 3 is `salmo-snp serve` alone.
+  - tools/user_install_test.sh runs the steps with pip in a venv (Linux with Python 3.11 and 3.14 on every pull
+    request, macOS and Windows in platforms.yml).
+  Next, when G says: a version after 0.2.0; then step 2 is `salmo-snp serve` alone.
 - **2026-12-11: salmo-snp 0.2.0 released and live on the test server; 0.2.0 is done** (G: "We're now done on
   version 0.2.0").
   - G pushed the tag v0.2.0. The release workflow made the GitHub Release (the wheels, the image file,

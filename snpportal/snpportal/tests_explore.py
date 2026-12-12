@@ -314,9 +314,9 @@ class ExploreTest(SimpleTestCase):
         self.assertIn("Not yet validated against known causal variants (n = 6)", edited)
         self.assertTrue(tsv.startswith("# ") and "\nfeature\tpositives" in tsv)
         self.assertContains(local, "--trait all")  # snpscore names single tissues only
-        self.assertContains(local, "uv tool install --python 3.12")  # uv: the Python it needs, whatever the computer has
-        for step in ("salmo-snp download", "salmo-snp serve"):  # the data, then the portal (G, 2026-12-12: "foolproof")
-            self.assertContains(local, f"<pre class=\"sp-mono\">{step}</pre>")
+        self.assertContains(local, "-c conda-forge --override-channels python=3.12\n")  # Python 3.12 by name, whatever
+        self.assertContains(local, "python3.12 -m venv ~/salmo-snp-env\n")  # python3 is (G's Mac: 3.9, G 2026-12-12)
+        self.assertContains(local, "<pre class=\"sp-mono\">salmo-snp download\nsalmo-snp serve</pre>")
         self.assertContains(local, "https://salmobase.org/datafiles/datasets/salmo-snp")
         self.assertNotContains(local, "releases/download/data-")  # no GitHub Release steps any more
         version = snpscore.package_version()  # Python or Docker, this version's tag and image (G, 2026-12-11)

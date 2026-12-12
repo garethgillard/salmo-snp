@@ -72,7 +72,9 @@ def _reachable(url):
     checked, ok = _TRACKS.get(host, (0, None))
     if time.time() - checked > 300:
         try:
-            with urllib.request.urlopen(urllib.request.Request(f"https://{host}/", method="HEAD"), timeout=3):
+            from snpscore.bbi import https_context
+            with urllib.request.urlopen(urllib.request.Request(f"https://{host}/", method="HEAD"), timeout=3,
+                                        context=https_context()):
                 ok = True
         except Exception as e:  # any answer at all (even 403 or 404) means the host and its TLS work
             ok = getattr(e, "code", None) is not None

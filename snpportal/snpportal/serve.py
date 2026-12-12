@@ -62,10 +62,17 @@ def sha256(path):
     return h.hexdigest()
 
 
+def fetch_url(source, name):
+    """The response for `name` under the URL `source`, its certificate checked (bbi.https_context: the system's
+    certificates when this Python has none of its own, as python.org's on macOS)."""
+    from snpscore.bbi import https_context
+    return urllib.request.urlopen(str(source).rstrip("/") + "/" + name, timeout=60, context=https_context())
+
+
 def read(source, name):
     """Bytes of `name` under a URL or a folder."""
     if "://" in str(source):
-        with urllib.request.urlopen(str(source).rstrip("/") + "/" + name, timeout=60) as r:
+        with fetch_url(source, name) as r:
             return r.read()
     return Path(source, name).read_bytes()
 
@@ -75,7 +82,7 @@ def copy(source, name, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".part")
     if "://" in str(source):
-        with urllib.request.urlopen(str(source).rstrip("/") + "/" + name, timeout=60) as r, open(tmp, "wb") as f:
+        with fetch_url(source, name) as r, open(tmp, "wb") as f:
             shutil.copyfileobj(r, f, 1 << 20)
     else:
         shutil.copyfile(Path(source, name), tmp)
