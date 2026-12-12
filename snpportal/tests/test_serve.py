@@ -161,6 +161,25 @@ def test_own_rules_outlive_an_update(tmp_path, monkeypatch, capsys):
         serve.main(["rules", "--copy"])
 
 
+def test_serve_downloads_what_it_lacks(site, tmp_path, monkeypatch, capsys):
+    """`salmo-snp serve` downloads this version's release the first time, as the Docker image's first start does (G,
+    2026-12-12: "make it foolproof and less commands"); without a network it uses a release here, or says how to get
+    one. Other species only when a release of theirs is here."""
+    monkeypatch.setattr(serve, "HOME", tmp_path)
+    monkeypatch.setattr(serve, "DATA_URL", str(site))
+    monkeypatch.setattr(serve, "RELEASES", {"atlantic_salmon": "2026-01-01", "rainbow_trout": "trout-2099-01-01"})
+    serve.fetch()
+    assert serve.installed("2026-01-01") and "downloading release 2026-01-01" in capsys.readouterr().out
+    serve.fetch()  # here, checked: nothing to fetch, and no trout release is asked for
+    assert "downloading" not in capsys.readouterr().out
+    monkeypatch.setattr(serve, "RELEASES", {"atlantic_salmon": "2099-01-01"})  # a newer version's, not published
+    serve.fetch()
+    assert "could not download 2099-01-01" in capsys.readouterr().out and serve.pick_release().name == "2026-01-01"
+    monkeypatch.setattr(serve, "HOME", tmp_path / "empty")
+    with pytest.raises(SystemExit, match="--from <folder>"):
+        serve.fetch()
+
+
 def test_the_newest_salmon_release_without_this_versions(tmp_path, monkeypatch):
     """Without the release this version names, `serve` takes the newest Atlantic salmon release by its build date:
     names alone sort the species together (rainbow_trout-... after atlantic_salmon-..., trout-... after 2026-...)."""

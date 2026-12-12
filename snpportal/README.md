@@ -13,10 +13,13 @@ upload, jobs, display and export, with its plain-Python parts in `snpportal/lib/
 
 ## Run locally
 
-As users run it (the root README's guide; `snpportal/serve.py`): `pip install "git+https://github.com/garethgillard/salmo-snp"`
-(the repository's root: one package, salmo-snp, with this folder's packages and snpscore; G, 2026-11-29), `salmo-snp download` (the release and genome from salmobase, serve.py `DATA_URL`, or a copy
-with `--from <folder>`, checked against SHA256SUMS and the manifest, into the platform data folder) and `salmo-snp
-serve` (http://127.0.0.1:8000/snp/, this computer only). serve sets `SNPPORTAL_LOCAL`: results are never expired (`jobs.keep_seconds()` is None, cleanup deletes nothing) and the
+As users run it (the root README's guide; `snpportal/serve.py`): `uv tool install --python 3.12
+"salmo-snp[chrombpnet] @ https://github.com/garethgillard/salmo-snp/archive/v<version>.zip"` (the repository's root
+at a version's tag: one package, salmo-snp, with this folder's packages and snpscore; G, 2026-11-29 and 2026-12-12),
+`salmo-snp download` (the release and genome from salmobase, serve.py `DATA_URL`, or a copy with `--from <folder>`,
+checked against SHA256SUMS and the manifest, into the platform data folder) and `salmo-snp serve`
+(http://127.0.0.1:8000/snp/, this computer only; it first downloads what `download` would, when this version's
+release is not here, `serve.fetch`). serve sets `SNPPORTAL_LOCAL`: results are never expired (`jobs.keep_seconds()` is None, cleanup deletes nothing) and the
 Score, Help, Design panel and Run locally pages say the results stay on this computer. `salmo-snp serve --release
 <folder>` uses a release built with snpdata. For development with the published data, `bash ../tools/get_data.sh`
 and `salmo-snp serve` are enough; to build the release yourself (it needs ~1.5 GB of public inputs):

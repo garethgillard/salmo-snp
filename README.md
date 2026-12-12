@@ -19,53 +19,38 @@ it with Python or with Docker: both run the same portal on the same data, so the
 
 ### With Python
 
-You need Python 3.11 or newer (3.12 recommended), git, and about 2.5 GB of disk. Linux is tested on every change,
-macOS and Windows weekly and whenever the install changes.
+Three steps, the same on macOS, Linux and Windows. You need about 2.5 GB of disk and nothing else: the installer, uv,
+fetches the Python the portal needs, whatever Python your computer has. Linux is tested on every change, macOS and
+Windows weekly and whenever the install changes.
 
-**1. Install it**, once, in a new environment. Copy the three lines for your computer:
+**1. Get uv**, once, then open a new terminal. Skip this if `uv --version` already works; other ways to get it are on
+[uv's install page](https://docs.astral.sh/uv/getting-started/installation/).
 
 macOS or Linux:
 ```bash
-python3 -m venv ~/salmo-snp-env
-source ~/salmo-snp-env/bin/activate
-pip install "git+https://github.com/garethgillard/salmo-snp@v0.2.0"
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Windows (Command Prompt):
+Windows (PowerShell or the Command Prompt):
 ```bat
-py -m venv %USERPROFILE%\salmo-snp-env
-%USERPROFILE%\salmo-snp-env\Scripts\activate
-pip install "git+https://github.com/garethgillard/salmo-snp@v0.2.0"
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 ```
 
-With conda instead (conda-forge: Anaconda's default channel needs a paid licence at larger organisations):
+**2. Install salmo-snp**, once:
 ```bash
-conda create -y -n salmo-snp -c conda-forge --override-channels python=3.12 git
-conda activate salmo-snp
-pip install "git+https://github.com/garethgillard/salmo-snp@v0.2.0"
+uv tool install --python 3.12 "salmo-snp[chrombpnet] @ https://github.com/garethgillard/salmo-snp/archive/v0.2.0.zip"
 ```
 
-**2. Get the data**, once: about 1.7 GB from salmobase, every file checked against its sha256.
+**3. Get the data**, once (about 1.7 GB from salmobase, every file checked: a few minutes), **and start it**:
 ```bash
 salmo-snp download
 ```
-
-**3. Start it**, then open http://127.0.0.1:8000/snp/ in your browser (only this computer can reach it; Ctrl-C
-stops it).
 ```bash
 salmo-snp serve
 ```
+Then open http://127.0.0.1:8000/snp/ in your browser. Only this computer can reach the portal; Ctrl-C stops it.
 
-Next time: open a terminal, activate the environment (the second line of step 1), and run `salmo-snp serve`.
-
-**Optional: predictions.** For the SNP card's 'Predict with ChromBPNet' (what each allele is predicted to do to open
-chromatin, by the 14 models of six tissues, head kidney after three treatments and five embryo stages), add two
-packages:
-```bash
-pip install numpy onnxruntime
-```
-The models' files (about 130 MB a model, 1.8 GB for all 14) are fetched from salmobase the first time a SNP is
-predicted.
+Next time, only `salmo-snp serve`, in any terminal.
 
 ### With Docker
 
@@ -89,19 +74,27 @@ them.
 - On a cluster without Docker, use the Python install.
 
 ### More on the Python install
-- **The install** is one package, salmo-snp, with the portal and snpscore (the command-line scorer). `@v0.2.0`
-  installs this version; without it pip takes the newest code on main. To get exactly the versions 0.2.0 was checked
-  with, add its GitHub Release's `constraints.txt`: `pip install -c constraints.txt
-  "git+https://github.com/garethgillard/salmo-snp@v0.2.0"`. `salmo-snp info` and every exported file name the
-  versions in use.
-- **The data**: `salmo-snp download` fetches the release this version of salmo-snp expects (`salmo-snp info` names
-  it), its genome and its public pool. In a clone of the repository, `bash tools/get_data.sh` does the same.
-  `--from <folder>` reads a copy of the published folder on a disk or a share instead, for computers without
-  internet. A later release downloads faster: the files that did not change since a release you have (most of them)
-  are copied from it, and checked the same.
+- **The install** is one package, salmo-snp: the portal and snpscore (the command-line scorer). uv keeps it in an
+  environment of its own with Python 3.12, downloaded if your computer lacks it, and puts the `salmo-snp` and
+  `snpscore` commands on your PATH, so there is nothing to activate. `[chrombpnet]` adds numpy and onnxruntime for the
+  SNP card's 'Predict with ChromBPNet' (what each allele is predicted to do to open chromatin, by the 14 models of six
+  tissues, head kidney after three treatments and five embryo stages); the models' files, about 130 MB a model and
+  1.8 GB for all 14, are fetched from salmobase the first time a SNP is predicted. `v0.2.0` in the address is this
+  version. For exactly the versions 0.2.0 was checked with, download its GitHub Release's `constraints.txt` and add
+  `--constraints constraints.txt` to step 2. `salmo-snp info` and every exported file name the versions in use.
+- **Without uv**: any Python 3.11 or newer works (`python3 --version` says which you have; macOS's own is 3.9). In a
+  new virtual or conda environment: `pip install "salmo-snp[chrombpnet] @
+  https://github.com/garethgillard/salmo-snp/archive/v0.2.0.zip"`, then step 3 with that environment activated.
+- **The data**: `salmo-snp download` fetches the release this version expects (`salmo-snp info` names it), its
+  genome and its public pool, and so does `bash tools/get_data.sh` in a clone of the repository. From the version
+  after 0.2.0, `salmo-snp serve` also downloads them when it starts without them. For a computer without internet,
+  `salmo-snp download --from <folder>` reads a copy of the published folder on a disk or a share. A later release
+  downloads faster: the files that did not change since a release you have (most of them) are copied from it, and
+  checked the same.
 - **Rainbow trout** (USDA_OmykA_1.1) is a second release, `rainbow_trout-USDA_OmykA_1.1-2026-11-26`: `salmo-snp
-  download --species rainbow_trout` (or `--species all` for both). With both installed, the species bar at the top
-  right of every page picks the species new lists are scored against; results keep the species they were scored for.
+  download --species rainbow_trout` (or `--species all` for both); from then on `salmo-snp serve` downloads each new
+  version's trout release as it does salmon's. With both installed, the species bar at the top right of every page
+  picks the species new lists are scored against; results keep the species they were scored for.
 - **Using it**: the Score page has examples to try; Help lists the input formats (VCF, tables, PLINK, chip manifests,
   rs IDs, GWAS summary statistics) and the guided tour shows the rest.
 - **Where things are kept**: one data folder, shown by `salmo-snp info`: `~/Library/Application Support/salmo-snp`
@@ -115,13 +108,13 @@ them.
   network" below.
 - **Scripts and pipelines**: `snpscore annotate my_snps.vcf --release <release folder> -o out.tsv` scores without the
   portal (`snpscore -h`; the release folder is the one `salmo-snp info` lists). It comes with salmo-snp; to install
-  it alone, `pip install "git+https://github.com/garethgillard/salmo-snp@v0.2.0#subdirectory=snpscore"`.
-- **Updating**: in the activated environment, `pip install --force-reinstall
-  "git+https://github.com/garethgillard/salmo-snp@v<the new version>"`. Installed before 2026-11-29, as two packages?
-  Run `pip uninstall -y salmo-snp snpscore` first. When the new version expects a newer release, `salmo-snp serve` says
-  so and uses the old one until you get the new one as in step 2 (the genome is kept if it hasn't changed).
-- **Removing**: delete the environment (the `salmo-snp-env` folder, or `conda env remove -n salmo-snp`), then the
-  data folder.
+  it alone, `pip install "snpscore @ https://github.com/garethgillard/salmo-snp/archive/v0.2.0.zip#subdirectory=snpscore"`.
+- **Updating**: step 2 with the new version's number in place of 0.2.0; uv replaces the old install. The next
+  `salmo-snp serve` downloads the data the new version expects, only the files that changed (the genome too, only if
+  it changed); without internet it uses the release you have. An install made with pip: `pip install
+  --force-reinstall "salmo-snp[chrombpnet] @ <the new version's address>"` in its environment.
+- **Removing**: `uv tool uninstall salmo-snp`, then delete the data folder (above). An install made with pip: delete
+  its environment.
 
 ### What is stored, and what goes over the network
 For a company's IT or security review (draft: the wording is to be approved).
@@ -150,7 +143,8 @@ expires: everything stays until you delete it.
   choice of chromatin colours.
 
 **Network requests the portal makes**
-- `salmo-snp download`: the release and the genome, from the address you give.
+- `salmo-snp download`, and `salmo-snp serve` when it starts without the release it expects (versions after 0.2.0):
+  the release, its genome and its public pool, from salmobase or the address you give.
 - The locus browser: public AQUA-FAANG signal and chromatin tracks, and the ChromBPNet models' base contributions,
   for the region on screen, read from salmobase.org.
   Requests name the public track files and a region of the genome (on a fixed grid of tiles), never your SNPs or
@@ -171,7 +165,13 @@ everything.
 says which release and rules made it.
 
 ### If something goes wrong
-- `salmo-snp serve` says there is no release: step 2 hasn't been done for this data folder (`salmo-snp info`).
+- `salmo-snp` is not found after step 2: uv came another way (Homebrew, pip or conda) and its commands' folder is
+  not on your PATH. Run `uv tool update-shell`, then open a new terminal.
+- Step 2 stops at onnxruntime (an older Linux): remove `[chrombpnet]` from the line. Everything works without it
+  except the SNP card's Predict button.
+- `salmo-snp serve` says there is no release, or could not download one: run `salmo-snp download`, which says why
+  (no internet, or a firewall in the way). Without internet, copy the published folder to a disk elsewhere and run
+  `salmo-snp download --from <folder>`.
 - The port is taken: `salmo-snp serve --port 8001` (Docker: `-p 127.0.0.1:8001:8000`, then
   http://127.0.0.1:8001/snp/).
 - Certificate errors (old Python builds, or a network that inspects HTTPS): point Python at your CA bundle, e.g.
