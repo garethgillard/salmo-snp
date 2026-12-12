@@ -518,7 +518,7 @@ Decided:
   asked: "update the README and Help page too, make it foolproof and less commands and code as possible for people
   to set it up locally". Claude first made uv the installer; G then asked: "Is uv typical? I've never heard of it. I
   don't want to scare people of something new that's unrelated to the app". So the steps use the tools the portal's
-  users know. Claude's choices, PROVISIONAL (DECISIONS #96):
+  users know. Claude's choices, which G confirmed (2026-12-12: "sounds good this way, you can merge"; DECISIONS #96):
   - Step 1, the same three lines in conda (conda-forge) or a venv: an environment made with Python 3.12 by name
     (`python=3.12`, `python3.12 -m venv`, `py -3.12 -m venv`), so whatever `python3` is can't be taken; then `pip
     install "salmo-snp[chrombpnet] @ https://github.com/garethgillard/salmo-snp/archive/v<version>.zip"`. Without

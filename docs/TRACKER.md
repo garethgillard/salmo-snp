@@ -16,7 +16,8 @@ Background and reasoning: the plan doc "Functional SNP portal plan for salmon br
   - `salmo-snp serve` downloads the data it lacks before it starts (serve.fetch), from the version after 0.2.0;
   - tools/user_install_test.sh runs the steps with pip in a venv (Linux with Python 3.11 and 3.14 on every pull
     request, macOS and Windows in platforms.yml).
-  Next, when G says: a version after 0.2.0; then step 2 is `salmo-snp serve` alone.
+  G confirmed the steps and the pull request (#66) was merged the same day ("sounds good this way, you can
+  merge"). Next, when G says: a version after 0.2.0; then step 2 is `salmo-snp serve` alone.
 - **2026-12-11: salmo-snp 0.2.0 released and live on the test server; 0.2.0 is done** (G: "We're now done on
   version 0.2.0").
   - G pushed the tag v0.2.0. The release workflow made the GitHub Release (the wheels, the image file,
