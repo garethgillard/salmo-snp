@@ -1,7 +1,7 @@
 {% extends 'snpportal/_help.html' %}
 {% load snpportal_tags %}
-{% comment %}Run it locally (/snp/help/run-locally/): the whole portal on your own computer, with Python or with Docker
-   (the commands name this version's tag and image), snpscore from the command line, and on a local install the data
+{% comment %}Run it locally (/snp/help/run-locally/): the whole portal on your own computer, with Python (conda, or a
+   venv with Python 3.12: two steps) or with Docker (the commands name this version's tag and image), snpscore from the command line, and on a local install the data
    releases it holds.{% endcomment %}
 {% block help %}
 {% if local %}<p class="sp-lead">This copy of the portal already runs on your computer: your lists and results never
@@ -10,25 +10,33 @@
   it with the same release and rules, so it gives the same scores. Nothing you score is sent anywhere.</p>{% endif %}
 
 <section class="sp-section" id="install" aria-labelledby="install-h"><h2 id="install-h">On your computer, with Python</h2>
+  <p>You need Python 3.11 or newer, in an environment of its own. Step 1 makes one with Python 3.12, named in its
+    commands, so it works whatever Python your computer already has.</p>
   <ol class="sp-cmds">
-    <li><p>Install it, once, in a new environment (Python 3.11 or newer, and git). On macOS or Linux:</p>
-      <pre class="sp-mono">python3 -m venv ~/salmo-snp-env
+    <li><p>Install it, once. With conda, from conda-forge:</p>
+      <pre class="sp-mono">conda create -y -n salmo-snp -c conda-forge --override-channels python=3.12
+conda activate salmo-snp
+pip install "salmo-snp[chrombpnet] @ {{ source }}"</pre>
+      <p>Without conda, with Python 3.12 from python.org (macOS, Windows) or your system's packages (Linux), on macOS
+        or Linux:</p>
+      <pre class="sp-mono">python3.12 -m venv ~/salmo-snp-env
 source ~/salmo-snp-env/bin/activate
-pip install "git+https://github.com/garethgillard/salmo-snp{% if version %}@v{{ version }}{% endif %}"</pre>
-      <p>On Windows, in the Command Prompt:</p>
-      <pre class="sp-mono">py -m venv %USERPROFILE%\salmo-snp-env
-%USERPROFILE%\salmo-snp-env\Scripts\activate
-pip install "git+https://github.com/garethgillard/salmo-snp{% if version %}@v{{ version }}{% endif %}"</pre></li>
-    <li><p>Get the data, once: the release, its genome and its public pool (about 1.7 GB) from <code>{{ data_url }}</code>,
-      every file checked against its sha256 (<code>--species all</code> adds every species; <code>--from &lt;folder&gt;</code>
-      reads a copy on a disk):</p>
-      <pre class="sp-mono">salmo-snp download</pre></li>
-    <li><p>Start it, then open <code>http://127.0.0.1:8000/snp/</code> (only this computer can reach it):</p>
-      <pre class="sp-mono">salmo-snp serve</pre></li>
+pip install "salmo-snp[chrombpnet] @ {{ source }}"</pre>
+      <p>On Windows the first two lines are <code>py -3.12 -m venv %USERPROFILE%\salmo-snp-env</code> and
+        <code>%USERPROFILE%\salmo-snp-env\Scripts\activate</code>.</p></li>
+    <li><p>Get the data, once: the release, its genome and its public pool (about 1.7 GB) from
+      <code>{{ data_url }}</code>, every file checked against its sha256. Then start it, and open
+      <code>http://127.0.0.1:8000/snp/</code> (only this computer can reach it).</p>
+      <pre class="sp-mono">salmo-snp download
+salmo-snp serve</pre></li>
   </ol>
-  <p>Next time, activate the environment again (the second line above) and run <code>salmo-snp serve</code>.
-    <code>salmo-snp info</code> shows where the data and your results are kept; they stay until you delete them. For
-    the SNP card's Predict button, add <code>pip install numpy onnxruntime</code>.</p>
+  <p>Next time: activate the environment (<code>conda activate salmo-snp</code>, or the second line above), then
+    <code>salmo-snp serve</code>. <code>salmo-snp info</code> shows where the data and your results are kept; they stay
+    until you delete them. <code>salmo-snp download --species all</code> adds every species, and <code>salmo-snp
+    download --from &lt;folder&gt;</code> reads a copy of the data on a disk, for a computer without internet. Updating,
+    removing and what to do if a step fails: <a
+    href="https://github.com/garethgillard/salmo-snp#run-it-on-your-own-computer" rel="noreferrer noopener"
+    target="_blank">the README</a>.</p>
 </section>
 
 <section class="sp-section" id="docker" aria-labelledby="docker-h"><h2 id="docker-h">On your computer, with Docker</h2>

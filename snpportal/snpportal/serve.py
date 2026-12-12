@@ -2,7 +2,8 @@
 
     salmo-snp download [VERSION] [--from URL|FOLDER]   the data: a release snapshot and the genome, each file checked
                        [--species rainbow_trout|all]   (a release is for one species; default: Atlantic salmon)
-    salmo-snp serve [--release FOLDER] [--port N]      the portal on http://127.0.0.1:8000/snp/ (this computer only)
+    salmo-snp serve [--release FOLDER] [--port N]      the portal on http://127.0.0.1:8000/snp/ (this computer only),
+                                                       after downloading the data it lacks (the first time)
     salmo-snp info                                     where the data and your results are, and how big
     salmo-snp rules [--copy]                           the tier rules in use, checked; --copy: your own copy to edit
 
@@ -61,10 +62,17 @@ def sha256(path):
     return h.hexdigest()
 
 
+def fetch_url(source, name):
+    """The response for `name` under the URL `source`, its certificate checked (bbi.https_context: the system's
+    certificates when this Python has none of its own, as python.org's on macOS)."""
+    from snpscore.bbi import https_context
+    return urllib.request.urlopen(str(source).rstrip("/") + "/" + name, timeout=60, context=https_context())
+
+
 def read(source, name):
     """Bytes of `name` under a URL or a folder."""
     if "://" in str(source):
-        with urllib.request.urlopen(str(source).rstrip("/") + "/" + name, timeout=60) as r:
+        with fetch_url(source, name) as r:
             return r.read()
     return Path(source, name).read_bytes()
 
@@ -74,7 +82,7 @@ def copy(source, name, target):
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".part")
     if "://" in str(source):
-        with urllib.request.urlopen(str(source).rstrip("/") + "/" + name, timeout=60) as r, open(tmp, "wb") as f:
+        with fetch_url(source, name) as r, open(tmp, "wb") as f:
             shutil.copyfileobj(r, f, 1 << 20)
     else:
         shutil.copyfile(Path(source, name), tmp)
@@ -141,8 +149,30 @@ def download(version=None, source=None, genome=True):
     if genome:
         download_genome(folder, source)
     ensure_pool(folder, base)
-    print("done: start it with `salmo-snp serve`")
     return folder
+
+
+def fetch():
+    """What `serve` lacks, downloaded before it starts, as the Docker image's first start does: this version's release
+    of Atlantic salmon, and of each other species with a release here, with its genome and pool (download). A release
+    already here without its genome (`download --no-genome`) is left so. When the download fails (no network), a
+    release here is used instead (pick_release); with none, how to get one is said."""
+    from snpscore.release import check
+    have = {(json.loads((p / "manifest.json").read_text()).get("species") or {}).get("key", "atlantic_salmon")
+            for p in releases()}
+    for key, version in RELEASES.items():
+        folder = HOME / "releases" / version
+        if (key != "atlantic_salmon" and key not in have) or ((folder / "manifest.json").exists() and not check(folder)):
+            continue
+        print(f"salmo-snp: downloading release {version}, the data this version uses: once, every file checked",
+              flush=True)
+        try:
+            download(version)
+        except (OSError, SystemExit) as e:  # no network, or nothing at DATA_URL: download says which
+            if key == "atlantic_salmon" and not pick_release():
+                sys.exit(f"{e}\nsalmo-snp: no release here yet. Without internet, `salmo-snp download --from <folder>` "
+                         "reads a copy of the published data on a disk")
+            print(f"salmo-snp: could not download {version} ({e}): using the release already here")
 
 
 def fetch_pool(release, base):
@@ -242,7 +272,10 @@ def local_genome(release):
 
 def serve(release=None, port=8000, host="127.0.0.1"):
     """The portal on http://<host>:<port>/snp/: 127.0.0.1, this computer only. A container (deploy/server.sh local)
-    listens on 0.0.0.0 inside it and is published on the host's 127.0.0.1 only."""
+    listens on 0.0.0.0 inside it and is published on the host's 127.0.0.1 only. The data it lacks is downloaded
+    first (fetch), unless --release names a folder."""
+    if not release:
+        fetch()
     given, release = release, pick_release(release)
     if not release or not (release / "manifest.json").exists():
         sys.exit("salmo-snp: no release: run `salmo-snp download` first, or give --release <folder>")
@@ -356,7 +389,7 @@ def info():
         what = f"{(m.get('species') or {}).get('name', 'Atlantic salmon')}, {m.get('assembly', '?')}"
         print(f"release       {r.name} ({what}; {gb(size(r))})" + ("  <- this version's" if r.name in RELEASES.values() else ""))
     if not releases():
-        print(f"release       none: `salmo-snp download` fetches {RELEASE}")
+        print(f"release       none yet: `salmo-snp serve` downloads {RELEASE} the first time")
     print(f"genome        {gb(size(HOME / 'genome')) if size(HOME / 'genome') else 'not downloaded'}")
     jobs = [p for p in (HOME / "results").glob("*") if (p / "job.json").exists()] if (HOME / "results").exists() else []
     print(f"results       {len(jobs)} scored lists ({gb(size(HOME / 'results'))}), kept until you delete them "
@@ -377,7 +410,8 @@ def main(argv=None):
     d.add_argument("--if-missing", action="store_true", help="only a release that is not here, or fails its check (the "
                    "Docker image's first start; a later one then needs no network)")
     s = sub.add_parser("serve", help="run the portal on http://127.0.0.1:<port>/snp/, for this computer only")
-    s.add_argument("--release", help="a release folder (default: this code's release, else the newest downloaded)")
+    s.add_argument("--release", help="a release folder (default: this code's release, downloaded the first time; "
+                   "without a network, the newest downloaded)")
     s.add_argument("--port", type=int, default=8000)
     s.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)  # 0.0.0.0 inside a container only
     sub.add_parser("info", help="where the data and results are, and their sizes")
@@ -394,6 +428,7 @@ def main(argv=None):
                 print(f"release {version or RELEASE}: here, checked")
                 continue
             download(version, args.source, not args.no_genome)
+            print("done: start it with `salmo-snp serve`")
     elif args.cmd == "serve":
         serve(args.release, args.port, args.host)
     elif args.cmd == "rules":

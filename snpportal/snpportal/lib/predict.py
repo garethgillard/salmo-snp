@@ -74,7 +74,7 @@ def sha256(path):
 
 def download(url, target):
     request = urllib.request.Request(url, headers={"User-Agent": "salmo-snp"})
-    with urllib.request.urlopen(request, timeout=60) as r, open(target, "wb") as out:
+    with urllib.request.urlopen(request, timeout=60, context=bbi.https_context()) as r, open(target, "wb") as out:
         while chunk := r.read(1 << 20):
             out.write(chunk)
 

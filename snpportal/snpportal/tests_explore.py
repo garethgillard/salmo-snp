@@ -314,11 +314,13 @@ class ExploreTest(SimpleTestCase):
         self.assertIn("Not yet validated against known causal variants (n = 6)", edited)
         self.assertTrue(tsv.startswith("# ") and "\nfeature\tpositives" in tsv)
         self.assertContains(local, "--trait all")  # snpscore names single tissues only
-        self.assertContains(local, "<pre class=\"sp-mono\">salmo-snp download</pre>")  # from DATA_URL (salmobase)
+        self.assertContains(local, "-c conda-forge --override-channels python=3.12\n")  # Python 3.12 by name, whatever
+        self.assertContains(local, "python3.12 -m venv ~/salmo-snp-env\n")  # python3 is (G's Mac: 3.9, G 2026-12-12)
+        self.assertContains(local, "<pre class=\"sp-mono\">salmo-snp download\nsalmo-snp serve</pre>")
         self.assertContains(local, "https://salmobase.org/datafiles/datasets/salmo-snp")
         self.assertNotContains(local, "releases/download/data-")  # no GitHub Release steps any more
         version = snpscore.package_version()  # Python or Docker, this version's tag and image (G, 2026-12-11)
-        self.assertContains(local, f"salmo-snp@v{version}\"")
+        self.assertContains(local, f"salmo-snp/archive/v{version}.zip\"")
         self.assertContains(local, f"ghcr.io/garethgillard/salmo-snp:{version} salmo-snp-server local")
         lines = sorted(f"{x['name']} {x.get('sha256')}\n" for x in jobs.release_info()["layers"])  # a self-built release:
         self.assertContains(local, hashlib.sha256("".join(lines).encode()).hexdigest())  # checked by its layers,

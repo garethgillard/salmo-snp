@@ -609,9 +609,10 @@ def chrom_aliases(chrom):
 
 def run_locally(request):
     """/snp/help/run-locally/: how to score a confidential list on your own computer with the same release and settings:
-    the portal with Python or with Docker (G, 2026-12-11: either, for 0.2.0; the commands name this version), snpscore
-    on the command line (tiers for all conditions, as the portal; its single-tissue presets named as an aside), and on
-    a local install, its data releases."""
+    the portal with Python (conda, or a venv, with Python 3.12 by name: G, 2026-12-12, after a venv took macOS's 3.9)
+    or with Docker (G, 2026-12-11: either, for 0.2.0; the commands name this version), snpscore on the command line
+    (tiers for all conditions, as the portal; its single-tissue presets named as an aside), and on a local install,
+    its data releases."""
     info, presets = jobs.release_info(), jobs.presets()
     folder = f"release/{info['version']}"
     # A release built locally has its own manifest.json (build date, local genome path), so it is checked by its layers:
@@ -631,6 +632,7 @@ def run_locally(request):
                          "sorted(x['name'] + ' ' + str(x.get('sha256')) + chr(10) for x in m['layers'])).encode()).hexdigest())\""),
         "command": f"snpscore annotate my_snps.vcf.gz --release {folder} --trait all -o my_snps.tsv",
         "keep_hours": jobs.keep_text(), "local": local, "version": None if version == "unknown" else version,
+        "source": f"https://github.com/garethgillard/salmo-snp/archive/{'main' if version == 'unknown' else 'v' + version}.zip",
         "data_url": serve.DATA_URL})
 
 
